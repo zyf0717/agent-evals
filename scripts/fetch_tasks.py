@@ -21,19 +21,26 @@ def fetch_from_hf(out_dir):
     except ImportError as e:
         raise SystemExit(
             "the 'datasets' package is required on the fetch host "
-            "(pip install --user --break-system-packages datasets, or a venv)"
+            "(uv run --with datasets python ..., or a venv)"
         ) from e
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    v2 = load_dataset("ScaleAI/SWE-bench_Pro", "default", split="test")  # v2 all-tasks config
-    hard = load_dataset("ScaleAI/SWE-bench_Pro", "hard", split="test")
-    (out / "v2_all.json").write_text(
-        json.dumps(sorted(v2["instance_id"]), indent=2) + "\n", encoding="utf-8"
-    )
-    (out / "hard51.json").write_text(
-        json.dumps(sorted(hard["instance_id"]), indent=2) + "\n", encoding="utf-8"
-    )
-    print(f"v2_all: {len(v2)} ids; hard51: {len(hard)} ids -> {out}")
+    raw_dir = out / "raw"
+    raw_dir.mkdir(exist_ok=True)
+    for name, config in (("v2_all", "default"), ("hard51", "hard")):
+        ds = load_dataset("ScaleAI/SWE-bench_Pro", config, split="test")
+        ids = sorted(ds["instance_id"])
+        (out / f"{name}.json").write_text(
+            json.dumps(ids, indent=2) + "\n", encoding="utf-8"
+        )
+        # full task payloads (problem_statement etc.) for the runner; gitignored
+        keep = ("instance_id", "problem_statement", "repo", "base_commit")
+        for row in ds:
+            slim = {k: row.get(k) for k in keep}
+            (raw_dir / f"{row['instance_id']}.json").write_text(
+                json.dumps(slim, indent=2, sort_keys=True), encoding="utf-8"
+            )
+        print(f"{name}: {len(ids)} ids -> {out / (name + '.json')} (+ raw)")
 
 
 def main(argv=None):
