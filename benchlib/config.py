@@ -97,7 +97,7 @@ def validate_bench_config(cfg):
         if not isinstance(proto.get(k), int) or proto[k] <= 0:
             raise ConfigError(f"protocol.{k} must be a positive int")
     tpls = cfg["templates"]
-    for name in ("task_image", "run"):
+    for name in ("task_image",):
         if name not in tpls or not isinstance(tpls[name], str):
             raise ConfigError(f"templates.{name} required")
     return cfg

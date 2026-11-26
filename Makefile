@@ -1,17 +1,25 @@
 PY ?= python3
 MODEL_CONFIG := configs/halogen-flash-next.json
 BENCH_CONFIG := configs/swe-bench-pro-v2.json
+# RUN: run id keying every artifact of one run under runs/<RUN>/. Required for
+# manifest/render/collect; optional for receipt (writes to receipts/ if unset).
+RUN ?=
 
-.PHONY: test pytest receipt smoke fetch manifest render collect
+.PHONY: test pytest receipt smoke smoke-dry fetch manifest render collect
 
 test:
 	$(PY) -m unittest discover -s tests -q
 
+# pytest via uv (ephemeral env; unittest path above needs nothing)
 pytest:
-	uv run --locked --extra dev -- python -m pytest
+	uv run --with pytest -- python -m pytest
 
 receipt:
+ifeq ($(RUN),)
 	$(PY) scripts/receipt.py --config $(MODEL_CONFIG)
+else
+	$(PY) scripts/receipt.py --config $(MODEL_CONFIG) --out runs/$(RUN)/receipt.json
+endif
 
 smoke:
 	$(PY) scripts/smoke.py --config $(MODEL_CONFIG)
@@ -23,12 +31,19 @@ fetch:
 	$(PY) scripts/fetch_tasks.py --out-dir tasks
 
 manifest:
+	@test -n "$(RUN)" || { echo "usage: make manifest RUN=<run-id> T_TASKS=tasks/hard51.json"; exit 2; }
 	$(PY) scripts/build_manifest.py --model-config $(MODEL_CONFIG) \
-		--bench-config $(BENCH_CONFIG) --tasks $(T_TASKS) --out runs/manifest.jsonl
+		--bench-config $(BENCH_CONFIG) --tasks $(T_TASKS) --run-id $(RUN)
 
 render:
+	@test -n "$(RUN)" || { echo "usage: make render RUN=<run-id>  (uses runs/$(RUN)/manifest.jsonl + receipt.json)"; exit 2; }
 	$(PY) scripts/render_commands.py --model-config $(MODEL_CONFIG) \
-		--bench-config $(BENCH_CONFIG) --manifest $(M_MANIFEST) --out runs/run_commands.sh
+		--bench-config $(BENCH_CONFIG) \
+		--manifest runs/$(RUN)/manifest.jsonl \
+		--receipt runs/$(RUN)/receipt.json \
+		--out runs/$(RUN)/run_commands.sh
 
 collect:
-	$(PY) scripts/collect.py --manifest $(M_MANIFEST) --jobs-root runs --out runs/results.json
+	@test -n "$(RUN)" || { echo "usage: make collect RUN=<run-id>"; exit 2; }
+	$(PY) scripts/collect.py --manifest runs/$(RUN)/manifest.jsonl \
+		--out runs/$(RUN)/results.json

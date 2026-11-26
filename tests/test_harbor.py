@@ -25,6 +25,7 @@ def bench_cfg(**over):
             "agent_version": "2.4.6",
             "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
             "allow_agent_host": "100.87.239.118",
+            "env_file": "/home/yifei/repos/agent-evals/runs/R1/mini-swe.env",
         }
     }
     cfg.update(over)
@@ -35,13 +36,14 @@ ENTRY = {
     "task_id": "instance_NodeBB__X-1",
     "trial": 1,
     "seed": "R1:instance_NodeBB__X-1:t1",
-    "output_dir": "qwen/R1/instance_NodeBB__X-1/t1",
+    "output_dir": "instance_NodeBB__X-1/t1",
 }
+JOBS_ROOT = "runs/R1/jobs"
 
 
 class TestBuildRunCommand(unittest.TestCase):
     def setUp(self):
-        self.argv = harbor.build_run_command(ENTRY, model_cfg(), bench_cfg())
+        self.argv = harbor.build_run_command(ENTRY, model_cfg(), bench_cfg(), JOBS_ROOT)
 
     def test_core_flags(self):
         a = self.argv
@@ -52,7 +54,9 @@ class TestBuildRunCommand(unittest.TestCase):
         self.assertEqual(a[a.index("-a") + 1], "mini-swe-agent")
         self.assertEqual(a[a.index("-m") + 1], "openai/halogen-qwen3.8-flash-next")
         self.assertEqual(a[a.index("--effort") + 1], "xhigh")
-        self.assertEqual(a[a.index("--jobs-dir") + 1], ENTRY["output_dir"])
+        self.assertEqual(a[a.index("--jobs-dir") + 1], f"{JOBS_ROOT}/instance_NodeBB__X-1/t1")
+        self.assertEqual(a[a.index("--env-file") + 1],
+                         "/home/yifei/repos/agent-evals/runs/R1/mini-swe.env")
         self.assertEqual(a[a.index("--allow-agent-host") + 1], "100.87.239.118")
 
     def test_agent_kwargs(self):
@@ -63,16 +67,28 @@ class TestBuildRunCommand(unittest.TestCase):
         self.assertIn("cost_limit=0", aws)
 
     def test_effort_from_model_config(self):
-        argv = harbor.build_run_command(ENTRY, model_cfg(sampling={"reasoning_effort": "low"}), bench_cfg())
+        argv = harbor.build_run_command(
+            ENTRY, model_cfg(sampling={"reasoning_effort": "low"}), bench_cfg(), JOBS_ROOT)
         self.assertEqual(argv[argv.index("--effort") + 1], "low")
 
     def test_missing_effort_refused(self):
         with self.assertRaises(harbor.BuilderError):
-            harbor.build_run_command(ENTRY, model_cfg(sampling={}), bench_cfg())
+            harbor.build_run_command(ENTRY, model_cfg(sampling={}), bench_cfg(), JOBS_ROOT)
 
     def test_unresolved_model_refused(self):
         with self.assertRaises(harbor.BuilderError):
-            harbor.build_run_command(ENTRY, model_cfg(resolved_model="auto"), bench_cfg())
+            harbor.build_run_command(
+                ENTRY, model_cfg(resolved_model="auto"), bench_cfg(), JOBS_ROOT)
+
+    def test_missing_env_file_refused(self):
+        cfg = bench_cfg()
+        del cfg["protocol"]["env_file"]
+        with self.assertRaises(harbor.BuilderError):
+            harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
+
+    def test_unsafe_jobs_root_refused(self):
+        with self.assertRaises(harbor.BuilderError):
+            harbor.build_run_command(ENTRY, model_cfg(), bench_cfg(), "runs/R 1/jobs")
 
     def test_no_whitespace_tokens(self):
         for tok in self.argv:
@@ -81,7 +97,7 @@ class TestBuildRunCommand(unittest.TestCase):
     def test_shell_unsafe_task_id_refused(self):
         bad = dict(ENTRY, task_id="instance/x;rm -rf")
         with self.assertRaises(harbor.BuilderError):
-            harbor.build_run_command(bad, model_cfg(), bench_cfg())
+            harbor.build_run_command(bad, model_cfg(), bench_cfg(), JOBS_ROOT)
 
 
 class TestParseTrialResult(unittest.TestCase):
@@ -156,7 +172,7 @@ class TestFindAndHarvest(unittest.TestCase):
     def test_harvest_coverage(self):
         root = tempfile.mkdtemp()
         e1, e2 = dict(ENTRY), dict(ENTRY, trial=2,
-                                   output_dir="qwen/R1/instance_NodeBB__X-1/t2")
+                                   output_dir="instance_NodeBB__X-1/t2")
         self._mk(root, e1, 1.0)
         out = harbor.harvest(root, [e1, e2])
         self.assertEqual(out["n_entries"], 2)

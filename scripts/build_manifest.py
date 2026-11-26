@@ -18,9 +18,9 @@ def main(argv=None):
     ap.add_argument("--model-config", required=True)
     ap.add_argument("--bench-config", required=True)
     ap.add_argument("--tasks", required=True, help="hard51.json / v2_all.json / .txt")
-    ap.add_argument("--run-id", help="default: utc-stamp-<model>")
+    ap.add_argument("--run-id", help="default: utc-stamp")
     ap.add_argument("--trials", type=int, help="override bench config protocol.trials")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", help="default: runs/<run-id>/manifest.jsonl")
     args = ap.parse_args(argv)
 
     model_cfg = cfgmod.validate_model_config(cfgmod.load(args.model_config))
@@ -34,18 +34,27 @@ def main(argv=None):
     entries = manifest.build_manifest(
         task_ids, trials, run_id=run_id, model_slug=model_cfg["slug"]
     )
-    out = pathlib.Path(args.out)
+    out = pathlib.Path(args.out) if args.out else pathlib.Path("runs") / run_id / "manifest.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     manifest.write_manifest(entries, out)
-    summary = {
+
+    # run.json: everything a later reader needs to re-derive where artifacts are
+    meta = {
         "run_id": run_id,
         "model_slug": model_cfg["slug"],
+        "created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(
+            timespec="seconds"),
         "tasks": len(task_ids),
         "trials": trials,
         "entries": len(entries),
         "seeds": "deterministic: <run_id>:<task_id>:t<n>",
+        "jobs_root": str(out.parent / "jobs"),
     }
-    print(json.dumps(summary, indent=2))
+    (out.parent / "run.json").write_text(json.dumps(meta, indent=2) + "\n",
+                                         encoding="utf-8")
+    meta.pop("created_utc", None)
+    print(json.dumps(meta, indent=2))
+    print(f"manifest: {out}")
     return 0
 
 

@@ -86,8 +86,7 @@ class TestBenchConfig(unittest.TestCase):
     def valid(self):
         return {
             "dataset": "d",
-            "task_image_pattern": "img:{instance_id}",
-            "templates": {"task_image": "img:{instance_id}", "run": "run {seed}"},
+            "templates": {"task_image": "img:{instance_id}"},
             "protocol": {"turn_limit": 250, "trials": 3},
         }
 
@@ -100,9 +99,9 @@ class TestBenchConfig(unittest.TestCase):
         with self.assertRaises(config.ConfigError):
             config.validate_bench_config(cfg)
 
-    def test_templates_required(self):
+    def test_templates_task_image_required(self):
         cfg = self.valid()
-        del cfg["templates"]["run"]
+        del cfg["templates"]["task_image"]
         with self.assertRaises(config.ConfigError):
             config.validate_bench_config(cfg)
 
@@ -134,7 +133,9 @@ class TestShippedConfigs(unittest.TestCase):
         self.assertEqual(p["agent_version"], "2.4.6")
         self.assertEqual(p["official_repo_sha"], "66f92766bba642462d4bbe5479e83f91f9211862")
         self.assertTrue(p["tasks_root"].endswith("v2/tasks"))
-        self.assertIn("harbor run", cfg["templates"]["run"])
+        # harbor builder inputs live in protocol (single command-building path)
+        self.assertTrue(p["env_file"])
+        self.assertTrue(p["allow_agent_host"])
 
 
 if __name__ == "__main__":

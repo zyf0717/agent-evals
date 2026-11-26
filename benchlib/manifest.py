@@ -28,8 +28,13 @@ def make_seed(run_id, task_id, trial):
     return f"{run_id}:{task_id}:t{trial}"
 
 
-def build_manifest(task_ids, trials, run_id, model_slug):
-    """Build the trial grid, sorted (task_id, trial). Pure, no clocks."""
+def build_manifest(task_ids, trials, run_id, model_slug=None):
+    """Build the trial grid, sorted (task_id, trial). Pure, no clocks.
+
+    output_dir is RUN-RELATIVE (<task>/t<n>): render and collect both join it
+    with the run's jobs root, so a run dir can move as a unit and later runs
+    never overwrite earlier artifacts.
+    """
     if trials <= 0:
         raise ValueError("trials must be > 0")
     entries = []
@@ -40,7 +45,7 @@ def build_manifest(task_ids, trials, run_id, model_slug):
                     "task_id": task_id,
                     "trial": trial,
                     "seed": make_seed(run_id, task_id, trial),
-                    "output_dir": f"{model_slug}/{run_id}/{task_id}/t{trial}",
+                    "output_dir": f"{task_id}/t{trial}",
                 }
             )
     seen = {(e["task_id"], e["trial"]) for e in entries}

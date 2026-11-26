@@ -50,7 +50,8 @@ class TestBuildManifest(unittest.TestCase):
 
     def test_output_dir_format(self):
         e = manifest.build_manifest(["x"], 1, "R1", "qwen")[0]
-        self.assertEqual(e["output_dir"], "qwen/R1/x/t1")
+        # run-relative: joined with the run's jobs root at render/collect time
+        self.assertEqual(e["output_dir"], "x/t1")
 
     def test_trials_positive(self):
         with self.assertRaises(ValueError):

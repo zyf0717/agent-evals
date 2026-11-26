@@ -33,21 +33,37 @@ benchlib/            library (config, manifest, render, harbor, receipts, smoke)
 scripts/             thin CLI wrappers (no logic worth testing twice)
 configs/             per-model + per-benchmark configs (JSON)
 tests/               unittest suite, fixtures included
-receipts/            endpoint settings receipts (gitignored payloads, keep json)
-runs/                run outputs (gitignored)
+receipts/            standalone endpoint settings receipts (gitignored payloads, keep json)
+runs/<run-id>/       one directory per run, self-contained (gitignored):
+                     receipt.json, manifest.jsonl, run.json (meta),
+                     run_commands.sh (generated, never auto-run),
+                     jobs/<task>/t<n>/ (harbor --jobs-dir output),
+                     results.json + scorecard
 ```
 
 ## Workflow
 
+One run id (`RUN`) keys every step; all artifacts of a run land under
+`runs/<RUN>/` and later runs never overwrite earlier ones. `render` and
+`collect` derive the same jobs root (`runs/<RUN>/jobs`) from the manifest
+path, so they cannot drift apart.
+
 ```sh
 make test                                   # offline unit tests
-make receipt                                # probe endpoint, write settings receipt
-make fetch                                  # download v2 + HARD-51 task ids (needs `datasets`)
-make manifest T_TASKS=tasks/hard51.json     # build trial grid manifest
-make render M=<manifest.jsonl>              # render runnable harbor commands (does not run)
-make collect M=<manifest.jsonl>             # harvest harbor result.json -> results.json + scorecard
+make pytest                                 # same suite under pytest+uv (dev extra)
+export RUN=20261126T2100-flash              # pick a memorable run id once
+make receipt                                # snapshot endpoint settings
+make receipt RUN=$RUN                       # -> runs/$RUN/receipt.json (pins resolved model)
+make manifest RUN=$RUN T_TASKS=tasks/hard51.json  # -> runs/$RUN/manifest.jsonl + run.json
+make render RUN=$RUN                        # -> runs/$RUN/run_commands.sh (NOT executed)
+# review runs/$RUN/run_commands.sh, then execute it on the runner host
+# (cwd = repo root, runs/<RUN>/mini-swe.env present)
+make collect RUN=$RUN                       # runs/$RUN/jobs -> results.json + scorecard
 make smoke                                  # single canary chat request, verifies API + effort
 ```
+
+The rendered script embeds the receipt's sampling fingerprint; collect exits 2
+while manifest entries lack results (infrastructure gaps, rerun those).
 
 ## Protocol alignment (what we match from Scale's release gate, locally)
 

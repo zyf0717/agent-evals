@@ -30,39 +30,61 @@ def _safe_component(value, what):
     return value
 
 
-def build_run_command(entry, model_cfg, bench_cfg):
-    """argv list for one (task, trial). Never a shell string."""
+def _safe_path(value, what):
+    """Path made only of safe components ('/' allowed); rejects shell metachars."""
+    parts = [p for p in str(value).split("/") if p]
+    if not parts:
+        raise BuilderError(f"empty {what} for shell composition: {value!r}")
+    for part in parts:
+        _safe_component(part, f"{what} component")
+    return str(value)
+
+
+def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
+    """argv list for one (task, trial). The single harbor command path — the
+    render CLI is the only caller that stringifies (join; whitespace-checked).
+
+    jobs_root: directory (repo-relative or absolute) under which this entry's
+    per-trial jobs dir lives: {jobs_root}/{entry['output_dir']}.
+    """
     protocol = bench_cfg["protocol"]
     effort = (model_cfg.get("sampling") or {}).get("reasoning_effort")
     if not effort:
         raise BuilderError("model config lacks sampling.reasoning_effort")
     model = model_cfg.get("resolved_model") or model_cfg.get("model")
     if not model or model == "auto":
-        raise BuilderError("model not resolved; run the receipt step first")
+        raise BuilderError(
+            "model not resolved; pass the run receipt (--receipt) so the "
+            "commands pin the exact served model id, not 'auto'")
 
     tasks_root = protocol.get("tasks_root")
     agent_version = protocol.get("agent_version")
     allow_host = protocol.get("allow_agent_host")
+    env_file = protocol.get("env_file")
     for key, val in (("protocol.tasks_root", tasks_root),
                      ("protocol.agent_version", agent_version),
-                     ("protocol.allow_agent_host", allow_host)):
+                     ("protocol.allow_agent_host", allow_host),
+                     ("protocol.env_file", env_file)):
         if not val:
             raise BuilderError(f"bench config missing {key}")
 
     task_id = _safe_component(entry["task_id"], "task_id")
+    jobs_dir = _safe_path(
+        f"{str(jobs_root).rstrip('/')}/{entry['output_dir']}", "jobs dir")
     argv = [
         "harbor", "run",
         "-p", f"{tasks_root}/{task_id}",
         "-e", "podman",
         "-a", "mini-swe-agent",
         "-m", f"openai/{model}",
+        "--env-file", env_file,
         "--ak", f"base_url={model_cfg['base_url']}",
         "--ak", f"version={agent_version}",
         "--ak", f"reasoning_effort={effort}",
         "--ak", "cost_limit=0",
         "--effort", effort,
         "-n", "1",
-        "--jobs-dir", entry["output_dir"],
+        "--jobs-dir", jobs_dir,
         "--allow-agent-host", allow_host,
     ]
     for tok in argv:

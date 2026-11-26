@@ -17,13 +17,16 @@ from benchlib import harbor, manifest
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--manifest", required=True)
-    ap.add_argument("--jobs-root", default="runs")
+    ap.add_argument("--jobs-root", help="default: <manifest dir>/jobs — the same "
+                      "root the renderer used by default")
     ap.add_argument("--out", required=True)
     ap.add_argument("--allow-missing", action="store_true")
     args = ap.parse_args(argv)
 
     entries = manifest.read_manifest(args.manifest)
-    harvest = harbor.harvest(args.jobs_root, entries)
+    jobs_root = args.jobs_root or str(
+        pathlib.Path(args.manifest).resolve().parent / "jobs")
+    harvest = harbor.harvest(jobs_root, entries)
     summary = harbor.scorecard(harvest["results"])
 
     out = pathlib.Path(args.out)
