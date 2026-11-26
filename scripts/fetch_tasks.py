@@ -25,7 +25,7 @@ def fetch_from_hf(out_dir):
         ) from e
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    v2 = load_dataset("ScaleAI/SWE-bench_Pro", split="test")  # default config == v2
+    v2 = load_dataset("ScaleAI/SWE-bench_Pro", "default", split="test")  # v2 all-tasks config
     hard = load_dataset("ScaleAI/SWE-bench_Pro", "hard", split="test")
     (out / "v2_all.json").write_text(
         json.dumps(sorted(v2["instance_id"]), indent=2) + "\n", encoding="utf-8"
