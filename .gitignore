@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+runs/
+receipts/*.json
+tasks/
+.DS_Store

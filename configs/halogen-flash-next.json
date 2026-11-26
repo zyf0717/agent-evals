@@ -1,0 +1,24 @@
+{
+  "name": "halogen-flash-next",
+  "slug": "qwen3.8-flash-next",
+  "base_url": "http://100.87.239.118:1234/v1",
+  "model": "auto",
+  "api_key_env": "HALOGEN_API_KEY",
+  "run_host_hint": "evo-x2-ubuntu",
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repetition_penalty": 1.0,
+    "reasoning_effort": "xhigh",
+    "preserve_thinking": true
+  },
+  "notes": [
+    "Sampling block = Qwen3.8-Flash-Next card thinking-mode defaults (temp 1.0, top_p 0.95, top_k 20).",
+    "reasoning_effort xhigh matches the card default and Scale-board effort-tag convention.",
+    "preserve_thinking on by default per card; keep on for agentic runs.",
+    "Current loaded service: v2 checkpoint, prompt cache on at defaults — receipts.py records live truth at run time; this file records intent."
+  ]
+}
