@@ -2,10 +2,14 @@ PY ?= python3
 MODEL_CONFIG := configs/halogen-flash-next.json
 BENCH_CONFIG := configs/swe-bench-pro-v2.json
 
-.PHONY: test receipt smoke fetch manifest render collect
+.PHONY: test pytest receipt smoke fetch manifest render collect
 
 test:
 	$(PY) -m unittest discover -s tests -q
+
+# pytest via uv (ephemeral env; unittest path above needs nothing)
+pytest:
+	uv run --with pytest -- python -m pytest
 
 receipt:
 	$(PY) scripts/receipt.py --config $(MODEL_CONFIG)
