@@ -4,6 +4,14 @@ BENCH_CONFIG := configs/swe-bench-pro-v2.json
 # RUN: run id keying every artifact of one run under runs/<RUN>/. Required for
 # manifest/render/collect; optional for receipt (writes to receipts/ if unset).
 RUN ?=
+# Optional: override bench-config trials (e.g. TRIALS=1 for a single-pass wave)
+TRIALS ?=
+
+ifeq ($(TRIALS),)
+TRIALS_FLAG :=
+else
+TRIALS_FLAG := --trials $(TRIALS)
+endif
 
 .PHONY: test pytest receipt smoke smoke-dry fetch manifest render collect
 
@@ -31,9 +39,9 @@ fetch:
 	$(PY) scripts/fetch_tasks.py --out-dir tasks
 
 manifest:
-	@test -n "$(RUN)" || { echo "usage: make manifest RUN=<run-id> T_TASKS=tasks/hard51.json"; exit 2; }
+	@test -n "$(RUN)" || { echo "usage: make manifest RUN=<run-id> T_TASKS=tasks/hard51.json [TRIALS=1]"; exit 2; }
 	$(PY) scripts/build_manifest.py --model-config $(MODEL_CONFIG) \
-		--bench-config $(BENCH_CONFIG) --tasks $(T_TASKS) --run-id $(RUN)
+		--bench-config $(BENCH_CONFIG) --tasks $(T_TASKS) --run-id $(RUN) $(TRIALS_FLAG)
 
 render:
 	@test -n "$(RUN)" || { echo "usage: make render RUN=<run-id>  (uses runs/$(RUN)/manifest.jsonl + receipt.json)"; exit 2; }
