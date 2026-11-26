@@ -28,5 +28,4 @@ render:
 		--bench-config $(BENCH_CONFIG) --manifest $(M_MANIFEST) --out runs/run_commands.sh
 
 collect:
-	$(PY) scripts/collect.py --model-config $(MODEL_CONFIG) \
-		--manifest $(M_MANIFEST) --runs-dir runs --out runs/predictions.json
+	$(PY) scripts/collect.py --manifest $(M_MANIFEST) --jobs-root runs --out runs/results.json

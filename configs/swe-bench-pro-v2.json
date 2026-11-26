@@ -10,21 +10,26 @@
     "turn_limit": 250,
     "trials": 3,
     "cost_limit": "uncapped",
-    "offline_agent_phase": true,
-    "harness": "mini-swe-agent",
-    "harness_version": "mini-swe-agent==2.4.6 (uvx on runner; MSWEA_DOCKER_EXECUTABLE=podman)",
-    "alignment_note": "Matches Scale v2 locked-protocol knobs reproducible locally: offline agent phase, turn limit 250, uncapped cost. Trusted-relay model hosting cannot be reproduced and is declared as a deviation in all outputs."
+    "harness": "harbor run -e podman -a mini-swe-agent on the official v2 Harbor task tree",
+    "harness_version": "harbor==0.27.0",
+    "agent_version": "2.4.6",
+    "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
+    "official_repo_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+    "allow_agent_host": "100.87.239.118",
+    "alignment_note": "Scale's release gate (v2/GATE.md) ran this same tree under Harbor with oracle/nop controls at 0.22; we run 0.27 with mini-swe-agent, offline agent phase except the allowlisted model host. Turn limit and uncapped cost live in each task's task.toml; the pinned tree is authoritative. Deviations vs the official gate (local Harbor version, own hardware, self-run) are declared in every output."
   },
   "templates": {
     "task_image": "ghcr.io/scaleapi/swe-bench_pro-v2:{instance_id}",
-    "run": "task_dir={output_dir}; export TASK_IMAGE={task_image} SEED={seed} BASE_URL={base_url} MODEL=openai/{model} TURN_LIMIT={turn_limit}; {mini_swe_cmd} && git -C . diff --no-index /dev/null \"$task_dir/patch_src\" > \"$task_dir/patch.diff\" || true"
+    "run": "harbor run -p {tasks_root}/{instance_id} -e podman -a mini-swe-agent -m openai/{model} --ak base_url={base_url} --ak version={agent_version} --ak reasoning_effort={effort} --ak cost_limit=0 --effort {effort} -n 1 --jobs-dir {output_dir} --allow-agent-host {allow_agent_host}"
   },
   "template_vars": {
-    "mini_swe_cmd": "echo 'REFUSING: mini-swe-agent invocation not pinned yet. Edit configs/swe-bench-pro-v2.json templates.run / template_vars.mini_swe_cmd after verifying flags against the pinned harness version (README TODO gate).' >&2; exit 1"
+    "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
+    "agent_version": "2.4.6",
+    "allow_agent_host": "100.87.239.118"
   },
   "notes": [
-    "The default run template is fail-closed on purpose: rendering succeeds everywhere, execution refuses until a human pins the harness invocation on the runner.",
-    "task_image uses the public ghcr pattern from Scale's v2 README (no login).",
-    "Patch collection contract: each trial writes {output_dir}/patch.diff (the collected patch is what grading sees)."
+    "The verifier grades final container state (tests/run_script.sh + parser.py in the pinned task tree); no patch extraction exists in this design.",
+    "Seeds are trial bookkeeping, not LLM determinism: Scale's own gate does not seed sampling either -- 3 trials per task and report per-trial rates.",
+    "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor)."
   ]
 }

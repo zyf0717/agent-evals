@@ -3,8 +3,9 @@
 Independent, artifact-first reruns of agentic coding benchmarks against
 self-hosted model endpoints. Current target: **SWE-bench Pro v2 (HARD-51)**
 against the local `halogen-flash` Qwen3.8-Flash-Next endpoint, harness
-`mini-swe-agent`, protocol aligned with Scale's locked protocol where locally
-reproducible.
+**Harbor (`-e podman -a mini-swe-agent`) running Scale's own pinned v2 Harbor
+task tree** (`scaleapi/SWE-bench_Pro-os`, `v2/tasks/`), protocol aligned with
+Scale's release gate where locally reproducible.
 
 This repo produces *auditable artifacts*, not leaderboard submissions — Scale's
 SEAL boards are populated by Scale's own runs (no public intake). The audience
@@ -28,7 +29,7 @@ anyone who wants to re-grade us.
 ## Layout
 
 ```
-benchlib/            library (config, manifest, render, collect, receipts)
+benchlib/            library (config, manifest, render, harbor, receipts, smoke)
 scripts/             thin CLI wrappers (no logic worth testing twice)
 configs/             per-model + per-benchmark configs (JSON)
 tests/               unittest suite, fixtures included
@@ -43,30 +44,37 @@ make test                                   # offline unit tests
 make receipt                                # probe endpoint, write settings receipt
 make fetch                                  # download v2 + HARD-51 task ids (needs `datasets`)
 make manifest T_TASKS=tasks/hard51.json     # build trial grid manifest
-make render M=<manifest.jsonl>              # render runnable commands (does not run)
-make collect M=<manifest.jsonl>             # gather patches -> predictions.json
+make render M=<manifest.jsonl>              # render runnable harbor commands (does not run)
+make collect M=<manifest.jsonl>             # harvest harbor result.json -> results.json + scorecard
 make smoke                                  # single canary chat request, verifies API + effort
 ```
 
-## Protocol alignment (what we match from Scale's locked protocol, locally)
+## Protocol alignment (what we match from Scale's release gate, locally)
 
-- Split: `ScaleAI/SWE-bench_Pro` default config (**v2**, 642 tasks); primary
-  subset **HARD-51** (`v2/hard51_ids.txt`).
-- Task images: `ghcr.io/scaleapi/swe-bench_pro-v2:{instance_id}` (public ghcr).
-- Turn limit 250, uncapped cost (per Scale board legend for un-grayed rows).
-- Offline agent phase: no web tools inside task containers (git-history
-  exploit class is why v2 exists; containers still carry `.git` — the harness
-  must not let the agent browse it).
+- Task source of truth: **pinned official Harbor tree** `v2/tasks/` at
+  `official_repo_sha` in the bench config (642 tasks; `v2/hard51_ids.txt`
+  cross-checked byte-identical against the HF dataset's `hard` config).
+  Split data on HF is used for task-id lists only.
+- Scale's own release gate (`v2/GATE.md`) ran this tree under **Harbor 0.22 on
+  Modal** with oracle/nop controls (642/642 both ways). We run **Harbor 0.27,
+  `-e podman`, `-a mini-swe-agent 2.4.6`** on bare metal — same task semantics
+  (the pinned tree is authoritative for turn limits, test scripts, parsers),
+  different infrastructure. The verifier grades final container state
+  (`tests/run_script.sh` + `parser.py`); no patch extraction exists here.
+- Agent phase network: offline except `--allow-agent-host <endpoint-ip>` — the
+  model endpoint is the only egress (git-history exploit class is why v2
+  exists; the same concern applies to network).
+- Oracle (`-a oracle`) and nop (`-a nop`) control runs are first-class: before
+  trusting model numbers, reproduce the gate's 642→642 / 0-pases controls on
+  the pilot subset.
 - Sampling: model card's thinking-mode defaults (temp 1.0, top_p 0.95,
   top_k 20) + `reasoning_effort` explicit in config (Scale board rows carry
   effort tags; ours will too).
-- Grading: harbor verifiers from the shipped task dirs; record both grades if
-  re-grade applies.
 
-**TODO gate before any real run:** pin the `mini-swe-agent` version and verify
-the command template in `configs/swe-bench-pro-v2.json` against that version's
-actual flags. The template is deliberately a template — rendering it is
-tested; its content must be validated once, on the runner, not from memory.
+**Gate status:** harness pinning (mini-swe-agent 2.4.6 via harbor `--ak
+version`) was validated against the installed harbor 0.27 schema on the node,
+not from memory. Remaining pre-fleet gate: one-task pilot (agent + verify)
+plus oracle/nop controls on that same task, with explicit go.
 
 ## Runner placement
 
@@ -75,6 +83,11 @@ containers need local container runtime + RAM, and loopback removes tailnet
 jitter from decode measurements. This repo lives on the gateway; clone it to
 the node before running. `configs/halogen-flash-next.json` records
 `run_host_hint` for the driver.
+
+Runner prerequisites (all present as of 2026-11-26, recorded here so a fresh
+box is checkable): `podman`, `harbor` (`uv tool install harbor`), and a clone
+of `scaleapi/SWE-bench_Pro-os` at the pinned `official_repo_sha` under
+`~/repos/`, with the task tree path matching `protocol.tasks_root`.
 
 ## Honest limits
 

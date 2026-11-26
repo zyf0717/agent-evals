@@ -129,8 +129,12 @@ class TestShippedConfigs(unittest.TestCase):
         )
         self.assertEqual(cfg["protocol"]["turn_limit"], 250)
         self.assertGreaterEqual(cfg["protocol"]["trials"], 3)
-        # fail-closed default: rendering works, execution refuses
-        self.assertIn("REFUSING", cfg["template_vars"]["mini_swe_cmd"])
+        # harbor pivot: pinned official tree + agent version, harbor invocation
+        p = cfg["protocol"]
+        self.assertEqual(p["agent_version"], "2.4.6")
+        self.assertEqual(p["official_repo_sha"], "66f92766bba642462d4bbe5479e83f91f9211862")
+        self.assertTrue(p["tasks_root"].endswith("v2/tasks"))
+        self.assertIn("harbor run", cfg["templates"]["run"])
 
 
 if __name__ == "__main__":

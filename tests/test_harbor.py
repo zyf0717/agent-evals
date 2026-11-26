@@ -1,0 +1,187 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import _bootstrap  # noqa: F401
+
+from benchlib import harbor
+
+
+def model_cfg(**over):
+    cfg = {
+        "base_url": "http://100.87.239.118:1234/v1",
+        "resolved_model": "halogen-qwen3.8-flash-next",
+        "sampling": {"reasoning_effort": "xhigh", "temperature": 1.0},
+    }
+    cfg.update(over)
+    return cfg
+
+
+def bench_cfg(**over):
+    cfg = {
+        "protocol": {
+            "trials": 3,
+            "agent_version": "2.4.6",
+            "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
+            "allow_agent_host": "100.87.239.118",
+        }
+    }
+    cfg.update(over)
+    return cfg
+
+
+ENTRY = {
+    "task_id": "instance_NodeBB__X-1",
+    "trial": 1,
+    "seed": "R1:instance_NodeBB__X-1:t1",
+    "output_dir": "qwen/R1/instance_NodeBB__X-1/t1",
+}
+
+
+class TestBuildRunCommand(unittest.TestCase):
+    def setUp(self):
+        self.argv = harbor.build_run_command(ENTRY, model_cfg(), bench_cfg())
+
+    def test_core_flags(self):
+        a = self.argv
+        self.assertEqual(a[:2], ["harbor", "run"])
+        self.assertEqual(a[a.index("-p") + 1],
+                         "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks/instance_NodeBB__X-1")
+        self.assertEqual(a[a.index("-e") + 1], "podman")
+        self.assertEqual(a[a.index("-a") + 1], "mini-swe-agent")
+        self.assertEqual(a[a.index("-m") + 1], "openai/halogen-qwen3.8-flash-next")
+        self.assertEqual(a[a.index("--effort") + 1], "xhigh")
+        self.assertEqual(a[a.index("--jobs-dir") + 1], ENTRY["output_dir"])
+        self.assertEqual(a[a.index("--allow-agent-host") + 1], "100.87.239.118")
+
+    def test_agent_kwargs(self):
+        aws = [self.argv[i + 1] for i, v in enumerate(self.argv) if v == "--ak"]
+        self.assertIn("base_url=http://100.87.239.118:1234/v1", aws)
+        self.assertIn("version=2.4.6", aws)
+        self.assertIn("reasoning_effort=xhigh", aws)
+        self.assertIn("cost_limit=0", aws)
+
+    def test_effort_from_model_config(self):
+        argv = harbor.build_run_command(ENTRY, model_cfg(sampling={"reasoning_effort": "low"}), bench_cfg())
+        self.assertEqual(argv[argv.index("--effort") + 1], "low")
+
+    def test_missing_effort_refused(self):
+        with self.assertRaises(harbor.BuilderError):
+            harbor.build_run_command(ENTRY, model_cfg(sampling={}), bench_cfg())
+
+    def test_unresolved_model_refused(self):
+        with self.assertRaises(harbor.BuilderError):
+            harbor.build_run_command(ENTRY, model_cfg(resolved_model="auto"), bench_cfg())
+
+    def test_no_whitespace_tokens(self):
+        for tok in self.argv:
+            self.assertNotIn(" ", tok, f"shell-unsafe token: {tok!r}")
+
+    def test_shell_unsafe_task_id_refused(self):
+        bad = dict(ENTRY, task_id="instance/x;rm -rf")
+        with self.assertRaises(harbor.BuilderError):
+            harbor.build_run_command(bad, model_cfg(), bench_cfg())
+
+
+class TestParseTrialResult(unittest.TestCase):
+    def _res(self, obj):
+        d = tempfile.mkdtemp()
+        p = Path(d) / "result.json"
+        p.write_text(json.dumps(obj))
+        return p
+
+    def test_resolved(self):
+        r = harbor.parse_trial_result(
+            self._res({"verifier_result": {"rewards": {"reward": 1.0}}})
+        )
+        self.assertEqual(r["reward"], 1.0)
+        self.assertIsNone(r["exception"])
+
+    def test_unresolved(self):
+        r = harbor.parse_trial_result(
+            self._res({"verifier_result": {"rewards": {"reward": 0.0}}})
+        )
+        self.assertEqual(r["reward"], 0.0)
+
+    def test_infra_exception(self):
+        r = harbor.parse_trial_result(
+            self._res({"verifier_result": None,
+                       "exception_info": {"exception_type": "EnvironmentStartTimeoutError"}})
+        )
+        self.assertIsNone(r["reward"])
+        self.assertEqual(r["exception"], "EnvironmentStartTimeoutError")
+
+    def test_missing_rewards_key(self):
+        r = harbor.parse_trial_result(self._res({"verifier_result": {"rewards": {}}}))
+        self.assertIsNone(r["reward"])
+
+
+class TestFindAndHarvest(unittest.TestCase):
+    def _mk(self, jobs_root, entry, reward=1.0, sub=("job-x", "trial-y")):
+        p = Path(jobs_root) / entry["output_dir"] / sub[0] / sub[1]
+        p.mkdir(parents=True, exist_ok=True)
+        (p / "result.json").write_text(
+            json.dumps({"verifier_result": {"rewards": {"reward": reward}}})
+        )
+
+    def test_find_single(self):
+        root = tempfile.mkdtemp()
+        self._mk(root, ENTRY, 1.0)
+        found = harbor.find_result(Path(root) / ENTRY["output_dir"])
+        self.assertIsNotNone(found)
+
+    def test_find_zero_and_multiple(self):
+        root = tempfile.mkdtemp()
+        d = Path(root) / ENTRY["output_dir"]
+        d.mkdir(parents=True)
+        self.assertIsNone(harbor.find_result(d))
+        self._mk(root, ENTRY)
+        self._mk(root, ENTRY, sub=("job-x", "trial-dup"))
+        with self.assertRaises(harbor.ResultAmbiguousError):
+            harbor.find_result(d)
+
+    def test_harvest_coverage(self):
+        root = tempfile.mkdtemp()
+        e1, e2 = dict(ENTRY), dict(ENTRY, trial=2,
+                                   output_dir="qwen/R1/instance_NodeBB__X-1/t2")
+        self._mk(root, e1, 1.0)
+        out = harbor.harvest(root, [e1, e2])
+        self.assertEqual(out["n_entries"], 2)
+        self.assertEqual(out["n_found"], 1)
+        self.assertEqual(out["missing"], ["instance_NodeBB__X-1:t2"])
+        self.assertEqual(out["results"][0]["reward"], 1.0)
+
+
+class TestScorecard(unittest.TestCase):
+    def test_counts(self):
+        trials = [
+            {"task_id": "a", "trial": 1, "reward": 1.0, "exception": None},
+            {"task_id": "a", "trial": 2, "reward": 0.0, "exception": None},
+            {"task_id": "a", "trial": 3, "reward": None, "exception": "Boom"},
+            {"task_id": "b", "trial": 1, "reward": 1.0, "exception": None},
+        ]
+        sc = harbor.scorecard(trials)
+        self.assertEqual(sc["n_trials"], 4)
+        self.assertEqual(sc["n_scored"], 3)
+        self.assertEqual(sc["n_infra_errors"], 1)
+        self.assertEqual(sc["resolved_trials"], 2)
+        self.assertAlmostEqual(sc["resolved_rate_scored"], 2 / 3)
+        # strict: all trials scored AND all resolved -> only b (a has trial 2=0 and an infra error)
+        self.assertEqual(sc["tasks_all_trials_resolved"], ["b"])
+
+    def test_task_level_all_resolved(self):
+        trials = [
+            {"task_id": "a", "trial": 1, "reward": 1.0, "exception": None},
+            {"task_id": "a", "trial": 2, "reward": 1.0, "exception": None},
+            {"task_id": "b", "trial": 1, "reward": 0.0, "exception": None},
+            {"task_id": "c", "trial": 1, "reward": 1.0, "exception": None},
+            {"task_id": "c", "trial": 2, "reward": None, "exception": "X"},
+        ]
+        sc = harbor.scorecard(trials)
+        self.assertEqual(sc["tasks_all_trials_resolved"], ["a"])
+        self.assertEqual(sc["tasks_any_trial_resolved"], ["a", "c"])  # pass@k per task
+
+
+if __name__ == "__main__":
+    unittest.main()

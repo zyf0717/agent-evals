@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Gather per-trial patches into predictions.json + coverage report."""
+"""Harvest harbor trial results into results.json + coverage report.
+
+Exit 2 (retryable) when manifest entries lack results — treat those as
+infrastructure gaps, not model failures; rerun just those."""
 
 import argparse
 import json
@@ -8,42 +11,33 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from benchlib import collect, config as cfgmod, manifest
+from benchlib import harbor, manifest
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--model-config", required=True)
     ap.add_argument("--manifest", required=True)
-    ap.add_argument("--runs-dir", default="runs")
+    ap.add_argument("--jobs-root", default="runs")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--allow-missing", action="store_true",
-                    help="exit 0 even with missing trials (partial collection)")
+    ap.add_argument("--allow-missing", action="store_true")
     args = ap.parse_args(argv)
 
-    model_cfg = cfgmod.validate_model_config(cfgmod.load(args.model_config))
     entries = manifest.read_manifest(args.manifest)
-    model_id = model_cfg.get("resolved_model", model_cfg["model"])
+    harvest = harbor.harvest(args.jobs_root, entries)
+    summary = harbor.scorecard(harvest["results"])
 
-    predictions, missing, empty = collect.collect_predictions(
-        args.runs_dir, entries, model_id
+    out = pathlib.Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps({"summary": summary, "trials": harvest["results"],
+                    "missing": harvest["missing"]}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
     )
-    extra = collect.find_extra_patches(args.runs_dir, entries)
-    collect.validate_predictions(predictions)
-    collect.write_predictions(predictions, args.out)
-
-    print(json.dumps({
-        "manifest_entries": len(entries),
-        "collected": len(predictions),
-        "missing": len(missing),
-        "empty_patches": len(empty),
-        "extra_unaccounted": len(extra),
-    }, indent=2))
-    if missing:
-        print("missing:", ", ".join(missing[:10]), "..." if len(missing) > 10 else "")
-    if extra:
-        print("extra:", ", ".join(extra[:10]), "..." if len(extra) > 10 else "")
-    if (missing or extra) and not args.allow_missing:
+    print(json.dumps(summary, indent=2))
+    if harvest["missing"]:
+        print(f"missing results: {len(harvest['missing'])} "
+              f"(first: {harvest['missing'][:5]})")
+    if harvest["missing"] and not args.allow_missing:
         return 2
     return 0
 

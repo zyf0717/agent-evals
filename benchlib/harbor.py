@@ -1,0 +1,147 @@
+"""Harbor orchestration: command building and result harvesting.
+
+The official Scale v2 release gate runs the v2 Harbor task tree (scaleapi/
+SWE-bench_Pro-os, v2/tasks/) with Harbor's own oracle/nop controls; we run
+the same tree with -a mini-swe-agent against the local endpoint. The verifier
+reads final container state -- no patch extraction anywhere in this design.
+Pure stdlib; nothing here executes anything.
+"""
+
+import json
+from pathlib import Path
+
+
+class BuilderError(Exception):
+    pass
+
+
+class ResultAmbiguousError(Exception):
+    pass
+
+
+_SAFE_ID_CHARS = set(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+)
+
+
+def _safe_component(value, what):
+    if not value or any(c not in _SAFE_ID_CHARS for c in value):
+        raise BuilderError(f"unsafe {what} for shell composition: {value!r}")
+    return value
+
+
+def build_run_command(entry, model_cfg, bench_cfg):
+    """argv list for one (task, trial). Never a shell string."""
+    protocol = bench_cfg["protocol"]
+    effort = (model_cfg.get("sampling") or {}).get("reasoning_effort")
+    if not effort:
+        raise BuilderError("model config lacks sampling.reasoning_effort")
+    model = model_cfg.get("resolved_model") or model_cfg.get("model")
+    if not model or model == "auto":
+        raise BuilderError("model not resolved; run the receipt step first")
+
+    tasks_root = protocol.get("tasks_root")
+    agent_version = protocol.get("agent_version")
+    allow_host = protocol.get("allow_agent_host")
+    for key, val in (("protocol.tasks_root", tasks_root),
+                     ("protocol.agent_version", agent_version),
+                     ("protocol.allow_agent_host", allow_host)):
+        if not val:
+            raise BuilderError(f"bench config missing {key}")
+
+    task_id = _safe_component(entry["task_id"], "task_id")
+    argv = [
+        "harbor", "run",
+        "-p", f"{tasks_root}/{task_id}",
+        "-e", "podman",
+        "-a", "mini-swe-agent",
+        "-m", f"openai/{model}",
+        "--ak", f"base_url={model_cfg['base_url']}",
+        "--ak", f"version={agent_version}",
+        "--ak", f"reasoning_effort={effort}",
+        "--ak", "cost_limit=0",
+        "--effort", effort,
+        "-n", "1",
+        "--jobs-dir", entry["output_dir"],
+        "--allow-agent-host", allow_host,
+    ]
+    for tok in argv:
+        if " " in tok or "\t" in tok:
+            raise BuilderError(f"token contains whitespace: {tok!r}")
+    return argv
+
+
+def parse_trial_result(path):
+    """One harbor trial result.json -> {reward, exception}."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    vr = data.get("verifier_result") or {}
+    rewards = vr.get("rewards") or {}
+    exc = data.get("exception_info") or {}
+    return {
+        "reward": rewards.get("reward"),
+        "exception": exc.get("exception_type"),
+    }
+
+
+def find_result(jobs_dir):
+    """The single result.json under a per-entry jobs dir (or None)."""
+    hits = sorted(Path(jobs_dir).rglob("result.json")) if Path(jobs_dir).is_dir() else []
+    if not hits:
+        return None
+    if len(hits) > 1:
+        raise ResultAmbiguousError(f"{jobs_dir}: {len(hits)} result.json files")
+    return hits[0]
+
+
+def harvest(jobs_root, manifest_entries):
+    """Match manifest entries to harbor trial results; account for gaps."""
+    results, missing = [], []
+    for e in manifest_entries:
+        path = find_result(Path(jobs_root) / e["output_dir"])
+        if path is None:
+            missing.append(f"{e['task_id']}:t{e['trial']}")
+            continue
+        parsed = parse_trial_result(path)
+        results.append({
+            "task_id": e["task_id"], "trial": e["trial"], "seed": e["seed"],
+            "reward": parsed["reward"], "exception": parsed["exception"],
+            "result_path": str(path),
+        })
+    return {
+        "n_entries": len(manifest_entries),
+        "n_found": len(results),
+        "missing": missing,
+        "results": sorted(results, key=lambda r: (r["task_id"], r["trial"])),
+    }
+
+
+def scorecard(trials):
+    """Aggregate harvest() results. Strict all-resolved vs pass@k are both
+    reported because they answer different questions and the honest headline
+    is usually between them."""
+    scored = [t for t in trials if t["reward"] is not None]
+    resolved = [t for t in scored if t["reward"] and t["reward"] >= 1.0]
+    by_task = {}
+    for t in trials:
+        by_task.setdefault(t["task_id"], []).append(t)
+
+    all_resolved, any_resolved = [], []
+    for task_id in sorted(by_task):
+        ts = by_task[task_id]
+        t_scored = [t for t in ts if t["reward"] is not None]
+        if t_scored and len(t_scored) == len(ts) and all(
+            t["reward"] >= 1.0 for t in t_scored
+        ):
+            all_resolved.append(task_id)
+        if any(t["reward"] and t["reward"] >= 1.0 for t in t_scored):
+            any_resolved.append(task_id)
+
+    return {
+        "n_trials": len(trials),
+        "n_scored": len(scored),
+        "n_infra_errors": len(trials) - len(scored),
+        "resolved_trials": len(resolved),
+        "resolved_rate_scored": (len(resolved) / len(scored)) if scored else None,
+        "tasks_all_trials_resolved": all_resolved,
+        "tasks_any_trial_resolved": any_resolved,
+    }

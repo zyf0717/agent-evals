@@ -42,9 +42,13 @@ def render_entry(task_image_tmpl, run_tmpl, entry, model_cfg, bench_cfg):
             "(scripts/render_commands.py --receipt) so commands pin the exact "
             "served model id, not 'auto'"
         )
+    effort = model_cfg.get("sampling", {}).get("reasoning_effort")
+    if not effort:
+        raise RenderError("model config lacks sampling.reasoning_effort")
     variables = {
         "base_url": model_cfg["base_url"],
         "model": resolved,
+        "effort": effort,
         "api_key_env": model_cfg.get("api_key_env", "HALOGEN_API_KEY"),
         "instance_id": entry["task_id"],
         "output_dir": entry["output_dir"],

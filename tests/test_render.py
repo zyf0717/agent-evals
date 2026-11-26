@@ -65,18 +65,20 @@ class TestRenderEntry(unittest.TestCase):
             self.entry(), shipped_model(), bench,
         )
         self.assertEqual(render.placeholders(cmd), [])
-        self.assertIn("qwen3.8-flash-next-served", cmd)
-        self.assertIn("turn_limit=250", cmd.replace("TURN_LIMIT", "turn_limit"))
+        self.assertIn("openai/qwen3.8-flash-next-served", cmd)
 
-    def test_fail_closed_default(self):
+    def test_harbor_invocation(self):
         bench = shipped_bench()
         _, cmd = render.render_entry(
             bench["templates"]["task_image"], bench["templates"]["run"],
             self.entry(), shipped_model(), bench,
         )
-        # default template refuses to actually run anything
-        self.assertIn("REFUSING", cmd)
-        self.assertIn("exit 1", cmd)
+        self.assertTrue(cmd.startswith("harbor run"))
+        self.assertIn("-e podman", cmd)
+        self.assertIn("-a mini-swe-agent", cmd)
+        self.assertIn("--ak version=2.4.6", cmd)
+        self.assertIn("--effort xhigh", cmd)
+        self.assertIn("--allow-agent-host 100.87.239.118", cmd)
 
     def test_auto_model_refused(self):
         bench = shipped_bench()
