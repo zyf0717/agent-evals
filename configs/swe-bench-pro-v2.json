@@ -12,7 +12,7 @@
     "cost_limit": "uncapped",
     "offline_agent_phase": true,
     "harness": "mini-swe-agent",
-    "harness_version": "TBD-pin-before-run",
+    "harness_version": "mini-swe-agent==2.4.6 (uvx on runner; MSWEA_DOCKER_EXECUTABLE=podman)",
     "alignment_note": "Matches Scale v2 locked-protocol knobs reproducible locally: offline agent phase, turn limit 250, uncapped cost. Trusted-relay model hosting cannot be reproduced and is declared as a deviation in all outputs."
   },
   "templates": {
