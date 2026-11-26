@@ -121,9 +121,10 @@ class TestFindAndHarvest(unittest.TestCase):
     def _mk(self, jobs_root, entry, reward=1.0, sub=("job-x", "trial-y")):
         p = Path(jobs_root) / entry["output_dir"] / sub[0] / sub[1]
         p.mkdir(parents=True, exist_ok=True)
-        (p / "result.json").write_text(
-            json.dumps({"verifier_result": {"rewards": {"reward": reward}}})
-        )
+        (p / "result.json").write_text(json.dumps({
+            "task_name": f"swebench-pro/{entry['task_id']}",
+            "verifier_result": {"rewards": {"reward": reward}},
+        }))
 
     def test_find_single(self):
         root = tempfile.mkdtemp()
