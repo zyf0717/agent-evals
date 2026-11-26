@@ -1,7 +1,8 @@
+runs/
+receipts/*
+!receipts/preflight/
+tasks/raw/
 __pycache__/
 *.pyc
 .venv/
-runs/
-receipts/*.json
-tasks/raw/
 .DS_Store
