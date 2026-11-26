@@ -7,9 +7,8 @@ BENCH_CONFIG := configs/swe-bench-pro-v2.json
 test:
 	$(PY) -m unittest discover -s tests -q
 
-# pytest via uv (ephemeral env; unittest path above needs nothing)
 pytest:
-	uv run --with pytest -- python -m pytest
+	uv run --locked --extra dev -- python -m pytest
 
 receipt:
 	$(PY) scripts/receipt.py --config $(MODEL_CONFIG)
