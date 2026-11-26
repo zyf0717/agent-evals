@@ -14,20 +14,23 @@
     "harness_version": "harbor==0.27.0",
     "agent_version": "2.4.6",
     "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
+    "env_file": "/home/yifei/repos/agent-evals/runs/mini-swe.env",
     "official_repo_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
     "allow_agent_host": "100.87.239.118",
     "alignment_note": "Scale's release gate (v2/GATE.md) ran this same tree under Harbor with oracle/nop controls at 0.22; we run 0.27 with mini-swe-agent, offline agent phase except the allowlisted model host. Turn limit and uncapped cost live in each task's task.toml; the pinned tree is authoritative. Deviations vs the official gate (local Harbor version, own hardware, self-run) are declared in every output."
   },
   "templates": {
     "task_image": "ghcr.io/scaleapi/swe-bench_pro-v2:{instance_id}",
-    "run": "harbor run -p {tasks_root}/{instance_id} -e podman -a mini-swe-agent -m openai/{model} --ak base_url={base_url} --ak version={agent_version} --ak reasoning_effort={effort} --ak cost_limit=0 --effort {effort} -n 1 --jobs-dir {output_dir} --allow-agent-host {allow_agent_host}"
+    "run": "harbor run -p {tasks_root}/{instance_id} -e podman -a mini-swe-agent -m openai/{model} --env-file {env_file} --ak base_url={base_url} --ak version={agent_version} --ak reasoning_effort={effort} --ak cost_limit=0 --effort {effort} -n 1 --jobs-dir {output_dir} --allow-agent-host {allow_agent_host}"
   },
   "template_vars": {
     "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
+    "env_file": "/home/yifei/repos/agent-evals/runs/mini-swe.env",
     "agent_version": "2.4.6",
     "allow_agent_host": "100.87.239.118"
   },
   "notes": [
+    "runs/mini-swe.env contains MSWEA_API_KEY=dummy: mini-swe-agent refuses to start without a key, the local endpoint authenticates nothing. Value is not a secret; file stays out of git.",
     "The verifier grades final container state (tests/run_script.sh + parser.py in the pinned task tree); no patch extraction exists in this design.",
     "Seeds are trial bookkeeping, not LLM determinism: Scale's own gate does not seed sampling either -- 3 trials per task and report per-trial rates.",
     "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor)."

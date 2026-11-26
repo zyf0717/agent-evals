@@ -79,6 +79,7 @@ class TestRenderEntry(unittest.TestCase):
         self.assertIn("--ak version=2.4.6", cmd)
         self.assertIn("--effort xhigh", cmd)
         self.assertIn("--allow-agent-host 100.87.239.118", cmd)
+        self.assertIn("--env-file /home/yifei/repos/agent-evals/runs/mini-swe.env", cmd)
 
     def test_auto_model_refused(self):
         bench = shipped_bench()

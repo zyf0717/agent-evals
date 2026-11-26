@@ -84,12 +84,23 @@ def parse_trial_result(path):
 
 
 def find_result(jobs_dir):
-    """The single result.json under a per-entry jobs dir (or None)."""
-    hits = sorted(Path(jobs_dir).rglob("result.json")) if Path(jobs_dir).is_dir() else []
+    """The single trial-level result.json under a per-entry jobs dir (or None).
+
+    Harbor writes a job-level result.json (aggregate stats, no task_name) next
+    to per-trial dirs; only trial-level files count.
+    """
+    hits = []
+    if Path(jobs_dir).is_dir():
+        for p in sorted(Path(jobs_dir).rglob("result.json")):
+            try:
+                if "task_name" in json.loads(p.read_text(encoding="utf-8")):
+                    hits.append(p)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                continue
     if not hits:
         return None
     if len(hits) > 1:
-        raise ResultAmbiguousError(f"{jobs_dir}: {len(hits)} result.json files")
+        raise ResultAmbiguousError(f"{jobs_dir}: {len(hits)} trial result.json files")
     return hits[0]
 
 

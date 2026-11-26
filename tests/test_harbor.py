@@ -141,6 +141,17 @@ class TestFindAndHarvest(unittest.TestCase):
         with self.assertRaises(harbor.ResultAmbiguousError):
             harbor.find_result(d)
 
+    def test_ignores_job_level_result(self):
+        # harbor writes a job-level result.json (no task_name) beside trial dirs
+        root = tempfile.mkdtemp()
+        job = Path(root) / ENTRY["output_dir"] / "job-x"
+        job.mkdir(parents=True)
+        (job / "result.json").write_text(json.dumps({"id": "job", "stats": {}}))
+        self.assertIsNone(harbor.find_result(Path(root) / ENTRY["output_dir"]))
+        self._mk(root, ENTRY, 1.0)
+        found = harbor.find_result(Path(root) / ENTRY["output_dir"])
+        self.assertIsNotNone(found)  # exactly the trial-level one
+
     def test_harvest_coverage(self):
         root = tempfile.mkdtemp()
         e1, e2 = dict(ENTRY), dict(ENTRY, trial=2,
