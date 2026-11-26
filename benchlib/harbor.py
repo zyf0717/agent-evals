@@ -69,6 +69,9 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
             raise BuilderError(f"bench config missing {key}")
 
     task_id = _safe_component(entry["task_id"], "task_id")
+    # task.toml agent clocks (e.g. 3000s) are sized for uncontended runs;
+    # scale by measured batch stretch so contention never manufactures kills
+    agent_timeout_mult = protocol.get("agent_timeout_multiplier", 1.0)
     jobs_dir = _safe_path(
         f"{str(jobs_root).rstrip('/')}/{entry['output_dir']}", "jobs dir")
     argv = [
@@ -83,6 +86,7 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         "--ak", f"reasoning_effort={effort}",
         "--ak", "cost_limit=0",
         "--effort", effort,
+        "--agent-timeout-multiplier", str(agent_timeout_mult),
         "-n", "1",
         "--jobs-dir", jobs_dir,
         "--allow-agent-host", allow_host,

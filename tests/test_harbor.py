@@ -25,6 +25,7 @@ def bench_cfg(**over):
             "agent_version": "2.4.6",
             "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
             "allow_agent_host": "100.87.239.118",
+            "agent_timeout_multiplier": 2.5,
             "env_file": "/home/yifei/repos/agent-evals/runs/R1/mini-swe.env",
         }
     }
@@ -54,6 +55,7 @@ class TestBuildRunCommand(unittest.TestCase):
         self.assertEqual(a[a.index("-a") + 1], "mini-swe-agent")
         self.assertEqual(a[a.index("-m") + 1], "openai/halogen-qwen3.8-flash-next")
         self.assertEqual(a[a.index("--effort") + 1], "xhigh")
+        self.assertEqual(a[a.index("--agent-timeout-multiplier") + 1], "2.5")
         self.assertEqual(a[a.index("--jobs-dir") + 1], f"{JOBS_ROOT}/instance_NodeBB__X-1/t1")
         self.assertEqual(a[a.index("--env-file") + 1],
                          "/home/yifei/repos/agent-evals/runs/R1/mini-swe.env")

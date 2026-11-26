@@ -17,6 +17,7 @@
     "env_file": "/home/yifei/repos/agent-evals/runs/mini-swe.env",
     "official_repo_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
     "allow_agent_host": "100.87.239.118",
+    "agent_timeout_multiplier": 2.5,
     "alignment_note": "Scale's release gate (v2/GATE.md) ran this same tree under Harbor with oracle/nop controls at 0.22; we run 0.27 with mini-swe-agent, offline agent phase except the allowlisted model host. Turn limit and uncapped cost live in each task's task.toml; the pinned tree is authoritative. Deviations vs the official gate (local Harbor version, own hardware, self-run) are declared in every output."
   },
   "templates": {

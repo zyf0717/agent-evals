@@ -136,6 +136,8 @@ class TestShippedConfigs(unittest.TestCase):
         # harbor builder inputs live in protocol (single command-building path)
         self.assertTrue(p["env_file"])
         self.assertTrue(p["allow_agent_host"])
+        # 3-way batch stretch ~2.2x measured; spec clocks sized uncontended
+        self.assertEqual(p["agent_timeout_multiplier"], 2.5)
 
 
 if __name__ == "__main__":
