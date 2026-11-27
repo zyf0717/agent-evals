@@ -76,7 +76,8 @@ while manifest entries lack results (infrastructure gaps, rerun those).
   `-e podman`, `-a mini-swe-agent 2.4.6`** on bare metal — same task semantics
   (the pinned tree is authoritative for turn limits, test scripts, parsers),
   different infrastructure. The verifier grades final container state
-  (`tests/run_script.sh` + `parser.py`); no patch extraction exists here.
+  (`tests/run_script.sh` + `parser.py`) during the standard run. Serial
+  recovery captures the model patch and grades it in a fresh container.
 - Agent phase network: offline except `--allow-agent-host <endpoint-ip>` — the
   model endpoint is the only egress (git-history exploit class is why v2
   exists; the same concern applies to network).
@@ -132,6 +133,9 @@ For each task the runner checks the reference and empty-patch controls, captures
 the agent's diff, and applies it in a new sandbox for grading. The result must
 include every required test. Controls, attempts, and replays have separate logs
 and the runner records failed steps in `results.json` before continuing.
+
+See the [November HARD-51 recovery record](records/hard51-20261127.md) for
+the runner workarounds, affected trials, and artifact locations on Evo.
 
 ## Honest limits
 
