@@ -110,6 +110,29 @@ parses Compose output to detect the task image's package manager. Set
 `PODMAN_COMPOSE_WARNING_LOGS=false` in the runner environment when executing
 individual Harbor commands outside the generated script.
 
+## Verified recovery
+
+`scripts/verify_recovery.py` runs a plan serially on the Halogen host using
+Harbor 0.27, rootless Podman and `socat`. It requires a fresh run directory,
+the original settings receipt and a locally pulled Python 3.12 relay image.
+Pass the relay image by digest. The relay exposes the existing Halogen server
+inside the sandbox through its loopback interface and a host Unix socket.
+
+The plan is an ordered JSON array with a `task_id` in each entry. Optional
+`serial_go`, `verifier_timeout_multiplier` and `memory_mb` settings are recorded
+with the outcomes. Treat memory overrides as diagnostic results. Run with:
+
+```sh
+python3 scripts/verify_recovery.py --plan /path/to/plan.json \
+  --run-dir runs/recovery --original-receipt runs/original/receipt.json \
+  --relay-image docker.io/library/python@sha256:<digest>
+```
+
+For each task the runner checks the reference and empty-patch controls, captures
+the agent's diff, and applies it in a new sandbox for grading. The result must
+include every required test. Controls, attempts, and replays have separate logs
+and the runner records failed steps in `results.json` before continuing.
+
 ## Honest limits
 
 - Not Scale's locked protocol verbatim — no trusted relay here; we are an
