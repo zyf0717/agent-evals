@@ -85,6 +85,7 @@ class TestOfflineRunFlow(unittest.TestCase):
                         cwd=self.tmp)
         self.assertEqual(r1.returncode, 0, r1.stderr)
         sh = (self.run_dir / "run_commands.sh").read_text()
+        self.assertIn("export PODMAN_COMPOSE_WARNING_LOGS=false\n", sh)
         self.assertIn("fixture-served-model", sh)
         self.assertIn("--env-file", sh)
         jobs_root = self.run_dir / "jobs"

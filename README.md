@@ -105,6 +105,11 @@ box is checkable): `podman`, `harbor` (`uv tool install harbor`), and a clone
 of `scaleapi/SWE-bench_Pro-os` at the pinned `official_repo_sha` under
 `~/repos/`, with the task tree path matching `protocol.tasks_root`.
 
+Generated run scripts disable Podman's Compose provider banner because Harbor
+parses Compose output to detect the task image's package manager. Set
+`PODMAN_COMPOSE_WARNING_LOGS=false` in the runner environment when executing
+individual Harbor commands outside the generated script.
+
 ## Honest limits
 
 - Not Scale's locked protocol verbatim — no trusted relay here; we are an

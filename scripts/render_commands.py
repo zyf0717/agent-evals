@@ -23,6 +23,8 @@ HEADER = """#!/usr/bin/env bash
 # receipt recorded beside this script; the endpoint must still match that
 # receipt when this executes. Run from the repo root on the runner host.
 set -euo pipefail
+# Harbor merges Compose stderr into the stdout it parses during agent setup.
+export PODMAN_COMPOSE_WARNING_LOGS=false
 """
 
 
