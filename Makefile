@@ -1,5 +1,5 @@
 PY ?= python3
-MODEL_CONFIG := configs/halogen-flash-next.json
+MODEL_CONFIG := configs/qwen4-35b-a3b.json
 BENCH_CONFIG := configs/swe-bench-pro-v2.json
 # RUN: run id keying every artifact of one run under runs/<RUN>/. Required for
 # manifest/render/collect; optional for receipt (writes to receipts/ if unset).
