@@ -1,0 +1,23 @@
+{
+  "name": "qwen4-35b-a3b-high",
+  "slug": "qwen4-35b-a3b-high",
+  "base_url": "http://100.105.153.85:1234/v1",
+  "model": "auto",
+  "api_key_env": "HALOGEN_API_KEY",
+  "run_host_hint": "evo-x2-ubuntu",
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": 0.0,
+    "presence_penalty": 0.0,
+    "repetition_penalty": 1.0,
+    "reasoning_effort": "high",
+    "preserve_thinking": true
+  },
+  "notes": [
+    "Effort A/B variant of qwen4-35b-a3b.json -- identical except reasoning_effort=high (Qwen4 card default). Same endpoint (strata on GTi13), same sampling block, same uv pin protocol via the shared bench config.",
+    "Created 2026-12-06 for the effort A/B: pilot-q4s-20261206 (xhigh) vs pilot-q4s-high-20261206 (high) on the same NodeBB task; outcome + duration decide the wave effort level (serial wave cost scales with thinking volume).",
+    "See qwen4-35b-a3b.json notes for endpoint facts (tailnet-only bind, total_slots=1 -> serial waves, /cache deviation)."
+  ]
+}
