@@ -144,9 +144,20 @@ make render RUN="$RUN" MODEL_CONFIG=runs/local-qwen4-runner/model.json \
   BENCH_CONFIG=runs/local-qwen4-runner/bench.json
 # Review the command before running it.
 cat "runs/$RUN/run_commands.sh"
-runs/local-qwen4-runner/run-with-model.sh "runs/$RUN/run_commands.sh"
-make collect RUN="$RUN"
+printf 'exec python3 scripts/run_wave.py %q\n' "runs/$RUN" > "runs/$RUN/wave.sh"
+runs/local-qwen4-runner/run-with-model.sh "runs/$RUN/wave.sh"
 ```
+
+The serial Docker wave records the trial before removing its prebuilt image
+tag from `task.toml`, including when Harbor fails. If Docker refuses to
+remove an image that is still present, the runner stops before the next
+trial. It writes `attempts.jsonl` and `results.json` in the run directory.
+
+To continue a stopped wave, stage the original manifest and reviewed commands
+in a fresh directory and change each command's `--jobs-dir` to match. Copy
+accepted per-trial job directories to their matching slots, along with the
+settings receipt and any `reviewed-verdicts.json`. The wave reuses those
+results and runs the other manifest entries.
 
 ### Harbor 0.27 model response timeout
 
