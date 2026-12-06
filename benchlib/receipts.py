@@ -95,6 +95,20 @@ def check_receipt(receipt, expect_version=None):
     return problems
 
 
+def check_recovery_receipt(live, original):
+    """Check settings captured by both the original run and the recovery."""
+    problems = check_receipt(live, health_version(original))
+    for field in ("resolved_model", "sampling_fingerprint"):
+        if live.get(field) != original.get(field):
+            problems.append(f"{field} differs from the original run")
+    if live.get("resolved_model") not in live.get("served_models", []):
+        problems.append("original model is not served by the live endpoint")
+    for field in ("sampling", "context"):
+        if (live.get("health") or {}).get(field) != (original.get("health") or {}).get(field):
+            problems.append(f"live {field} differs from the original run")
+    return problems
+
+
 def write_receipt(receipt, path):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(receipt, f, indent=2, sort_keys=True)

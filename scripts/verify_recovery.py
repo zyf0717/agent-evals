@@ -29,13 +29,7 @@ def event(message):
 
 def inspect_receipt(model, original):
     live = receipts.build_receipt(model)
-    problems = receipts.check_receipt(live, receipts.health_version(original))
-    for field in ("resolved_model", "sampling_fingerprint"):
-        if live.get(field) != original.get(field):
-            problems.append(f"{field} differs from the original run")
-    for field in ("sampling", "context"):
-        if (live.get("health") or {}).get(field) != (original.get("health") or {}).get(field):
-            problems.append(f"live {field} differs from the original run")
+    problems = receipts.check_recovery_receipt(live, original)
     if problems:
         raise RuntimeError("; ".join(problems))
     return live

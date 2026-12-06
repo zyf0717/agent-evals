@@ -62,7 +62,8 @@ make smoke                                  # single canary chat request, verifi
 ```
 
 The rendered script embeds the receipt's sampling fingerprint; collect exits 2
-while manifest entries lack results (infrastructure gaps, rerun those).
+while manifest entries lack results. Review those gaps using the
+[recovery workflow](#recovery).
 
 ## Protocol alignment (what we match from Scale's release gate, locally)
 
@@ -169,7 +170,45 @@ Harbor builds the patched sidecar under a new context-derived image tag at the
 next trial. Confirm that a trial receives a model response that takes over
 15 seconds before starting the full benchmark.
 
-## Verified recovery
+## Recovery
+
+### Retry a pre-agent infrastructure failure
+
+Use `scripts/retry_infra.py` on the original runner after diagnosing a failure.
+Keep the original pinned task checkout, environment file, mounts, relay, and
+Harbor installation available. Prepare a fresh directory with the selected
+trials. Launch when the primary wave has freed the endpoint slot.
+
+```sh
+python3 scripts/retry_infra.py prepare --source-run runs/original \
+  --run-dir runs/recovery --trial task-id/t1
+python3 scripts/retry_infra.py check --run-dir runs/recovery
+bash runs/recovery/launch.sh
+```
+
+If Harbor exited without a trial result, review the original log for a
+conclusive pre-agent error and select that trial with
+`--confirm-pre-agent task-id/t1=runs/original/logs/task-id.log`. The prepare
+step checks existing results for a terminal exception before agent execution
+and refuses trials with agent or verifier activity. Review `plan.json` for
+the original evidence and commands. The manifest carries over the trial and
+seed, and each command changes only its jobs directory.
+
+`check` verifies the endpoint against the original receipt and runs Harbor's
+Docker or Podman egress capability probe. Launch repeats those checks and
+uses the original network policy. On GTi13, replace the launch command with
+`runs/local-qwen4-runner/run-with-model.sh runs/recovery/launch.sh` to supply
+the original loopback relay. Launch runs serially, uses the waves' four-hour
+outer watchdog, and records each attempt before moving on. Review
+`attempts.jsonl`, per-trial logs, `receipt.json`, and
+`results.json` in the recovery directory. Use successful same-settings retries
+to fill only the matching original infrastructure gaps when reporting scores.
+
+See the [December Flipt incident](records/hard51-20261206-flipt.md) for an
+example involving a container runtime outage. Generated recovery artifacts
+and local notification scripts live under the gitignored `runs/` directory.
+
+### Verify a recovered patch
 
 `scripts/verify_recovery.py` runs a plan serially on the Halogen host using
 Harbor 0.27, rootless Podman and `socat`. It requires a fresh run directory,
@@ -179,7 +218,8 @@ inside the sandbox through its loopback interface and a host Unix socket.
 
 The plan is an ordered JSON array with a `task_id` in each entry. Optional
 `serial_go`, `verifier_timeout_multiplier` and `memory_mb` settings are recorded
-with the outcomes. Treat memory overrides as diagnostic results. Run with:
+with the outcomes. Keep trials with changed resource limits separate from
+standard scores. Run with:
 
 ```sh
 python3 scripts/verify_recovery.py --plan /path/to/plan.json \
