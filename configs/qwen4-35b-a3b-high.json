@@ -18,6 +18,6 @@
   "notes": [
     "Effort A/B variant of qwen4-35b-a3b.json -- identical except reasoning_effort=high (Qwen4 card default). Same endpoint (strata on GTi13), same sampling block, same uv pin protocol via the shared bench config.",
     "Created 2026-12-06 for the effort A/B: pilot-q4s-20261206 (xhigh) vs pilot-q4s-high-20261206 (high) on the same NodeBB task; outcome + duration decide the wave effort level (serial wave cost scales with thinking volume).",
-    "See qwen4-35b-a3b.json notes for endpoint facts (tailnet-only bind, total_slots=1 -> serial waves, /cache deviation)."
+    "See qwen4-35b-a3b.json notes for endpoint facts (tailnet-only bind, total_slots=1 -> serial waves, conversation-cache counters from /metrics)."
   ]
 }

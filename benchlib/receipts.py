@@ -34,13 +34,19 @@ def tolerant_get(url, timeout=10):
 
 
 def build_receipt(model_cfg, timeout=10):
-    """Probe /health, /v1/models, /cache. Tolerates partial failure; the
-    receipt records what answered and what didn't — a broken endpoint must not
-    masquerade as a quiet one."""
+    """Probe /health, /v1/models, and cache counters, recording any errors."""
     root = api_base_to_root(model_cfg["base_url"])
     health, health_err = tolerant_get(f"{root}/health", timeout)
     models, models_err = tolerant_get(f"{root}/v1/models", timeout)
-    cache, cache_err = tolerant_get(f"{root}/cache", timeout)
+    if isinstance(health, dict) and health.get("service") == "strata":
+        cache_source = "/metrics"
+        metrics, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
+        cache = metrics.get("conversation_cache") if isinstance(metrics, dict) else None
+        if cache_err is None and not isinstance(cache, dict):
+            cache_err = "Strata /metrics missing conversation_cache"
+    else:
+        cache_source = "/cache"
+        cache, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
     served = []
     if isinstance(models, dict):
         served = [m.get("id") for m in models.get("data", []) if m.get("id")]
@@ -51,6 +57,7 @@ def build_receipt(model_cfg, timeout=10):
         "served_models": served,
         "models_error": models_err,
         "prompt_cache": cache,
+        "cache_source": cache_source,
         "cache_error": cache_err,
         "sampling": model_cfg["sampling"],
         "sampling_fingerprint": config_mod.sampling_fingerprint(model_cfg["sampling"]),

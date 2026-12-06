@@ -96,6 +96,8 @@ def validate_bench_config(cfg):
     for k in ("turn_limit", "trials"):
         if not isinstance(proto.get(k), int) or proto[k] <= 0:
             raise ConfigError(f"protocol.{k} must be a positive int")
+    if proto.get("environment", "podman") not in ("podman", "docker"):
+        raise ConfigError("protocol.environment must be podman or docker")
     tpls = cfg["templates"]
     for name in ("task_image",):
         if name not in tpls or not isinstance(tpls[name], str):

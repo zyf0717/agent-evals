@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import _bootstrap  # noqa: F401
 
@@ -52,6 +53,22 @@ class TestCheckReceipt(unittest.TestCase):
         r = self.good()
         r["cache_error"] = "404"
         self.assertTrue(receipts.check_receipt(r))
+
+
+class TestStrataReceipt(unittest.TestCase):
+    def test_receipt_reads_conversation_cache_from_metrics(self):
+        counters = {"enabled": True, "reused_tokens": 42}
+        with patch.object(receipts, "http_get_json", side_effect=[
+            {"service": "strata"}, {"data": [{"id": "qwen"}]},
+            {"conversation_cache": counters},
+        ]) as fetch:
+            receipt = receipts.build_receipt({
+                "base_url": "http://host:1234/v1", "model": "auto", "sampling": {},
+            })
+
+        fetch.assert_called_with("http://host:1234/metrics", timeout=10)
+        self.assertEqual(receipt["prompt_cache"], counters)
+        self.assertEqual(receipts.check_receipt(receipt), [])
 
 
 class TestCanaryPayload(unittest.TestCase):

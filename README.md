@@ -2,10 +2,9 @@
 
 Independent, artifact-first reruns of agentic coding benchmarks against
 self-hosted model endpoints. Current target: **SWE-bench Pro v2 (HARD-51)**
-against the local `halogen-flash` Qwen3.8-Flash-Next endpoint, harness
-**Harbor (`-e podman -a mini-swe-agent`) running Scale's own pinned v2 Harbor
-task tree** (`scaleapi/SWE-bench_Pro-os`, `v2/tasks/`), protocol aligned with
-Scale's release gate where locally reproducible.
+against Qwen4 35B A3B on Strata. **Harbor and mini-swe-agent** run Scale's
+pinned v2 Harbor task tree (`scaleapi/SWE-bench_Pro-os`, `v2/tasks/`) with
+the release gate protocol where locally reproducible.
 
 This repo produces *auditable artifacts*, not leaderboard submissions — Scale's
 SEAL boards are populated by Scale's own runs (no public intake). The audience
@@ -15,8 +14,8 @@ anyone who wants to re-grade us.
 ## Design rules
 
 1. **Receipts before runs.** Every run starts by snapshotting the endpoint's
-   live settings (`/health`, `/v1/models`, `/cache`) into `receipts/`. A
-   benchmark number without a settings receipt is folklore.
+   live settings (`/health`, `/v1/models`, and cache counters from `/cache` or
+   Strata's `/metrics`) into a receipt.
 2. **Deterministic manifests.** Task × trial grids are generated files with
    explicit seeds — never implicit iteration order, never wall-clock-derived
    seeds inside the library.
@@ -57,7 +56,7 @@ make receipt RUN=$RUN                       # -> runs/$RUN/receipt.json (pins re
 make manifest RUN=$RUN T_TASKS=tasks/hard51.json  # -> runs/$RUN/manifest.jsonl + run.json
 make render RUN=$RUN                        # -> runs/$RUN/run_commands.sh (NOT executed)
 # review runs/$RUN/run_commands.sh, then execute it on the runner host
-# (cwd = repo root, runs/<RUN>/mini-swe.env present)
+# (cwd = repo root, env file at protocol.env_file present)
 make collect RUN=$RUN                       # runs/$RUN/jobs -> results.json + scorecard
 make smoke                                  # single canary chat request, verifies API + effort
 ```
@@ -88,16 +87,15 @@ while manifest entries lack results (infrastructure gaps, rerun those).
   top_k 20) + `reasoning_effort` explicit in config (Scale board rows carry
   effort tags; ours will too).
 
-**Gate status:** harness pinning (mini-swe-agent 2.4.6 via harbor `--ak
-version`) was validated against the installed harbor 0.27 schema on the node,
-not from memory. Remaining pre-fleet gate: one-task pilot (agent + verify)
-plus oracle/nop controls on that same task, with explicit go.
+GTi13's Docker pilot completed with mini-swe-agent 2.4.6 and verifier output
+for all 311 required NodeBB tests. The oracle and nop controls returned rewards
+of 1.0 and 0.0 respectively. The Qwen4 `high` trial returned 0.0 with one
+failing test. See `runs/local-qwen4-gti13-20261206/` on GTi13 for the artifacts.
 
 ## Runner placement
 
-The benchmark driver runs **on evo-x2-ubuntu**: task containers need local
-container runtime + RAM. As of 2026-12-06 the model endpoint is no longer on
-the same box (strata/qwen4-35b-a3b on the gateway host via
+The Podman wave runs on **evo-x2-ubuntu**, which hosts the task containers.
+As of 2026-12-06, the model endpoint runs on the gateway host (strata/qwen4-35b-a3b via
 `http://100.105.153.85:1234/v1`), so decode measurements include tailnet
 latency and every trial's egress allowlist must carry the endpoint's IP
 (`protocol.allow_agent_host` -- moved together with the model config
@@ -121,16 +119,50 @@ parses Compose output to detect the task image's package manager. Set
 `PODMAN_COMPOSE_WARNING_LOGS=false` in the runner environment when executing
 individual Harbor commands outside the generated script.
 
+### Local Docker runner on GTi13
+
+GTi13 has Docker Engine, Docker Compose and `socat`. The local setup uses
+`uv tool install 'harbor==0.27.0'`, the same pinned task checkout and LiteLLM
+constraint as Evo, and `runs/mini-swe.env` with `MSWEA_API_KEY=dummy`.
+
+The machine-specific files are in `runs/local-qwen4-runner/`. Its bench
+config sets `protocol.environment` to `docker` and `protocol.extra_docker_compose`
+to the relay overlay. The overlay mounts a temporary host Unix socket into a
+Python relay in Harbor's sandbox network namespace. The agent uses loopback
+for inference and Harbor enforces the agent-phase egress policy. The receipt
+queries Strata directly from the host.
+
+```sh
+export RUN=local-qwen4-$(date -u +%Y%m%dT%H%M%SZ)
+mkdir -p "runs/$RUN"
+python3 -c 'import json; print(json.load(open("tasks/hard51.json"))[0])' > "runs/$RUN/task.txt"
+make receipt RUN="$RUN" MODEL_CONFIG=configs/qwen4-35b-a3b-high.json
+make manifest RUN="$RUN" MODEL_CONFIG=configs/qwen4-35b-a3b-high.json \
+  T_TASKS="runs/$RUN/task.txt" TRIALS=1
+make render RUN="$RUN" MODEL_CONFIG=runs/local-qwen4-runner/model.json \
+  BENCH_CONFIG=runs/local-qwen4-runner/bench.json
+# Review the command before running it.
+cat "runs/$RUN/run_commands.sh"
+runs/local-qwen4-runner/run-with-model.sh "runs/$RUN/run_commands.sh"
+make collect RUN="$RUN"
+```
+
 ### Harbor 0.27 model response timeout
 
-Apply the sidecar patch on the runner after installing Harbor 0.27.0. It raises
-GOST's upstream response-header timeout from 15 seconds to 3600 seconds, matching
+Apply the sidecar patch when model requests go through GOST. It raises the
+upstream response-header timeout from 15 seconds to 3600 seconds, matching
 the mini-swe-agent request timeout.
 
 ```sh
 harbor_python="$(dirname "$(readlink -f "$(command -v harbor)")")/python"
 sidecar_dir=$("$harbor_python" -c 'from harbor.environments.podman import PodmanEnvironment; print(PodmanEnvironment._EGRESS_CONTROL_SIDECAR_CONTEXT_PATH)')
 patch --forward -d "$sidecar_dir" -p0 < patches/harbor-0.27-egress-read-timeout.patch
+```
+
+For Docker, use this path before applying the same patch.
+
+```sh
+sidecar_dir=$("$harbor_python" -c 'from harbor.environments.docker import EGRESS_CONTROL_SIDECAR_CONTEXT_PATH; print(EGRESS_CONTROL_SIDECAR_CONTEXT_PATH)')
 ```
 
 Harbor builds the patched sidecar under a new context-derived image tag at the

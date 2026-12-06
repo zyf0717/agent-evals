@@ -68,6 +68,14 @@ class TestBuildRunCommand(unittest.TestCase):
         self.assertIn("reasoning_effort=xhigh", aws)
         self.assertIn("cost_limit=0", aws)
 
+    def test_docker_with_compose_overlay_keeps_agent_allowlist(self):
+        cfg = bench_cfg()
+        cfg["protocol"].update(environment="docker", extra_docker_compose="runs/relay.json")
+        argv = harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
+        self.assertEqual(argv[argv.index("-e") + 1], "docker")
+        self.assertEqual(argv[argv.index("--extra-docker-compose") + 1], "runs/relay.json")
+        self.assertEqual(argv[argv.index("--allow-agent-host") + 1], "100.87.239.118")
+
     def test_effort_from_model_config(self):
         argv = harbor.build_run_command(
             ENTRY, model_cfg(sampling={"reasoning_effort": "low"}), bench_cfg(), JOBS_ROOT)

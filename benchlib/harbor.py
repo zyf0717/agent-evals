@@ -78,7 +78,7 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     argv = [
         "harbor", "run",
         "-p", f"{tasks_root}/{task_id}",
-        "-e", "podman",
+        "-e", protocol.get("environment", "podman"),
         "-a", "mini-swe-agent",
         "-m", f"openai/{model}",
         "--env-file", env_file,
@@ -92,6 +92,8 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         "--jobs-dir", jobs_dir,
         "--allow-agent-host", allow_host,
     ]
+    if compose := protocol.get("extra_docker_compose"):
+        argv += ["--extra-docker-compose", compose]
     # uv dependency pin: mount a constraints file into the trial env and export
     # UV_CONSTRAINT into the agent env (reaches the agent's `uv tool install`,
     # which pulls litellm unpinned: 1.111.0 crashed the Nov fleet and Dec builds

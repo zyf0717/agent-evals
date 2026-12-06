@@ -29,7 +29,7 @@
   },
   "notes": [
     "Harbor commands are built ONLY by benchlib.harbor.build_run_command (no command template string); every flag input lives in protocol.",
-    "protocol.env_file points at a runs/<run>/mini-swe.env containing MSWEA_API_KEY=dummy: mini-swe-agent refuses to start without a key, the local endpoint authenticates nothing. Value is not a secret; file stays out of git.",
+    "protocol.env_file points at runs/mini-swe.env containing MSWEA_API_KEY=dummy: mini-swe-agent requires a key value and the local endpoint needs no authentication. The file stays out of git.",
     "The verifier grades final container state (tests/run_script.sh + parser.py in the pinned task tree); no patch extraction exists in this design.",
     "Seeds are trial bookkeeping, not LLM determinism: Scale's own gate does not seed sampling either -- 3 trials per task and report per-trial rates.",
     "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor).",
