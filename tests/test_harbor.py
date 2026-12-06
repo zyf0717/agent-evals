@@ -213,5 +213,35 @@ class TestScorecard(unittest.TestCase):
         self.assertEqual(sc["tasks_any_trial_resolved"], ["a", "c"])  # pass@k per task
 
 
+class TestUVConstraint(unittest.TestCase):
+    UC = {"host_path": "/home/yifei/pins/litellm.txt",
+          "container_path": "/etc/uv-constraints.txt"}
+
+    def _cfg(self, uc):
+        proto = dict(bench_cfg()["protocol"])
+        proto["uv_constraint"] = uc
+        return bench_cfg(protocol=proto)
+
+    def test_mount_and_env_flags(self):
+        argv = harbor.build_run_command(ENTRY, model_cfg(), self._cfg(self.UC),
+                                        JOBS_ROOT)
+        mount = json.loads(argv[argv.index("--mounts") + 1])
+        self.assertEqual(mount[0]["type"], "bind")
+        self.assertEqual(mount[0]["source"], self.UC["host_path"])
+        self.assertEqual(mount[0]["target"], self.UC["container_path"])
+        self.assertIs(mount[0]["read_only"], True)
+        self.assertIn(f"UV_CONSTRAINT={self.UC['container_path']}", argv)
+
+    def test_absent_by_default(self):
+        self.assertNotIn("--mounts",
+                         harbor.build_run_command(ENTRY, model_cfg(),
+                                                  bench_cfg(), JOBS_ROOT))
+
+    def test_partial_constraint_refused(self):
+        with self.assertRaises(harbor.BuilderError):
+            harbor.build_run_command(ENTRY, model_cfg(),
+                                     self._cfg({"host_path": "/x"}), JOBS_ROOT)
+
+
 if __name__ == "__main__":
     unittest.main()

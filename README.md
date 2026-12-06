@@ -95,16 +95,26 @@ plus oracle/nop controls on that same task, with explicit go.
 
 ## Runner placement
 
-The benchmark driver should run **on evo-x2-ubuntu** (the model host): task
-containers need local container runtime + RAM, and loopback removes tailnet
-jitter from decode measurements. This repo lives on the gateway; clone it to
-the node before running. `configs/halogen-flash-next.json` records
-`run_host_hint` for the driver.
+The benchmark driver runs **on evo-x2-ubuntu**: task containers need local
+container runtime + RAM. As of 2026-12-06 the model endpoint is no longer on
+the same box (strata/qwen4-35b-a3b on the gateway host via
+`http://100.105.153.85:1234/v1`), so decode measurements include tailnet
+latency and every trial's egress allowlist must carry the endpoint's IP
+(`protocol.allow_agent_host` -- moved together with the model config
+`base_url`). This repo lives on the gateway; clone it to the node before
+running. The active model config records `run_host_hint` for the driver.
 
 Runner prerequisites (all present as of 2026-11-26, recorded here so a fresh
 box is checkable): `podman`, `harbor` (`uv tool install harbor`), and a clone
 of `scaleapi/SWE-bench_Pro-os` at the pinned `official_repo_sha` under
-`~/repos/`, with the task tree path matching `protocol.tasks_root`.
+`~/repos/`, with the task tree path matching `protocol.tasks_root`. Also
+`~/pins/litellm.txt` (contents: `litellm==1.108.18`) on the runner:
+`protocol.uv_constraint` bind-mounts it into every trial env as
+`UV_CONSTRAINT`, because mini-swe installs litellm unpinned and floating to
+newest has broken twice (1.111.0 crash, Nov recovery; misclassified
+connection errors, Dec 2026 pilot). Wave execution is **serial**
+(concurrency 1): the current endpoint serves a single slot — see the model
+config notes and the bench config notes.
 
 Generated run scripts disable Podman's Compose provider banner because Harbor
 parses Compose output to detect the task image's package manager. Set

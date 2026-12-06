@@ -15,7 +15,11 @@ from .receipts import api_base_to_root
 CANARY_PROMPT = "Reply with exactly the word: present"
 
 
-def build_canary_payload(model, sampling, prompt=CANARY_PROMPT, max_tokens=64):
+def build_canary_payload(model, sampling, prompt=CANARY_PROMPT, max_tokens=4096):
+    # Budget must outlive the thinking block: a 64-token canary at xhigh exhausts
+    # max_tokens inside reasoning_content and returns empty content -- a false-
+    # negative smoke, proven on strata 2026-12-05/06. 4096 clears short-thinking
+    # canaries on every ladder level.
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],

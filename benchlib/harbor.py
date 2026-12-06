@@ -91,6 +91,21 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         "--jobs-dir", jobs_dir,
         "--allow-agent-host", allow_host,
     ]
+    # uv dependency pin: mount a constraints file into the trial env and export
+    # UV_CONSTRAINT into the agent env (reaches the agent's `uv tool install`,
+    # which pulls litellm unpinned: 1.111.0 crashed the Nov fleet and Dec builds
+    # misclassify connection errors as auth failures; 1.108.18 is Nov-proven).
+    uv_c = protocol.get("uv_constraint")
+    if uv_c:
+        host_path = uv_c.get("host_path")
+        cont_path = uv_c.get("container_path")
+        if not host_path or not cont_path:
+            raise BuilderError(
+                "protocol.uv_constraint requires host_path and container_path")
+        mount = json.dumps(
+            [{"type": "bind", "source": host_path, "target": cont_path,
+              "read_only": True}], separators=(",", ":"))
+        argv += ["--mounts", mount, "--ae", f"UV_CONSTRAINT={cont_path}"]
     for tok in argv:
         if " " in tok or "\t" in tok:
             raise BuilderError(f"token contains whitespace: {tok!r}")

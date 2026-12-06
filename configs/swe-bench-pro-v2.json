@@ -16,7 +16,11 @@
     "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
     "env_file": "/home/yifei/repos/agent-evals/runs/mini-swe.env",
     "official_repo_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
-    "allow_agent_host": "100.87.239.118",
+    "allow_agent_host": "100.105.153.85",
+    "uv_constraint": {
+      "host_path": "/home/yifei/pins/litellm.txt",
+      "container_path": "/etc/uv-constraints.txt"
+    },
     "agent_timeout_multiplier": 2.5,
     "alignment_note": "Scale's release gate (v2/GATE.md) ran this same tree under Harbor with oracle/nop controls at 0.22; we run 0.27 with mini-swe-agent, offline agent phase except the allowlisted model host. Turn limit and uncapped cost live in each task's task.toml; the pinned tree is authoritative. Deviations vs the official gate (local Harbor version, own hardware, self-run) are declared in every output."
   },
@@ -28,6 +32,9 @@
     "protocol.env_file points at a runs/<run>/mini-swe.env containing MSWEA_API_KEY=dummy: mini-swe-agent refuses to start without a key, the local endpoint authenticates nothing. Value is not a secret; file stays out of git.",
     "The verifier grades final container state (tests/run_script.sh + parser.py in the pinned task tree); no patch extraction exists in this design.",
     "Seeds are trial bookkeeping, not LLM determinism: Scale's own gate does not seed sampling either -- 3 trials per task and report per-trial rates.",
-    "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor)."
+    "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor).",
+    "protocol.allow_agent_host must equal the IP in the model config base_url -- harbor reads the egress allowlist from HERE, not from the model config. Both moved to 100.105.153.85 on 2026-12-06 when the endpoint became GTi13 strata.",
+    "protocol.uv_constraint mounts a constraints file into the trial env and exports UV_CONSTRAINT for the agent's uv tool install: mini-swe installs litellm unpinned; Nov fleet crashed on litellm 1.111.0 (recovery pinned 1.108.18 via compose-mounted UV_CONSTRAINT) and the Dec pilot hit a newer build misclassifying connection errors as auth failures (pilot-qwen4-20261205). host_path file lives on evo-x2, out of git.",
+    "Wave concurrency = 1 (serial trials, 2026-12-06 directive), matching strata /props total_slots=1; do not reintroduce the -P>1 xargs wrapper from hard51-w1."
   ]
 }

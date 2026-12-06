@@ -1,7 +1,7 @@
 {
   "name": "qwen4-35b-a3b",
   "slug": "qwen4-35b-a3b",
-  "base_url": "http://100.87.239.118:1234/v1",
+  "base_url": "http://100.105.153.85:1234/v1",
   "model": "auto",
   "api_key_env": "HALOGEN_API_KEY",
   "run_host_hint": "evo-x2-ubuntu",
@@ -16,9 +16,10 @@
     "preserve_thinking": true
   },
   "notes": [
-    "Server swap 2026-12-05: endpoint serves qwen4-35b-a3b only (owned_by=gufo, build 0.40.0/37f2000, ctx 262144, vision modality on); halogen-qwen3.8-flash-next alias retired (model_not_found).",
-    "Sampling block = live server defaults via /props (gufo 0.40.0, probed 2026-12-05): temperature 1, top_k 20, top_p 0.95, min_p 0. Identical to the Qwen3.8-Flash-Next card block this repo previously ran, so carried over unchanged; no qwen4 card consulted yet.",
-    "reasoning_effort xhigh + preserve_thinking: acceptance on the gufo serving stack NOT yet verified. The effort ladder was measured on the pre-swap halogen stack (2026-11-07). make smoke is the gate before any wave.",
-    "/cache route gone on gufo; cache counters live at /metrics (gufo_prefix_cache_queries_total, gufo_prefix_cache_hits_total, llamacpp:prompt_tokens_cached_total). The receipt flags cache_error until receipts.py learns the fallback - declared deviation, not suppressed."
+    "Endpoint move 2026-12-06: strata on the gateway host yifei-GTi13, tailscale-only bind -- 100.105.153.85:1234; loopback and LAN are closed (strata.service binds tailscale0). /health: service=strata, family=qwen4, images=false, api_key=false; /props: model_alias qwen4-35b-a3b-ud-iq4_xs, n_ctx 262144, total_slots=1.",
+    "total_slots=1 is the server fact: the wave runner is serial (concurrency 1, Yifei directive 2026-12-06). Parallel trial clients would queue on one slot and starve the gateway fallback lane.",
+    "Sampling block matches strata /props default_generation_settings (probed 2026-12-06): temperature 1.0, top_p 0.95, top_k 20. min_p/presence/repetition carried from the gufo-era probe (not exposed in /props).",
+    "Effort ladder off|low|high|xhigh verified against the live endpoint 2026-12-06 (invalid values error with exactly this set). xhigh + preserve_thinking acceptance still gated by make smoke + the one-trial pilot.",
+    "/cache route 404s on strata (probed 2026-12-06): the receipt flags cache_error; prefix-cache counters live at /metrics. Declared deviation, not suppressed."
   ]
 }
