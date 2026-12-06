@@ -1,0 +1,11 @@
+--- gost.yaml
++++ gost.yaml
+@@ -10,7 +10,8 @@
+     handler:
+       type: red
+       metadata:
++        readTimeout: 3600s
+         sniffing: true
+         sniffing.timeout: 5s
+         sniffing.fallback: true
+     listener:

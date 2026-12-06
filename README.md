@@ -121,6 +121,22 @@ parses Compose output to detect the task image's package manager. Set
 `PODMAN_COMPOSE_WARNING_LOGS=false` in the runner environment when executing
 individual Harbor commands outside the generated script.
 
+### Harbor 0.27 model response timeout
+
+Apply the sidecar patch on the runner after installing Harbor 0.27.0. It raises
+GOST's upstream response-header timeout from 15 seconds to 3600 seconds, matching
+the mini-swe-agent request timeout.
+
+```sh
+harbor_python="$(dirname "$(readlink -f "$(command -v harbor)")")/python"
+sidecar_dir=$("$harbor_python" -c 'from harbor.environments.podman import PodmanEnvironment; print(PodmanEnvironment._EGRESS_CONTROL_SIDECAR_CONTEXT_PATH)')
+patch --forward -d "$sidecar_dir" -p0 < patches/harbor-0.27-egress-read-timeout.patch
+```
+
+Harbor builds the patched sidecar under a new context-derived image tag at the
+next trial. Confirm that a trial receives a model response that takes over
+15 seconds before starting the full benchmark.
+
 ## Verified recovery
 
 `scripts/verify_recovery.py` runs a plan serially on the Halogen host using
