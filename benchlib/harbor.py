@@ -8,6 +8,7 @@ Pure stdlib; nothing here executes anything.
 """
 
 import json
+import shlex
 from pathlib import Path
 
 
@@ -110,6 +111,14 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         if " " in tok or "\t" in tok:
             raise BuilderError(f"token contains whitespace: {tok!r}")
     return argv
+
+
+def command_string(argv):
+    """Shell-safe one-line form of a built command. Quoting is mandatory,
+    not cosmetic: JSON argv tokens ({...,{...}}) brace-expand into multiple
+    words when emitted bare (proven live: --mounts JSON shredded by bash).
+    """
+    return " ".join(shlex.quote(tok) for tok in argv)
 
 
 def parse_trial_result(path):

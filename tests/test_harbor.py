@@ -242,6 +242,19 @@ class TestUVConstraint(unittest.TestCase):
             harbor.build_run_command(ENTRY, model_cfg(),
                                      self._cfg({"host_path": "/x"}), JOBS_ROOT)
 
+    def test_command_string_shell_roundtrip(self):
+        # The rendered line must survive bash word/brace splitting unchanged.
+        import shlex
+        argv = harbor.build_run_command(ENTRY, model_cfg(), self._cfg(self.UC),
+                                        JOBS_ROOT)
+        self.assertEqual(shlex.split(harbor.command_string(argv)), argv)
+
+    def test_plain_command_string_unchanged(self):
+        # Tokens safe for bash stay verbatim (byte-stable rendered scripts).
+        argv = harbor.build_run_command(ENTRY, model_cfg(), bench_cfg(),
+                                        JOBS_ROOT)
+        self.assertEqual(harbor.command_string(argv), " ".join(argv))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -58,7 +58,8 @@ def main(argv=None):
         lines.append(f"# receipt sampling fingerprint: {receipt_fp}")
     try:
         for e in entries:
-            cmd = " ".join(harbor.build_run_command(e, model_cfg, bench_cfg, jobs_root))
+            cmd = harbor.command_string(
+                harbor.build_run_command(e, model_cfg, bench_cfg, jobs_root))
             jobs_dir = f"{jobs_root.rstrip('/')}/{e['output_dir']}"
             image = ""
             try:
