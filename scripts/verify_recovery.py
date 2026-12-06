@@ -110,7 +110,7 @@ def run_task(row, entry, output, model, bench, overlay):
     required = required_tests(task)
     if not required:
         raise RuntimeError("task has no declared required tests")
-    memory = row.get("memory_mb")
+    memory = row["memory_mb"]
     budget = int(spec["agent"]["timeout_sec"] * protocol["agent_timeout_multiplier"])
     verifier_multiplier = row.get("verifier_timeout_multiplier", 1)
     verify_timeout = int(spec["verifier"]["timeout_sec"] * verifier_multiplier) + 1800
@@ -133,13 +133,14 @@ def run_task(row, entry, output, model, bench, overlay):
 
     attempt_dir = output / "attempts" / trial
     attempt_protocol = {**protocol, "allow_agent_host": "127.0.0.1",
+                        "task_memory_mb": {task_id: memory},
                         "agent_timeout_multiplier": (budget + 90) / spec["agent"]["timeout_sec"]}
     args = harbor.build_run_command(entry, {**model, "base_url": "http://127.0.0.1:1234/v1"},
                                     {**bench, "protocol": attempt_protocol}, output / "attempts")
     args[args.index("-a") + 1] = "recovery_agents:CaptureMiniSweAgent"
     jobs_index = args.index("--jobs-dir")
     del args[jobs_index:jobs_index + 2]
-    args += [*resources, "--disable-verification", "--extra-docker-compose", str(overlay),
+    args += ["--disable-verification", "--extra-docker-compose", str(overlay),
              "--ak", f"agent_budget={budget}", "--artifact",
              "/root/.local/share/uv/tools/mini-swe-agent/uv-receipt.toml"]
     if row.get("serial_go"):
@@ -167,12 +168,13 @@ def run_serial(tasks, entries, output, model, bench, overlay):
     results = []
     for row, entry in zip(tasks, entries, strict=True):
         task_id = entry["task_id"]
+        memory = row.get("memory_mb", harbor.task_memory_mb(bench["protocol"], task_id))
         event(f"TASK_START {task_id}")
         try:
-            result = run_task(row, entry, output, model, bench, overlay)
+            result = run_task({**row, "memory_mb": memory}, entry, output, model, bench, overlay)
         except (OSError, RuntimeError, ValueError, KeyError, harbor.ResultAmbiguousError) as error:
             result = {"verdict": "inconclusive", "reason": str(error)}
-        result.update(task_id=task_id, memory_override_mb=row.get("memory_mb"),
+        result.update(task_id=task_id, memory_override_mb=memory,
                       verifier_timeout_multiplier=row.get("verifier_timeout_multiplier", 1),
                       serial_go=row.get("serial_go", False))
         results.append(result)

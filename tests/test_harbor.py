@@ -76,6 +76,29 @@ class TestBuildRunCommand(unittest.TestCase):
         self.assertEqual(argv[argv.index("--extra-docker-compose") + 1], "runs/relay.json")
         self.assertEqual(argv[argv.index("--allow-agent-host") + 1], "100.87.239.118")
 
+    def test_memory_override_applies_to_the_configured_task_only(self):
+        cfg = bench_cfg()
+        cfg["protocol"]["task_memory_mb"] = {ENTRY["task_id"]: 8192}
+        argv = harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
+        self.assertEqual(argv[argv.index("--override-memory-mb") + 1], "8192")
+
+        other = dict(ENTRY, task_id="instance_NodeBB__X-2", output_dir="instance_NodeBB__X-2/t1")
+        argv = harbor.build_run_command(other, model_cfg(), cfg, JOBS_ROOT)
+        self.assertNotIn("--override-memory-mb", argv)
+
+    def test_element_defaults_to_eight_gib_and_accepts_an_explicit_override(self):
+        task = "instance_element-hq__element-web-66d0b318bc6fee0d17b54c1781d6ab5d5d323135-vnan"
+        entry = dict(ENTRY, task_id=task, output_dir=f"{task}/t1")
+        cfg = bench_cfg()
+        cfg["protocol"]["environment"] = "docker"
+        default = harbor.build_run_command(entry, model_cfg(), cfg, JOBS_ROOT)
+        self.assertEqual(default[default.index("--override-memory-mb") + 1], "8192")
+
+        cfg["protocol"]["task_memory_mb"] = {task: 12288}
+        explicit = harbor.build_run_command(entry, model_cfg(), cfg, JOBS_ROOT)
+        self.assertEqual(explicit.count("--override-memory-mb"), 1)
+        self.assertEqual(explicit[explicit.index("--override-memory-mb") + 1], "12288")
+
     def test_effort_from_model_config(self):
         argv = harbor.build_run_command(
             ENTRY, model_cfg(sampling={"reasoning_effort": "low"}), bench_cfg(), JOBS_ROOT)

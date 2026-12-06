@@ -29,7 +29,7 @@ class RecoveryTests(unittest.TestCase):
             with patch("scripts.verify_recovery.run_task", side_effect=[RuntimeError("control failed"),
                                                                        {"verdict": "passed"}]), \
                  patch("scripts.verify_recovery.event"):
-                run_serial(entries, entries, output, None, None, None)
+                run_serial(entries, entries, output, None, {"protocol": {}}, None)
             results = json.loads((output / "results.json").read_text())
             self.assertEqual([(x["task_id"], x["verdict"]) for x in results],
                              [("first", "inconclusive"), ("second", "passed")])

@@ -24,6 +24,15 @@ _SAFE_ID_CHARS = set(
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
 )
 
+# This Element task exhausted its upstream 4096 MiB limit.
+DEFAULT_TASK_MEMORY_MB = {
+    "instance_element-hq__element-web-66d0b318bc6fee0d17b54c1781d6ab5d5d323135-vnan": 8192,
+}
+
+
+def task_memory_mb(protocol, task_id):
+    return protocol.get("task_memory_mb", {}).get(task_id, DEFAULT_TASK_MEMORY_MB.get(task_id))
+
 
 def _safe_component(value, what):
     if not value or any(c not in _SAFE_ID_CHARS for c in value):
@@ -92,6 +101,9 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         "--jobs-dir", jobs_dir,
         "--allow-agent-host", allow_host,
     ]
+    memory_mb = task_memory_mb(protocol, task_id)
+    if memory_mb is not None:
+        argv += ["--override-memory-mb", str(memory_mb)]
     if compose := protocol.get("extra_docker_compose"):
         argv += ["--extra-docker-compose", compose]
     # uv dependency pin: mount a constraints file into the trial env and export

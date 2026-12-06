@@ -159,6 +159,14 @@ accepted per-trial job directories to their matching slots, along with the
 settings receipt and any `reviewed-verdicts.json`. The wave reuses those
 results and runs the other manifest entries.
 
+### Element memory limit
+
+The runner gives Element task `66d0b318` 8192 MiB by default on Docker and
+Podman. The task hit its upstream 4096 MiB limit, and the November recovery
+passed at 8192 MiB. Generated commands record the override. To specify a
+different limit, map the full task ID to a positive integer in
+`protocol.task_memory_mb`.
+
 ### Harbor 0.27 model response timeout
 
 Apply the sidecar patch when model requests go through GOST. It raises the

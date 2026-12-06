@@ -98,6 +98,11 @@ def validate_bench_config(cfg):
             raise ConfigError(f"protocol.{k} must be a positive int")
     if proto.get("environment", "podman") not in ("podman", "docker"):
         raise ConfigError("protocol.environment must be podman or docker")
+    task_memory = proto.get("task_memory_mb", {})
+    if not isinstance(task_memory, dict) or any(
+        type(memory) is not int or memory <= 0 for memory in task_memory.values()
+    ):
+        raise ConfigError("protocol.task_memory_mb must map task IDs to positive integers")
     tpls = cfg["templates"]
     for name in ("task_image",):
         if name not in tpls or not isinstance(tpls[name], str):

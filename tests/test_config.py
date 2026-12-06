@@ -99,6 +99,16 @@ class TestBenchConfig(unittest.TestCase):
         with self.assertRaises(config.ConfigError):
             config.validate_bench_config(cfg)
 
+    def test_task_memory_requires_positive_integers(self):
+        cfg = self.valid()
+        cfg["protocol"]["task_memory_mb"] = {"task": 8192}
+        config.validate_bench_config(cfg)
+        for invalid in (8192, {"task": 0}, {"task": True}, {"task": "8192"}):
+            with self.subTest(invalid=invalid):
+                cfg["protocol"]["task_memory_mb"] = invalid
+                with self.assertRaisesRegex(config.ConfigError, "task_memory_mb"):
+                    config.validate_bench_config(cfg)
+
     def test_templates_task_image_required(self):
         cfg = self.valid()
         del cfg["templates"]["task_image"]
