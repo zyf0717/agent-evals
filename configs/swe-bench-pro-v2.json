@@ -10,7 +10,7 @@
     "turn_limit": 250,
     "trials": 3,
     "cost_limit": "uncapped",
-    "harness": "harbor run -e podman -a mini-swe-agent on the official v2 Harbor task tree",
+    "harness": "harbor run -e docker -a mini-swe-agent on the official v2 Harbor task tree",
     "harness_version": "harbor==0.27.0",
     "agent_version": "2.4.6",
     "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",

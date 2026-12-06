@@ -55,14 +55,14 @@ make receipt                                # snapshot endpoint settings
 make receipt RUN=$RUN                       # -> runs/$RUN/receipt.json (pins resolved model)
 make manifest RUN=$RUN T_TASKS=tasks/hard51.json  # -> runs/$RUN/manifest.jsonl + run.json
 make render RUN=$RUN                        # -> runs/$RUN/run_commands.sh (NOT executed)
-# review runs/$RUN/run_commands.sh, then execute it on the runner host
+# review runs/$RUN/run_commands.sh, then launch the wave on the runner host
 # (cwd = repo root, env file at protocol.env_file present)
-make collect RUN=$RUN                       # runs/$RUN/jobs -> results.json + scorecard
+python3 scripts/run_wave.py "runs/$RUN"      # run reviewed commands and clean up each task image
 make smoke                                  # single canary chat request, verifies API + effort
 ```
 
-The rendered script embeds the receipt's sampling fingerprint; collect exits 2
-while manifest entries lack results. Review those gaps using the
+The rendered script embeds the receipt's sampling fingerprint. The wave writes
+the scorecard and exits 2 if any trial lacks a score. Review those gaps using the
 [recovery workflow](#recovery).
 
 ## Protocol alignment (what we match from Scale's release gate, locally)
@@ -73,7 +73,7 @@ while manifest entries lack results. Review those gaps using the
   Split data on HF is used for task-id lists only.
 - Scale's own release gate (`v2/GATE.md`) ran this tree under **Harbor 0.22 on
   Modal** with oracle/nop controls (642/642 both ways). We run **Harbor 0.27,
-  `-e podman`, `-a mini-swe-agent 2.4.6`** on bare metal — same task semantics
+  `-e docker`, `-a mini-swe-agent 2.4.6`** on bare metal — same task semantics
   (the pinned tree is authoritative for turn limits, test scripts, parsers),
   different infrastructure. The verifier grades final container state
   (`tests/run_script.sh` + `parser.py`) during the standard run. Serial
@@ -95,30 +95,18 @@ failing test. See `runs/local-qwen4-gti13-20261206/` on GTi13 for the artifacts.
 
 ## Runner placement
 
-The Podman wave runs on **evo-x2-ubuntu**, which hosts the task containers.
-As of 2026-12-06, the model endpoint runs on the gateway host (strata/qwen4-35b-a3b via
-`http://100.105.153.85:1234/v1`), so decode measurements include tailnet
-latency and every trial's egress allowlist must carry the endpoint's IP
-(`protocol.allow_agent_host` -- moved together with the model config
-`base_url`). This repo lives on the gateway; clone it to the node before
-running. The active model config records `run_host_hint` for the driver.
+The eval runner uses Docker Engine and Docker Compose on GTi13 or Evo x2.
+Install Harbor with `uv tool install 'harbor==0.27.0'` and check out
+`scaleapi/SWE-bench_Pro-os` at the configured `official_repo_sha` under
+`protocol.tasks_root`. Put `litellm==1.108.18` in `~/pins/litellm.txt`.
+`protocol.uv_constraint` mounts that file into each trial to pin the agent's
+LiteLLM install.
 
-Runner prerequisites (all present as of 2026-11-26, recorded here so a fresh
-box is checkable): `podman`, `harbor` (`uv tool install harbor`), and a clone
-of `scaleapi/SWE-bench_Pro-os` at the pinned `official_repo_sha` under
-`~/repos/`, with the task tree path matching `protocol.tasks_root`. Also
-`~/pins/litellm.txt` (contents: `litellm==1.108.18`) on the runner:
-`protocol.uv_constraint` bind-mounts it into every trial env as
-`UV_CONSTRAINT`, because mini-swe installs litellm unpinned and floating to
-newest has broken twice (1.111.0 crash, Nov recovery; misclassified
-connection errors, Dec 2026 pilot). Wave execution is **serial**
-(concurrency 1): the current endpoint serves a single slot — see the model
-config notes and the bench config notes.
-
-Generated run scripts disable Podman's Compose provider banner because Harbor
-parses Compose output to detect the task image's package manager. Set
-`PODMAN_COMPOSE_WARNING_LOGS=false` in the runner environment when executing
-individual Harbor commands outside the generated script.
+Choose the model config and bench config for the host. For direct connections,
+the model config's `base_url` and `protocol.allow_agent_host` must point to
+the same endpoint. If the Docker bridge cannot reach the endpoint, use a
+Unix-socket relay as shown below and verify it with a pilot trial before the
+wave. The wave runs serially to match the Strata endpoint's single slot.
 
 ### Local Docker runner on GTi13
 
@@ -127,9 +115,9 @@ GTi13 has Docker Engine, Docker Compose and `socat`. The local setup uses
 constraint as Evo, and `runs/mini-swe.env` with `MSWEA_API_KEY=dummy`.
 
 The machine-specific files are in `runs/local-qwen4-runner/`. Its bench
-config sets `protocol.environment` to `docker` and `protocol.extra_docker_compose`
-to the relay overlay. The overlay mounts a temporary host Unix socket into a
-Python relay in Harbor's sandbox network namespace. The agent uses loopback
+config sets `protocol.extra_docker_compose` to the relay overlay. The overlay
+mounts a temporary host Unix socket into a Python relay in Harbor's sandbox
+network namespace. The agent uses loopback
 for inference and Harbor enforces the agent-phase egress policy. The receipt
 queries Strata directly from the host.
 
@@ -161,8 +149,8 @@ results and runs the other manifest entries.
 
 ### Element memory limit
 
-The runner gives Element task `66d0b318` 8192 MiB by default on Docker and
-Podman. The task hit its upstream 4096 MiB limit, and the November recovery
+The runner gives Element task `66d0b318` 8192 MiB by default.
+The task hit its upstream 4096 MiB limit, and the November recovery
 passed at 8192 MiB. Generated commands record the override. To specify a
 different limit, map the full task ID to a positive integer in
 `protocol.task_memory_mb`.
@@ -175,14 +163,8 @@ the mini-swe-agent request timeout.
 
 ```sh
 harbor_python="$(dirname "$(readlink -f "$(command -v harbor)")")/python"
-sidecar_dir=$("$harbor_python" -c 'from harbor.environments.podman import PodmanEnvironment; print(PodmanEnvironment._EGRESS_CONTROL_SIDECAR_CONTEXT_PATH)')
-patch --forward -d "$sidecar_dir" -p0 < patches/harbor-0.27-egress-read-timeout.patch
-```
-
-For Docker, use this path before applying the same patch.
-
-```sh
 sidecar_dir=$("$harbor_python" -c 'from harbor.environments.docker import EGRESS_CONTROL_SIDECAR_CONTEXT_PATH; print(EGRESS_CONTROL_SIDECAR_CONTEXT_PATH)')
+patch --forward -d "$sidecar_dir" -p0 < patches/harbor-0.27-egress-read-timeout.patch
 ```
 
 Harbor builds the patched sidecar under a new context-derived image tag at the
@@ -193,7 +175,7 @@ next trial. Confirm that a trial receives a model response that takes over
 
 ### Retry a pre-agent infrastructure failure
 
-Use `scripts/retry_infra.py` on the original runner after diagnosing a failure.
+Use `scripts/retry_infra.py` on the original Docker runner after diagnosing a failure.
 Keep the original pinned task checkout, environment file, mounts, relay, and
 Harbor installation available. Prepare a fresh directory with the selected
 trials. Launch when the primary wave has freed the endpoint slot.
@@ -214,7 +196,7 @@ the original evidence and commands. The manifest carries over the trial and
 seed, and each command changes only its jobs directory.
 
 `check` verifies the endpoint against the original receipt and runs Harbor's
-Docker or Podman egress capability probe. Launch repeats those checks and
+Docker egress capability probe. Launch repeats those checks and
 uses the original network policy. On GTi13, replace the launch command with
 `runs/local-qwen4-runner/run-with-model.sh runs/recovery/launch.sh` to supply
 the original loopback relay. Launch runs serially, uses the waves' four-hour
@@ -230,10 +212,11 @@ and local notification scripts live under the gitignored `runs/` directory.
 ### Verify a recovered patch
 
 `scripts/verify_recovery.py` runs a plan serially on the Halogen host using
-Harbor 0.27, rootless Podman and `socat`. It requires a fresh run directory,
+Harbor 0.27, Docker Compose and `socat`. It requires a fresh run directory,
 the original settings receipt and a locally pulled Python 3.12 relay image.
 Pass the relay image by digest. The relay exposes the existing Halogen server
 inside the sandbox through its loopback interface and a host Unix socket.
+The relay container uses the runner's UID and GID to access that socket.
 
 The plan is an ordered JSON array with a `task_id` in each entry. Optional
 `serial_go`, `verifier_timeout_multiplier` and `memory_mb` settings are recorded

@@ -37,7 +37,8 @@ def inspect_receipt(model, original):
 
 def write_overlay(output, relay_image, socket):
     def bind(source, target):
-        return {"type": "bind", "source": str(source), "target": target, "read_only": True}
+        return {"type": "bind", "source": str(source), "target": target, "read_only": True,
+                "bind": {"create_host_path": False}}
 
     constraints = output / "constraints.txt"
     constraints.write_text("litellm==1.108.18\n")
@@ -45,7 +46,7 @@ def write_overlay(output, relay_image, socket):
     overlay = output / "model-compose.json"
     save(overlay, {"services": {
         "main": {
-            "depends_on": {"halogen-relay": {"condition": "service_started"}},
+            "depends_on": {"halogen-relay": {"condition": "service_healthy"}},
             "environment": {"UV_CONSTRAINT": target},
             "volumes": [bind(constraints, target)],
         },
@@ -53,12 +54,19 @@ def write_overlay(output, relay_image, socket):
             "image": relay_image,
             "pull_policy": "never",
             "entrypoint": ["/usr/local/bin/python3", "-u", "/opt/halogen-relay.py"],
-            "user": "0:0",
+            "user": f"{os.getuid()}:{os.getgid()}",
             "read_only": True,
             "cap_drop": ["ALL"],
             "security_opt": ["no-new-privileges:true"],
             "volumes": [bind(ROOT / "scripts/halogen_relay.py", "/opt/halogen-relay.py"),
                         bind(socket, "/run/halogen.sock")],
+            "healthcheck": {
+                "test": ["CMD", "python3", "-c",
+                         "import urllib.request; "
+                         "urllib.request.urlopen('http://127.0.0.1:1234/v1/models', timeout=3)"],
+                "interval": "1s",
+                "retries": 10,
+            },
         },
     }})
     return overlay
@@ -119,7 +127,7 @@ def run_task(row, entry, output, model, bench, overlay):
     if row.get("serial_go"):
         flags = spec["verifier"].get("env", {}).get("GOFLAGS", "")
         verify += ["--ve", "GOFLAGS=" + f"{flags} -p=1".strip()]
-    common = ["harbor", "run", "-p", str(task), "-e", "podman", "-n", "1"]
+    common = ["harbor", "run", "-p", str(task), "-e", "docker", "-n", "1"]
     trial = entry["output_dir"]
 
     event(f"ORACLE_START {task_id}")
@@ -203,7 +211,6 @@ def main():
     manifest.write_manifest(entries, output / "manifest.jsonl")
     save(output / "plan.json", tasks)
     save(output / "receipt.json", receipt)
-    os.environ["PODMAN_COMPOSE_WARNING_LOGS"] = "false"
     os.environ["PYTHONPATH"] = str(ROOT / "scripts")
     socket = Path(f"/run/user/{os.getuid()}/halogen-recovery-{os.getpid()}.sock")
     overlay = write_overlay(output, args.relay_image, socket)

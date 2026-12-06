@@ -99,6 +99,12 @@ class TestBenchConfig(unittest.TestCase):
         with self.assertRaises(config.ConfigError):
             config.validate_bench_config(cfg)
 
+    def test_legacy_podman_config_is_rejected(self):
+        cfg = self.valid()
+        cfg["protocol"]["environment"] = "podman"
+        with self.assertRaisesRegex(config.ConfigError, "environment must be docker"):
+            config.validate_bench_config(cfg)
+
     def test_task_memory_requires_positive_integers(self):
         cfg = self.valid()
         cfg["protocol"]["task_memory_mb"] = {"task": 8192}

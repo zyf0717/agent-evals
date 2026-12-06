@@ -87,7 +87,7 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     argv = [
         "harbor", "run",
         "-p", f"{tasks_root}/{task_id}",
-        "-e", protocol.get("environment", "podman"),
+        "-e", "docker",
         "-a", "mini-swe-agent",
         "-m", f"openai/{model}",
         "--env-file", env_file,

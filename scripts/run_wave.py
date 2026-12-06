@@ -4,7 +4,6 @@
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -73,7 +72,6 @@ def run(run_dir):
 
     logs = run_dir / "logs"
     logs.mkdir()
-    env = dict(os.environ, PODMAN_COMPOSE_WARNING_LOGS="false")
     outcomes = []
     with (run_dir / "attempts.jsonl").open("x", buffering=1) as journal:
         for index, (entry, command, output, existing, image) in enumerate(plan, 1):
@@ -92,7 +90,7 @@ def run(run_dir):
                     with log.open("x") as stream:
                         completed = subprocess.run(
                             ["timeout", "--signal=INT", "--kill-after=90s", "4h", *command],
-                            cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+                            cwd=ROOT, stdin=subprocess.DEVNULL,
                             stdout=stream, stderr=subprocess.STDOUT,
                         )
                     attempt["returncode"] = completed.returncode

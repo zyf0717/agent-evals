@@ -72,6 +72,20 @@ class InfraRetryTests(unittest.TestCase):
                     retry_infra.prepare(self.source, self.output, [], {"first/t1": log})
         self.assertFalse(self.output.exists())
 
+    def test_rejects_legacy_podman_commands_in_source_and_saved_plan(self):
+        self.write_result(self.source, "first/t1")
+        argv = self.commands[0]
+        argv[argv.index("-e") + 1] = "podman"
+        (self.source / "run_commands.sh").write_text(
+            "\n".join(map(harbor.command_string, self.commands))
+        )
+        with self.assertRaisesRegex(ValueError, "require a Docker source trial"):
+            retry_infra.prepare(self.source, self.output, ["first/t1"], {})
+        self.assertFalse(self.output.exists())
+        plan = [{"entry": self.entries[0], "argv": argv}]
+        with self.assertRaisesRegex(ValueError, "require a Docker source trial"):
+            retry_infra.preflight(self.output, plan)
+
     def test_failed_retry_does_not_stop_next_trial(self):
         self.output.mkdir()
         plan = [{"entry": e, "argv": argv} for e, argv in zip(self.entries, self.commands)]

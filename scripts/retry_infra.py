@@ -3,7 +3,6 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 import shlex
 import shutil
@@ -14,11 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from benchlib import harbor, manifest, receipts
-
-ENVIRONMENTS = {
-    "docker": "from harbor.environments.docker.docker import DockerEnvironment as Environment",
-    "podman": "from harbor.environments.podman import PodmanEnvironment as Environment",
-}
 
 
 def read_json(path):
@@ -57,9 +51,7 @@ def prepare(source, output, trials, confirmed):
         argv = commands.get(jobs)
         if argv is None or Path(argv[argv.index("-p") + 1]).name != entry["task_id"]:
             raise ValueError(f"{trial}: no matching rendered command")
-        engine = argv[argv.index("-e") + 1]
-        if engine not in ENVIRONMENTS:
-            raise ValueError(f"{trial}: unsupported Harbor environment {engine}")
+        require_docker(argv, trial)
 
         result = harbor.find_result(jobs)
         if result is None:
@@ -93,7 +85,14 @@ def prepare(source, output, trials, confirmed):
     print(f"Prepared {len(plan)} retries. Review {output / 'plan.json'}")
 
 
+def require_docker(argv, trial):
+    if argv[argv.index("-e") + 1] != "docker":
+        raise ValueError(f"{trial}: infrastructure retries require a Docker source trial")
+
+
 def preflight(output, plan):
+    for row in plan:
+        require_docker(row["argv"], row["entry"]["output_dir"])
     original = read_json(output / "original-receipt.json")
     live = receipts.build_receipt({
         "base_url": original["base_url"],
@@ -107,15 +106,14 @@ def preflight(output, plan):
     if harbor_path is None:
         raise ValueError("Harbor 0.27 is required on PATH")
     harbor_python = Path(harbor_path).resolve().with_name("python")
-    commands = [row["argv"] for row in plan]
-    engines = {argv[argv.index("-e") + 1] for argv in commands}
-    for engine in sorted(engines):
-        probe = (ENVIRONMENTS[engine]
-                 + "; raise SystemExit(not Environment._egress_control_kernel_support())")
-        completed = subprocess.run([harbor_python, "-c", probe], timeout=40)
-        if completed.returncode:
-            raise ValueError(f"{engine}: Harbor egress capability probe failed")
-        print(f"{engine}: Harbor egress capability probe passed")
+    probe = (
+        "from harbor.environments.docker.docker import DockerEnvironment; "
+        "raise SystemExit(not DockerEnvironment._egress_control_kernel_support())"
+    )
+    completed = subprocess.run([harbor_python, "-c", probe], timeout=40)
+    if completed.returncode:
+        raise ValueError("docker: Harbor egress capability probe failed")
+    print("docker: Harbor egress capability probe passed")
     return live
 
 
@@ -124,7 +122,6 @@ def run(output, plan, live):
     (output / "jobs").mkdir()
     (output / "logs").mkdir()
     receipts.write_receipt(live, output / "receipt.json")
-    env = dict(os.environ, PODMAN_COMPOSE_WARNING_LOGS="false")
     outcomes = []
     with (output / "attempts.jsonl").open("x", encoding="utf-8", buffering=1) as journal:
         for row in plan:
@@ -137,7 +134,7 @@ def run(output, plan, live):
                 with log.open("x", encoding="utf-8") as stream:
                     completed = subprocess.run(
                         ["timeout", "--signal=INT", "--kill-after=90s", "4h", *argv],
-                        cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=stream,
+                        cwd=ROOT, stdin=subprocess.DEVNULL, stdout=stream,
                         stderr=subprocess.STDOUT,
                     )
                 attempt["returncode"] = completed.returncode
