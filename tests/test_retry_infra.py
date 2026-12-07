@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import subprocess
@@ -7,7 +8,7 @@ from unittest.mock import patch
 
 import _bootstrap  # noqa: F401
 
-from benchlib import harbor, manifest, receipts
+from benchlib import harbor, manifest, model_relay, receipts
 from scripts import retry_infra
 
 
@@ -58,6 +59,34 @@ class InfraRetryTests(unittest.TestCase):
             )
             self.assertEqual(row["argv"], expected)
         self.assertFalse((self.output / "jobs").exists())
+
+    def test_prepare_and_run_with_model_relay(self):
+        self.write_result(self.source, "first/t1")
+        base_url = "http://model.example:1234/v1"
+        original = self.receipt | {"base_url": base_url}
+        receipts.write_receipt(original, self.source / "receipt.json")
+        command = self.commands[0] + ["--ak", f"base_url={base_url}", "--extra-docker-compose", "base.json"]
+        command[command.index("--allow-agent-host") + 1] = "model.example"
+        (self.source / "run_commands.sh").write_text(harbor.command_string(command) + "\n")
+
+        retry_infra.prepare(self.source, self.output, ["first/t1"], {}, relay_image="python:local")
+        settings = json.loads((self.output / "plan.json").read_text())
+        self.assertEqual(settings["relay_image"], "python:local")
+        self.assertEqual(json.loads((self.output / "original-receipt.json").read_text()), original)
+        overlay = self.output / "model-compose.json"
+        command[command.index("--jobs-dir") + 1] = str(self.output / "jobs/first/t1")
+        command[command.index(f"base_url={base_url}")] = f"base_url={model_relay.BASE_URL}"
+        command[command.index("--allow-agent-host") + 1] = model_relay.LOOPBACK
+        self.assertEqual(settings["trials"][0]["argv"], command + ["--extra-docker-compose", str(overlay)])
+        socket = self.output / "relay.sock"
+        with patch.object(model_relay, "listen", return_value=nullcontext(socket)) as listen, \
+             patch.object(retry_infra, "run_trials", return_value=0):
+            self.assertEqual(retry_infra.run(self.output, settings["trials"], original,
+                                            relay_image=settings["relay_image"]), 0)
+        listen.assert_called_once_with(base_url)
+        services = json.loads(overlay.read_text())["services"]
+        self.assertEqual(services["main"], {"depends_on": {"halogen-relay": {"condition": "service_healthy"}}})
+        self.assertEqual(services["halogen-relay"]["volumes"][-1]["source"], str(socket))
 
     def test_rejects_unconfirmed_missing_started_and_graded_results(self):
         log = self.source / "first.log"

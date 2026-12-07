@@ -10,13 +10,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import time
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from benchlib import config, harbor, manifest, receipts
+from benchlib import config, harbor, manifest, model_relay, receipts
 
 
 def save(path, value):
@@ -36,40 +35,13 @@ def inspect_receipt(model, original):
 
 
 def write_overlay(output, relay_image, socket):
-    def bind(source, target):
-        return {"type": "bind", "source": str(source), "target": target, "read_only": True,
-                "bind": {"create_host_path": False}}
-
     constraints = output / "constraints.txt"
     constraints.write_text("litellm==1.108.18\n")
     target = "/etc/harbor-recovery/constraints.txt"
-    overlay = output / "model-compose.json"
-    save(overlay, {"services": {
-        "main": {
-            "depends_on": {"halogen-relay": {"condition": "service_healthy"}},
-            "environment": {"UV_CONSTRAINT": target},
-            "volumes": [bind(constraints, target)],
-        },
-        "halogen-relay": {
-            "image": relay_image,
-            "pull_policy": "never",
-            "entrypoint": ["/usr/local/bin/python3", "-u", "/opt/halogen-relay.py"],
-            "user": f"{os.getuid()}:{os.getgid()}",
-            "read_only": True,
-            "cap_drop": ["ALL"],
-            "security_opt": ["no-new-privileges:true"],
-            "volumes": [bind(ROOT / "scripts/halogen_relay.py", "/opt/halogen-relay.py"),
-                        bind(socket, "/run/halogen.sock")],
-            "healthcheck": {
-                "test": ["CMD", "python3", "-c",
-                         "import urllib.request; "
-                         "urllib.request.urlopen('http://127.0.0.1:1234/v1/models', timeout=3)"],
-                "interval": "1s",
-                "retries": 10,
-            },
-        },
-    }})
-    return overlay
+    return model_relay.write_overlay(output / "model-compose.json", relay_image, socket, main={
+        "environment": {"UV_CONSTRAINT": target},
+        "volumes": [model_relay.bind(constraints, target)],
+    })
 
 
 def required_tests(task):
@@ -140,10 +112,10 @@ def run_task(row, entry, output, model, bench, overlay):
         raise RuntimeError("the empty-patch control did not produce reward 0")
 
     attempt_dir = output / "attempts" / trial
-    attempt_protocol = {**protocol, "allow_agent_host": "127.0.0.1",
+    attempt_protocol = {**protocol, "allow_agent_host": model_relay.LOOPBACK,
                         "task_memory_mb": {task_id: memory},
                         "agent_timeout_multiplier": (budget + 90) / spec["agent"]["timeout_sec"]}
-    args = harbor.build_run_command(entry, {**model, "base_url": "http://127.0.0.1:1234/v1"},
+    args = harbor.build_run_command(entry, {**model, "base_url": model_relay.BASE_URL},
                                     {**bench, "protocol": attempt_protocol}, output / "attempts")
     args[args.index("-a") + 1] = "recovery_agents:CaptureMiniSweAgent"
     jobs_index = args.index("--jobs-dir")
@@ -212,19 +184,9 @@ def main():
     save(output / "plan.json", tasks)
     save(output / "receipt.json", receipt)
     os.environ["PYTHONPATH"] = str(ROOT / "scripts")
-    socket = Path(f"/run/user/{os.getuid()}/halogen-recovery-{os.getpid()}.sock")
-    overlay = write_overlay(output, args.relay_image, socket)
-    with subprocess.Popen(["socat", f"UNIX-LISTEN:{socket},fork,mode=0600", "TCP:127.0.0.1:1234"]) as relay:
-        try:
-            for _ in range(20):
-                if socket.is_socket() or relay.poll() is not None:
-                    break
-                time.sleep(0.25)
-            if not socket.is_socket():
-                raise RuntimeError("Halogen Unix-socket relay failed to start")
-            run_serial(tasks, entries, output, model, bench, overlay)
-        finally:
-            relay.terminate()
+    with model_relay.listen(model_relay.BASE_URL) as socket:
+        overlay = write_overlay(output, args.relay_image, socket)
+        run_serial(tasks, entries, output, model, bench, overlay)
 
 
 if __name__ == "__main__":

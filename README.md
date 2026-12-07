@@ -193,7 +193,15 @@ conclusive pre-agent error and select that trial with
 step checks existing results for a terminal exception before agent execution
 and refuses trials with agent or verifier activity. Review `plan.json` for
 the original evidence and commands. The manifest carries over the trial and
-seed, and each command changes only its jobs directory.
+seed. By default, each command changes only its jobs directory.
+
+If the source used a direct HTTP model endpoint that Docker cannot reach, add
+`--relay-image docker.io/library/python@sha256:<digest>` to `prepare`. Pull
+that Python 3.12 image locally and install `socat`. The runner creates a
+private Unix socket to the original endpoint and mounts it into a relay in
+Harbor's sandbox network namespace. Harbor allows the agent to reach the
+relay on loopback. The receipt still checks the original endpoint. Start
+separate retry plans to run trials concurrently with independent sockets.
 
 `check` verifies the endpoint against the original receipt and runs Harbor's
 Docker egress capability probe. Launch repeats those checks and
