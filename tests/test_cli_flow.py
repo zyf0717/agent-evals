@@ -34,12 +34,11 @@ class TestOfflineRunFlow(unittest.TestCase):
             "slug": "fixture",
             "sampling": {"reasoning_effort": "low", "temperature": 1.0},
         }))
-        # shipped bench config is fine offline; it points builder vars at
-        # placeholders we never touch (no execution happens here)
+        # Legacy configs may carry a backend field. The renderer always uses Docker.
         self.bench_cfg = self.tmp / "bench.json"
-        self.bench_cfg.write_text(
-            (ROOT / "configs" / "swe-bench-pro-v2.json").read_text()
-        )
+        bench = json.loads((ROOT / "configs" / "swe-bench-pro-v2.json").read_text())
+        bench["protocol"]["environment"] = "podman"
+        self.bench_cfg.write_text(json.dumps(bench))
         self.tasks = self.tmp / "tasks.txt"
         self.tasks.write_text("instance_Fixture__task-a\n")
         self.receipt = self.tmp / "receipt.json"

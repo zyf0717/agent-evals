@@ -127,6 +127,13 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     return argv
 
 
+def docker_command(argv):
+    """Use Docker when replaying a recorded Harbor command."""
+    command = argv.copy()
+    command[command.index("-e") + 1] = "docker"
+    return command
+
+
 def command_string(argv):
     """Shell-safe one-line form of a built command. Quoting is mandatory,
     not cosmetic: JSON argv tokens ({...,{...}}) brace-expand into multiple

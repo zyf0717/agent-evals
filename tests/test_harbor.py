@@ -70,7 +70,7 @@ class TestBuildRunCommand(unittest.TestCase):
 
     def test_docker_with_compose_overlay_keeps_agent_allowlist(self):
         cfg = bench_cfg()
-        cfg["protocol"].update(environment="docker", extra_docker_compose="runs/relay.json")
+        cfg["protocol"]["extra_docker_compose"] = "runs/relay.json"
         argv = harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
         self.assertEqual(argv[argv.index("-e") + 1], "docker")
         self.assertEqual(argv[argv.index("--extra-docker-compose") + 1], "runs/relay.json")
@@ -90,7 +90,6 @@ class TestBuildRunCommand(unittest.TestCase):
         task = "instance_element-hq__element-web-66d0b318bc6fee0d17b54c1781d6ab5d5d323135-vnan"
         entry = dict(ENTRY, task_id=task, output_dir=f"{task}/t1")
         cfg = bench_cfg()
-        cfg["protocol"]["environment"] = "docker"
         default = harbor.build_run_command(entry, model_cfg(), cfg, JOBS_ROOT)
         self.assertEqual(default[default.index("--override-memory-mb") + 1], "8192")
 

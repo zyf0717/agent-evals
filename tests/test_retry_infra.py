@@ -101,25 +101,25 @@ class InfraRetryTests(unittest.TestCase):
                     retry_infra.prepare(self.source, self.output, [], {"first/t1": log})
         self.assertFalse(self.output.exists())
 
-    def test_rejects_legacy_podman_commands_in_source_and_saved_plan(self):
+    def test_prepares_a_docker_command_from_a_legacy_source(self):
         self.write_result(self.source, "first/t1")
         argv = self.commands[0]
         argv[argv.index("-e") + 1] = "podman"
         (self.source / "run_commands.sh").write_text(
             "\n".join(map(harbor.command_string, self.commands))
         )
-        with self.assertRaisesRegex(ValueError, "require a Docker source trial"):
-            retry_infra.prepare(self.source, self.output, ["first/t1"], {})
-        self.assertFalse(self.output.exists())
-        plan = [{"entry": self.entries[0], "argv": argv}]
-        with self.assertRaisesRegex(ValueError, "require a Docker source trial"):
-            retry_infra.preflight(self.output, plan)
+        retry_infra.prepare(self.source, self.output, ["first/t1"], {})
+        command = json.loads((self.output / "plan.json").read_text())["trials"][0]["argv"]
+        self.assertEqual(command[command.index("-e") + 1], "docker")
 
     def test_failed_retry_does_not_stop_next_trial(self):
         self.output.mkdir()
-        plan = [{"entry": e, "argv": argv} for e, argv in zip(self.entries, self.commands)]
+        plan = [{"entry": e, "argv": argv.copy()} for e, argv in zip(self.entries, self.commands)]
+        legacy = plan[0]["argv"]
+        legacy[legacy.index("-e") + 1] = "podman"
 
         def launch(argv, **kwargs):
+            self.assertEqual(argv[argv.index("-e") + 1], "docker")
             if argv[-len(self.commands[0]):] == self.commands[0]:
                 return subprocess.CompletedProcess(argv, 1)
             self.write_result(self.output, "second/t1", exception_info=None,
@@ -144,4 +144,4 @@ class InfraRetryTests(unittest.TestCase):
         with patch("benchlib.receipts.build_receipt",
                    return_value=original | {"served_models": ["different"]}):
             with self.assertRaisesRegex(ValueError, "original model is not served"):
-                retry_infra.preflight(self.output, [])
+                retry_infra.preflight(self.output)

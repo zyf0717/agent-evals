@@ -26,7 +26,7 @@ class DockerWaveTests(unittest.TestCase):
                     f'[environment]\ndocker_image = "registry/suite:{task}"\n'
                 )
                 commands.append(harbor.command_string([
-                    "harbor", "run", "-p", str(task_dir), "-e", "docker",
+                    "harbor", "run", "-p", str(task_dir), "-e", "podman",
                     "--jobs-dir", str(root / "jobs" / entry["output_dir"]),
                 ]))
             (root / "run_commands.sh").write_text("\n".join(commands))
@@ -51,6 +51,7 @@ class DockerWaveTests(unittest.TestCase):
                     self.assertEqual(json.loads(rows[-1])["task_id"], argv[-1].split(":")[1])
                     return subprocess.CompletedProcess(argv, 0, "", "")
                 task = Path(argv[argv.index("-p") + 1]).name
+                self.assertEqual(argv[argv.index("-e") + 1], "docker")
                 events.append(task)
                 if task == "second":
                     return subprocess.CompletedProcess(argv, 1)

@@ -21,7 +21,7 @@ def read_json(path):
 
 
 def prepare(source, output, trials, confirmed, *, relay_image=None):
-    """Preserve the manifest identity and optionally route the model over a relay."""
+    """Preserve trial identity and stage Docker retries with an optional model relay."""
     entries = manifest.read_manifest(source / "manifest.jsonl")
     by_trial = {entry["output_dir"]: entry for entry in entries}
     selected = set(trials) | confirmed.keys()
@@ -54,7 +54,6 @@ def prepare(source, output, trials, confirmed, *, relay_image=None):
         argv = commands.get(jobs)
         if argv is None or Path(argv[argv.index("-p") + 1]).name != entry["task_id"]:
             raise ValueError(f"{trial}: no matching rendered command")
-        require_docker(argv, trial)
 
         result = harbor.find_result(jobs)
         if result is None:
@@ -68,6 +67,7 @@ def prepare(source, output, trials, confirmed, *, relay_image=None):
                     or any(data.get(field, False) is not None for field in later_phases)):
                 raise ValueError(f"{trial}: result does not establish a pre-agent failure")
             evidence = result
+        argv = harbor.docker_command(argv)
         argv[argv.index("--jobs-dir") + 1] = str(output / "jobs" / trial)
         if relay_image:
             endpoint = f"base_url={original['base_url']}"
@@ -98,14 +98,7 @@ def prepare(source, output, trials, confirmed, *, relay_image=None):
     print(f"Prepared {len(plan)} retries. Review {output / 'plan.json'}")
 
 
-def require_docker(argv, trial):
-    if argv[argv.index("-e") + 1] != "docker":
-        raise ValueError(f"{trial}: infrastructure retries require a Docker source trial")
-
-
-def preflight(output, plan, *, relay_image=None):
-    for row in plan:
-        require_docker(row["argv"], row["entry"]["output_dir"])
+def preflight(output, *, relay_image=None):
     original = read_json(output / "original-receipt.json")
     live = receipts.build_receipt({
         "base_url": original["base_url"],
@@ -154,7 +147,8 @@ def run_trials(output, plan, live):
     outcomes = []
     with (output / "attempts.jsonl").open("x", encoding="utf-8", buffering=1) as journal:
         for row in plan:
-            entry, argv = row["entry"], row["argv"]
+            entry = row["entry"]
+            argv = harbor.docker_command(row["argv"])
             trial = entry["output_dir"]
             log = output / "logs" / f"{trial.replace('/', '--')}.log"
             attempt = {**entry, "log": str(log.relative_to(output)), "reward": None}
@@ -213,7 +207,7 @@ def main(argv=None):
             return 0
         settings = read_json(output / "plan.json")
         plan, relay_image = settings["trials"], settings.get("relay_image")
-        live = preflight(output, plan, relay_image=relay_image)
+        live = preflight(output, relay_image=relay_image)
         if args.command == "run":
             return run(output, plan, live, relay_image=relay_image)
         print("Endpoint matches the original receipt.")

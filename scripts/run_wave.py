@@ -47,9 +47,8 @@ def run(run_dir):
         task_dir = Path(command[command.index("-p") + 1])
         output = jobs / entry["output_dir"]
         if (task_dir.name != entry["task_id"]
-                or Path(command[command.index("--jobs-dir") + 1]) != output
-                or command[command.index("-e") + 1] != "docker"):
-            raise ValueError(f"expected a matching Docker command for {entry['output_dir']}")
+                or Path(command[command.index("--jobs-dir") + 1]) != output):
+            raise ValueError(f"expected a matching command for {entry['output_dir']}")
         existing = None
         image = None
         if output.exists():
@@ -68,7 +67,7 @@ def run(run_dir):
             image = config.get("environment", {}).get("docker_image")
             if not image:
                 raise ValueError(f"{task_dir} has no prebuilt Docker task image")
-        plan.append((entry, command, output, existing, image))
+        plan.append((entry, harbor.docker_command(command), output, existing, image))
 
     logs = run_dir / "logs"
     logs.mkdir()

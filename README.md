@@ -175,7 +175,7 @@ next trial. Confirm that a trial receives a model response that takes over
 
 ### Retry a pre-agent infrastructure failure
 
-Use `scripts/retry_infra.py` on the original Docker runner after diagnosing a failure.
+Use `scripts/retry_infra.py` after diagnosing a failure.
 Keep the original pinned task checkout, environment file, mounts, relay, and
 Harbor installation available. Prepare a fresh directory with the selected
 trials. Launch when the primary wave has freed the endpoint slot.
@@ -193,7 +193,8 @@ conclusive pre-agent error and select that trial with
 step checks existing results for a terminal exception before agent execution
 and refuses trials with agent or verifier activity. Review `plan.json` for
 the original evidence and commands. The manifest carries over the trial and
-seed. By default, each command changes only its jobs directory.
+seed. Each retry uses Docker and writes to a fresh jobs directory. Record any
+backend change when comparing the retry with its source run.
 
 If the source used a direct HTTP model endpoint that Docker cannot reach, add
 `--relay-image docker.io/library/python@sha256:<digest>` to `prepare`. Pull
