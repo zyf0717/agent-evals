@@ -4,11 +4,17 @@
 Run `python3 scripts/aggregate_hard51.py --help` for the four run selections.
 The runs directory is on Evo x2 for Halogen and GTi13 for Qwen4. The script
 reads Harbor results and the corresponding mini-swe-agent trajectories.
+
+For combined Halogen decode, export the completion events from Evo x2 with
+`journalctl --user -u halogen -t halogen-flash -o json --grep '^serve_api: .* tok in '`
+and pass the resulting JSON Lines file with `--halogen-journal`.
 """
 
 import argparse
 import json
-from collections import Counter
+import re
+from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 
 
@@ -28,6 +34,11 @@ RUNS = {
         "hard51-qwen4-xhigh-gti13-retry-20261207T012858Z",
     ),
 }
+
+HALOGEN_COMPLETION = re.compile(
+    r"^serve_api: .*? (\d+) tok in ([\d.]+)s = ([\d.]+) t/s"
+    r".*?\| prompt (\d+)(?: \((\d+) cached, [^)]+\))?, prefill ([\d.]+)s"
+)
 
 
 def read_json(path):
@@ -78,16 +89,69 @@ def select_results(runs, group):
     return results
 
 
+def trajectory_responses(result):
+    trajectory = result.parent / "agent" / "mini-swe-agent.trajectory.json"
+    responses = [
+        response
+        for message in read_json(trajectory)["messages"]
+        if isinstance(response := message.get("extra", {}).get("response"), dict)
+    ]
+    if not responses:
+        raise ValueError(f"{trajectory}: no recorded requests")
+    return responses
+
+
+def combined_decode_rate(results, journal, output_tokens):
+    completions = defaultdict(list)
+    with journal.open(encoding="utf-8") as lines:
+        for line in lines:
+            entry = json.loads(line)
+            if match := HALOGEN_COMPLETION.match(entry["MESSAGE"]):
+                output, decode_s, decode_rate, prompt, cached, prefill_s = match.groups()
+                finished = int(entry["__REALTIME_TIMESTAMP"]) / 1_000_000
+                key = int(output), int(prompt), int(cached or 0)
+                completions[key].append((finished, float(decode_s), float(decode_rate), float(prefill_s)))
+
+    windows = []
+    matched_events = set()
+    for result in results.values():
+        execution = read_json(result)["agent_execution"]
+        started = datetime.fromisoformat(execution["started_at"]).timestamp()
+        stopped = datetime.fromisoformat(execution["finished_at"]).timestamp()
+        for response in trajectory_responses(result):
+            t = response["timings"]
+            decode_s = t["predicted_ms"] / 1000
+            prefill_s = t["prompt_ms"] / 1000
+            key = t["predicted_n"], t["prompt_n"] + t["cache_n"], t["cache_n"]
+            # Journal timings and rates are rounded to two decimal places.
+            matches = [
+                event
+                for event in completions[key]
+                if started - 5 <= event[0] <= stopped + 5
+                and abs(event[1] - decode_s) <= 0.006
+                and abs(event[2] - t["predicted_per_second"]) <= 0.011
+                and abs(event[3] - prefill_s) <= 0.006
+            ]
+            if len(matches) != 1 or (key, matches[0]) in matched_events:
+                raise ValueError(f"{response['id']}: expected a unique Halogen journal completion")
+            event = matches[0]
+            matched_events.add((key, event))
+            windows.append((event[0] - decode_s, event[0]))
+
+    active_seconds = 0.0
+    previous_end = float("-inf")
+    for start, end in sorted(windows):
+        active_seconds += max(0.0, end - max(start, previous_end))
+        previous_end = max(previous_end, end)
+    return output_tokens / active_seconds
+
+
 def summarize(results):
     totals = Counter()
     fresh_prefills = []
     for result in results.values():
-        trajectory = result.parent / "agent" / "mini-swe-agent.trajectory.json"
-        calls = 0
-        for message in read_json(trajectory)["messages"]:
-            response = message.get("extra", {}).get("response")
-            if not isinstance(response, dict):
-                continue
+        responses = trajectory_responses(result)
+        for response in responses:
             timings = response["timings"]
             for field in ("prompt_n", "prompt_ms", "predicted_n", "predicted_ms", "cache_n"):
                 totals[field] += timings[field]
@@ -100,10 +164,7 @@ def summarize(results):
             else:
                 totals["drafted"] += timings["draft_n"]
                 totals["accepted"] += timings["draft_n_accepted"]
-            calls += 1
-        if not calls:
-            raise ValueError(f"{trajectory}: no recorded requests")
-        totals["requests"] += calls
+        totals["requests"] += len(responses)
 
     fresh_tokens, prefill_rates = zip(*fresh_prefills)
     return {
@@ -126,8 +187,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("group", choices=RUNS)
     parser.add_argument("runs", type=Path, help="path to the agent-evals runs directory")
+    parser.add_argument("--halogen-journal", type=Path, help="JSON Lines export for combined decode")
     args = parser.parse_args()
-    print(json.dumps(summarize(select_results(args.runs, args.group)), indent=2))
+    if args.halogen_journal and not args.group.startswith("halogen-"):
+        parser.error("--halogen-journal requires a Halogen run")
+    results = select_results(args.runs, args.group)
+    metrics = summarize(results)
+    if args.halogen_journal:
+        metrics["estimated_combined_decode_tokens_per_second"] = combined_decode_rate(
+            results, args.halogen_journal, metrics["output_tokens"]
+        )
+    print(json.dumps(metrics, indent=2))
 
 
 if __name__ == "__main__":
