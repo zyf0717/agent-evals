@@ -80,6 +80,7 @@ def select_results(runs, group):
 
 def summarize(results):
     totals = Counter()
+    fresh_prefills = []
     for result in results.values():
         trajectory = result.parent / "agent" / "mini-swe-agent.trajectory.json"
         calls = 0
@@ -90,6 +91,8 @@ def summarize(results):
             timings = response["timings"]
             for field in ("prompt_n", "prompt_ms", "predicted_n", "predicted_ms", "cache_n"):
                 totals[field] += timings[field]
+            if timings["prompt_n"]:
+                fresh_prefills.append((timings["prompt_n"], timings["prompt_per_second"]))
             if "speculation" in timings:
                 head = timings["speculation"]["head"]
                 totals["drafted"] += head["drafted"]
@@ -102,11 +105,15 @@ def summarize(results):
             raise ValueError(f"{trajectory}: no recorded requests")
         totals["requests"] += calls
 
+    fresh_tokens, prefill_rates = zip(*fresh_prefills)
     return {
         "trials": len(results),
         "requests": totals["requests"],
         "output_tokens": totals["predicted_n"],
         "prefill_tokens_per_second": 1000 * totals["prompt_n"] / totals["prompt_ms"],
+        "fresh_tokens_per_prefill_range": [min(fresh_tokens), max(fresh_tokens)],
+        "fresh_prefill_tokens_per_second_range": [min(prefill_rates), max(prefill_rates)],
+        "fully_cached_requests": totals["requests"] - len(fresh_prefills),
         "decode_tokens_per_second": 1000 * totals["predicted_n"] / totals["predicted_ms"],
         "prompt_cache_percent": 100 * totals["cache_n"] / (totals["cache_n"] + totals["prompt_n"]),
         "drafted_tokens": totals["drafted"],
