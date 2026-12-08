@@ -16,6 +16,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 
 RUNS = {
@@ -39,6 +40,13 @@ HALOGEN_COMPLETION = re.compile(
     r"^serve_api: .*? (\d+) tok in ([\d.]+)s = ([\d.]+) t/s"
     r".*?\| prompt (\d+)(?: \((\d+) cached, [^)]+\))?, prefill ([\d.]+)s"
 )
+
+
+class HalogenCompletion(NamedTuple):
+    finished_at: float
+    decode_seconds: float
+    decode_rate: float
+    prefill_seconds: float
 
 
 def read_json(path):
@@ -101,7 +109,7 @@ def trajectory_responses(result):
     return responses
 
 
-def combined_decode_rate(results, journal, output_tokens):
+def read_halogen_completions(journal):
     completions = defaultdict(list)
     with journal.open(encoding="utf-8") as lines:
         for line in lines:
@@ -110,47 +118,59 @@ def combined_decode_rate(results, journal, output_tokens):
                 output, decode_s, decode_rate, prompt, cached, prefill_s = match.groups()
                 finished = int(entry["__REALTIME_TIMESTAMP"]) / 1_000_000
                 key = int(output), int(prompt), int(cached or 0)
-                completions[key].append((finished, float(decode_s), float(decode_rate), float(prefill_s)))
+                completions[key].append(
+                    HalogenCompletion(finished, float(decode_s), float(decode_rate), float(prefill_s))
+                )
+    return completions
 
-    windows = []
-    matched_events = set()
-    for result in results.values():
-        execution = read_json(result)["agent_execution"]
-        started = datetime.fromisoformat(execution["started_at"]).timestamp()
-        stopped = datetime.fromisoformat(execution["finished_at"]).timestamp()
-        for response in trajectory_responses(result):
-            t = response["timings"]
-            decode_s = t["predicted_ms"] / 1000
-            prefill_s = t["prompt_ms"] / 1000
-            key = t["predicted_n"], t["prompt_n"] + t["cache_n"], t["cache_n"]
-            # Journal timings and rates are rounded to two decimal places.
-            matches = [
-                event
-                for event in completions[key]
-                if started - 5 <= event[0] <= stopped + 5
-                and abs(event[1] - decode_s) <= 0.006
-                and abs(event[2] - t["predicted_per_second"]) <= 0.011
-                and abs(event[3] - prefill_s) <= 0.006
-            ]
-            if len(matches) != 1 or (key, matches[0]) in matched_events:
-                raise ValueError(f"{response['id']}: expected a unique Halogen journal completion")
-            event = matches[0]
-            matched_events.add((key, event))
-            windows.append((event[0] - decode_s, event[0]))
 
+def halogen_decode_windows(result, responses, completions, matched_events):
+    execution = read_json(result)["agent_execution"]
+    started = datetime.fromisoformat(execution["started_at"]).timestamp()
+    stopped = datetime.fromisoformat(execution["finished_at"]).timestamp()
+    for response in responses:
+        timings = response["timings"]
+        decode_seconds = timings["predicted_ms"] / 1000
+        prefill_seconds = timings["prompt_ms"] / 1000
+        cached = timings["cache_n"]
+        key = timings["predicted_n"], timings["prompt_n"] + cached, cached
+        # Journal timings and rates are rounded to two decimal places.
+        matches = [
+            event
+            for event in completions.get(key, ())
+            if started - 5 <= event.finished_at <= stopped + 5
+            and abs(event.decode_seconds - decode_seconds) <= 0.006
+            and abs(event.decode_rate - timings["predicted_per_second"]) <= 0.011
+            and abs(event.prefill_seconds - prefill_seconds) <= 0.006
+        ]
+        if len(matches) != 1 or (key, matches[0]) in matched_events:
+            raise ValueError(f"{response['id']}: expected a unique Halogen journal completion")
+        event = matches[0]
+        matched_events.add((key, event))
+        yield event.finished_at - decode_seconds, event.finished_at
+
+
+def active_decode_seconds(windows):
     active_seconds = 0.0
     previous_end = float("-inf")
     for start, end in sorted(windows):
         active_seconds += max(0.0, end - max(start, previous_end))
         previous_end = max(previous_end, end)
-    return output_tokens / active_seconds
+    return active_seconds
 
 
-def summarize(results):
+def summarize(results, journal=None):
+    completions = read_halogen_completions(journal) if journal is not None else None
+    matched_events = set()
+    decode_windows = []
     totals = Counter()
     fresh_prefills = []
     for result in results.values():
         responses = trajectory_responses(result)
+        if completions is not None:
+            decode_windows.extend(
+                halogen_decode_windows(result, responses, completions, matched_events)
+            )
         for response in responses:
             timings = response["timings"]
             for field in ("prompt_n", "prompt_ms", "predicted_n", "predicted_ms", "cache_n"):
@@ -167,7 +187,7 @@ def summarize(results):
         totals["requests"] += len(responses)
 
     fresh_tokens, prefill_rates = zip(*fresh_prefills)
-    return {
+    metrics = {
         "trials": len(results),
         "requests": totals["requests"],
         "output_tokens": totals["predicted_n"],
@@ -181,6 +201,11 @@ def summarize(results):
         "accepted_draft_tokens": totals["accepted"],
         "draft_acceptance_percent": 100 * totals["accepted"] / totals["drafted"],
     }
+    if completions is not None:
+        metrics["estimated_combined_decode_tokens_per_second"] = (
+            totals["predicted_n"] / active_decode_seconds(decode_windows)
+        )
+    return metrics
 
 
 def main():
@@ -192,12 +217,7 @@ def main():
     if args.halogen_journal and not args.group.startswith("halogen-"):
         parser.error("--halogen-journal requires a Halogen run")
     results = select_results(args.runs, args.group)
-    metrics = summarize(results)
-    if args.halogen_journal:
-        metrics["estimated_combined_decode_tokens_per_second"] = combined_decode_rate(
-            results, args.halogen_journal, metrics["output_tokens"]
-        )
-    print(json.dumps(metrics, indent=2))
+    print(json.dumps(summarize(results, args.halogen_journal), indent=2))
 
 
 if __name__ == "__main__":
