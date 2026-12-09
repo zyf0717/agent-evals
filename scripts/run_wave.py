@@ -19,6 +19,13 @@ from benchlib import harbor, manifest
 
 
 PULL_WITH_RETRIES = r"""
+if [ -n "${2:-}" ] && docker image pull --quiet -- "$2"; then
+    docker image tag -- "$2" "$1"
+    tagged=$?
+    docker image rm -- "$2" >/dev/null || exit 1
+    [ "$tagged" -eq 0 ] && exit 0
+fi
+
 for attempt in 1 2 3; do
     docker image pull --quiet -- "$1" && exit 0
     [ "$attempt" -lt 3 ] || break
@@ -30,7 +37,7 @@ exit 1
 
 
 @contextmanager
-def prefetch_task_image(image):
+def prefetch_task_image(image, image_registry=None):
     pull = None
     try:
         cached = subprocess.run(
@@ -39,9 +46,10 @@ def prefetch_task_image(image):
         )
         if cached.returncode:
             print(f"Prefetching Docker task image {image}", flush=True)
+            cache_image = f"{image_registry}/{image}" if image_registry else ""
             pull = subprocess.Popen(
                 ["timeout", "--kill-after=10s", "30m",
-                 "sh", "-c", PULL_WITH_RETRIES, "prefetch", image],
+                 "sh", "-c", PULL_WITH_RETRIES, "prefetch", image, cache_image],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             )
     except OSError as error:
@@ -69,7 +77,7 @@ def remove_task_image(image):
         print(f"Removed Docker task image {image}", flush=True)
 
 
-def run(run_dir):
+def run(run_dir, image_registry=None):
     entries = manifest.read_manifest(run_dir / "manifest.jsonl")
     commands = [
         shlex.split(line)
@@ -114,11 +122,14 @@ def run(run_dir):
     logs = run_dir / "logs"
     logs.mkdir()
     outcomes = []
-    upcoming_images = iter([image for *_, image in plan if image is not None][1:])
+    pending_images = [image for *_, image in plan if image is not None]
+    upcoming_images = iter(pending_images[1:])
     with (
         (run_dir / "attempts.jsonl").open("x", buffering=1) as journal,
         ExitStack() as prefetch,
     ):
+        if image_registry and pending_images:
+            prefetch.enter_context(prefetch_task_image(pending_images[0], image_registry))
         for index, (entry, command, output, existing, image) in enumerate(plan, 1):
             trial = entry["output_dir"]
             if existing is not None:
@@ -134,7 +145,7 @@ def run(run_dir):
                     prefetch.close()
                     next_image = next(upcoming_images, None)
                     if next_image is not None and next_image != image:
-                        prefetch.enter_context(prefetch_task_image(next_image))
+                        prefetch.enter_context(prefetch_task_image(next_image, image_registry))
                     output.mkdir(parents=True)
                     with log.open("x") as stream:
                         completed = subprocess.run(
@@ -174,9 +185,10 @@ def run(run_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)
+    parser.add_argument("--image-registry", help="optional registry cache in host:port form")
     args = parser.parse_args()
     try:
-        return run(args.run_dir.resolve())
+        return run(args.run_dir.resolve(), image_registry=args.image_registry)
     except (OSError, ValueError, RuntimeError, harbor.ResultAmbiguousError) as error:
         print(f"run_wave: {error}", file=sys.stderr)
         return 2

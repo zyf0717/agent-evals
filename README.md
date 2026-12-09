@@ -145,6 +145,28 @@ Docker refuses to remove an image that is still present, the runner stops
 before the next trial. It writes `attempts.jsonl` and `results.json` in the
 run directory.
 
+#### GTi13 task image registry
+
+The persistent Docker container `agent-evals-registry` listens at
+`127.0.0.1:5000` on GTi13. Its compressed image data, digest inventory, and
+seeding log live under `~/.local/share/agent-evals/registry/`.
+
+```sh
+docker ps --filter name=agent-evals-registry
+curl -fsS http://127.0.0.1:5000/v2/_catalog
+systemctl --user status agent-evals-registry-seed.service
+```
+
+Add `--image-registry 127.0.0.1:5000` to the `scripts/run_wave.py`
+invocation in `wave.sh` to use the cache. The runner pulls and unpacks each
+image when needed, tags it with the original task image name, and removes it
+from Docker after the trial. The registry retains the compressed layers.
+Missing cache entries fall back to the source registry.
+
+To resume seeding from the digest inventory, run
+`bash scripts/seed_image_registry.sh ~/.local/share/agent-evals/registry/hard51-images.tsv`.
+The seeder skips tags that already match their pinned manifest digests.
+
 To continue a stopped wave, stage the original manifest and reviewed commands
 in a fresh directory and change each command's `--jobs-dir` to match. Copy
 accepted per-trial job directories to their matching slots, along with the

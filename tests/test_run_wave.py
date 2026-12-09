@@ -70,7 +70,7 @@ class DockerWaveTests(unittest.TestCase):
 
             def pull(argv, **kwargs):
                 self.assertEqual(argv[:3], ["timeout", "--kill-after=10s", "30m"])
-                events.append(("pull", argv[-1]))
+                events.append(("pull", argv[-2]))
                 return Mock(wait=Mock(side_effect=wait_for_pull), poll=Mock(return_value=1))
 
             with (
