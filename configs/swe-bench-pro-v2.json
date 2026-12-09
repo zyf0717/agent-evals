@@ -35,6 +35,6 @@
     "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor).",
     "protocol.allow_agent_host must equal the IP in the model config base_url -- harbor reads the egress allowlist from HERE, not from the model config. Both moved to 100.105.153.85 on 2026-12-06 when the endpoint became GTi13 strata.",
     "protocol.uv_constraint mounts a constraints file into the trial env and exports UV_CONSTRAINT for the agent's uv tool install: mini-swe installs litellm unpinned; Nov fleet crashed on litellm 1.111.0 (recovery pinned 1.108.18 via compose-mounted UV_CONSTRAINT) and the Dec pilot hit a newer build misclassifying connection errors as auth failures (pilot-qwen4-20261205). host_path file lives on evo-x2, out of git.",
-    "Wave concurrency = 1 (serial trials, 2026-12-06 directive), matching strata /props total_slots=1; do not reintroduce the -P>1 xargs wrapper from hard51-w1."
+    "Keep the default wave concurrency of 1 on Strata, whose /props reports total_slots=1. Set --concurrency for hosts with more model slots."
   ]
 }

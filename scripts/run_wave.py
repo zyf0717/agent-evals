@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Run reviewed Harbor commands serially, prefetching the next Docker image."""
+"""Run reviewed Harbor commands with a configurable number of trial slots."""
 
 import argparse
+from collections import Counter
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
 import json
@@ -9,6 +11,7 @@ from pathlib import Path
 import shlex
 import subprocess
 import sys
+from threading import Lock
 import time
 import tomllib
 
@@ -77,7 +80,117 @@ def remove_task_image(image):
         print(f"Removed Docker task image {image}", flush=True)
 
 
-def run(run_dir, image_registry=None):
+def run_trial(run_dir, index, total, entry, command, output, prepare):
+    trial = entry["output_dir"]
+    log = run_dir / "logs" / f"{trial.replace('/', '--')}.log"
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    start = time.monotonic()
+    print(f"{started} START {index}/{total} {trial}", flush=True)
+    attempt = {**entry, "started_at": started, "log": str(log.relative_to(run_dir)),
+               "reward": None}
+    try:
+        prepare()
+        output.mkdir(parents=True)
+        with log.open("x") as stream:
+            completed = subprocess.run(
+                ["timeout", "--signal=INT", "--kill-after=90s", "4h", *command],
+                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+            )
+        attempt["returncode"] = completed.returncode
+        result = harbor.find_result(output)
+        if result is None:
+            attempt["error"] = "missing trial result"
+        else:
+            parsed = harbor.parse_trial_result(result)
+            attempt["result_path"] = str(result.relative_to(run_dir))
+            attempt["exception"] = parsed["exception"]
+            if completed.returncode == 0 and not parsed["exception"]:
+                attempt["reward"] = parsed["reward"]
+    except (OSError, harbor.ResultAmbiguousError, json.JSONDecodeError) as error:
+        attempt["error"] = str(error)
+    attempt["status"] = "infra_error" if attempt["reward"] is None else "scored"
+    attempt["elapsed_s"] = round(time.monotonic() - start, 1)
+    return attempt
+
+
+def run_serial(run_dir, plan, images, image_registry, record):
+    upcoming = iter(images)
+    first_image = next(upcoming, None)
+    seen = set()
+    with ExitStack() as prefetch:
+        if image_registry and first_image is not None:
+            prefetch.enter_context(prefetch_task_image(first_image, image_registry))
+
+        def prepare(current_image):
+            if current_image not in seen:
+                seen.add(current_image)
+                prefetch.close()
+                if next_image := next(upcoming, None):
+                    prefetch.enter_context(prefetch_task_image(next_image, image_registry))
+
+        for index, (entry, command, output, existing, image) in enumerate(plan, 1):
+            if existing is not None:
+                attempt = existing
+            else:
+                attempt = run_trial(
+                    run_dir, index, len(plan), entry, command, output, lambda: prepare(image),
+                )
+            record(index, image, attempt)
+
+
+def image_preparer(image, image_registry):
+    lock = Lock()
+    prepared = False
+
+    def prepare():
+        nonlocal prepared
+        with lock:
+            if not prepared:
+                with prefetch_task_image(image, image_registry):
+                    pass
+                prepared = True
+
+    return prepare
+
+
+def run_parallel(run_dir, plan, images, image_registry, concurrency, record):
+    prepare = {image: image_preparer(image, image_registry) for image in images}
+    remaining = iter(enumerate(plan, 1))
+    active = {}
+    recording_error = None
+    print(f"Running up to {concurrency} Harbor trials concurrently", flush=True)
+    with ThreadPoolExecutor(max_workers=concurrency) as workers:
+        while True:
+            while recording_error is None and len(active) < concurrency:
+                trial = next(remaining, None)
+                if trial is None:
+                    break
+                index, (entry, command, output, existing, image) = trial
+                if existing is not None:
+                    record(index, image, existing)
+                else:
+                    future = workers.submit(
+                        run_trial, run_dir, index, len(plan), entry, command, output, prepare[image],
+                    )
+                    active[future] = (index, image)
+            if not active:
+                break
+            finished, _ = wait(active, return_when=FIRST_COMPLETED)
+            for future in finished:
+                index, image = active.pop(future)
+                attempt = future.result()
+                try:
+                    record(index, image, attempt)
+                except (OSError, RuntimeError) as error:
+                    # Preserve outcomes from active jobs before stopping the wave.
+                    recording_error = recording_error or error
+    if recording_error is not None:
+        raise recording_error
+
+
+def run(run_dir, image_registry=None, *, concurrency=1):
+    if concurrency < 1:
+        raise ValueError("concurrency must be at least 1")
     entries = manifest.read_manifest(run_dir / "manifest.jsonl")
     commands = [
         shlex.split(line)
@@ -111,7 +224,8 @@ def run(run_dir, image_registry=None):
                     existing = None
             if existing is None:
                 raise ValueError(f"{output} already exists without an accepted result")
-            existing["result_path"] = str(result.relative_to(run_dir))
+            existing = {**entry, **existing, "result_path": str(result.relative_to(run_dir)),
+                        "status": "scored", "reused": True}
         else:
             config = tomllib.loads((ROOT / task_dir / "task.toml").read_text())
             image = config.get("environment", {}).get("docker_image")
@@ -119,61 +233,26 @@ def run(run_dir, image_registry=None):
                 raise ValueError(f"{task_dir} has no prebuilt Docker task image")
         plan.append((entry, harbor.docker_command(command), output, existing, image))
 
-    logs = run_dir / "logs"
-    logs.mkdir()
-    outcomes = []
-    pending_images = [image for *_, image in plan if image is not None]
-    upcoming_images = iter(pending_images[1:])
-    with (
-        (run_dir / "attempts.jsonl").open("x", buffering=1) as journal,
-        ExitStack() as prefetch,
-    ):
-        if image_registry and pending_images:
-            prefetch.enter_context(prefetch_task_image(pending_images[0], image_registry))
-        for index, (entry, command, output, existing, image) in enumerate(plan, 1):
-            trial = entry["output_dir"]
-            if existing is not None:
-                attempt = {**entry, **existing, "status": "scored", "reused": True}
-            else:
-                log = logs / f"{trial.replace('/', '--')}.log"
-                started = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                start = time.monotonic()
-                print(f"{started} START {index}/{len(plan)} {trial}", flush=True)
-                attempt = {**entry, "started_at": started,
-                           "log": str(log.relative_to(run_dir)), "reward": None}
-                try:
-                    prefetch.close()
-                    next_image = next(upcoming_images, None)
-                    if next_image is not None and next_image != image:
-                        prefetch.enter_context(prefetch_task_image(next_image, image_registry))
-                    output.mkdir(parents=True)
-                    with log.open("x") as stream:
-                        completed = subprocess.run(
-                            ["timeout", "--signal=INT", "--kill-after=90s", "4h", *command],
-                            cwd=ROOT, stdin=subprocess.DEVNULL,
-                            stdout=stream, stderr=subprocess.STDOUT,
-                        )
-                    attempt["returncode"] = completed.returncode
-                    result = harbor.find_result(output)
-                    if result is None:
-                        attempt["error"] = "missing trial result"
-                    else:
-                        parsed = harbor.parse_trial_result(result)
-                        attempt["result_path"] = str(result.relative_to(run_dir))
-                        attempt["exception"] = parsed["exception"]
-                        if completed.returncode == 0 and not parsed["exception"]:
-                            attempt["reward"] = parsed["reward"]
-                except (OSError, harbor.ResultAmbiguousError, json.JSONDecodeError) as error:
-                    attempt["error"] = str(error)
-                attempt["status"] = "infra_error" if attempt["reward"] is None else "scored"
-                attempt["elapsed_s"] = round(time.monotonic() - start, 1)
+    (run_dir / "logs").mkdir()
+    outcomes_by_index = {}
+    images = Counter(image for *_, image in plan if image is not None)
+    with (run_dir / "attempts.jsonl").open("x", buffering=1) as journal:
+        def record(index, image, attempt):
             journal.write(json.dumps(attempt) + "\n")
-            outcomes.append(attempt)
+            outcomes_by_index[index] = attempt
             if image is not None:
-                print(f"END {index}/{len(plan)} {trial} {attempt['status']} "
+                print(f"END {index}/{len(plan)} {attempt['output_dir']} {attempt['status']} "
                       f"reward={attempt['reward']}", flush=True)
-                remove_task_image(image)
+                images[image] -= 1
+                if images[image] == 0:
+                    remove_task_image(image)
 
+        if concurrency == 1:
+            run_serial(run_dir, plan, images, image_registry, record)
+        else:
+            run_parallel(run_dir, plan, images, image_registry, concurrency, record)
+
+    outcomes = [outcomes_by_index[index] for index in range(1, len(plan) + 1)]
     summary = harbor.scorecard(outcomes)
     (run_dir / "results.json").write_text(
         json.dumps({"summary": summary, "trials": outcomes}, indent=2) + "\n",
@@ -185,10 +264,13 @@ def run(run_dir, image_registry=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)
+    parser.add_argument("--concurrency", type=int, default=1,
+                        help="maximum simultaneous Harbor trials (default: 1)")
     parser.add_argument("--image-registry", help="optional registry cache in host:port form")
     args = parser.parse_args()
     try:
-        return run(args.run_dir.resolve(), image_registry=args.image_registry)
+        return run(args.run_dir.resolve(), image_registry=args.image_registry,
+                   concurrency=args.concurrency)
     except (OSError, ValueError, RuntimeError, harbor.ResultAmbiguousError) as error:
         print(f"run_wave: {error}", file=sys.stderr)
         return 2

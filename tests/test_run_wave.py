@@ -1,8 +1,10 @@
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+from threading import Event
 import unittest
 from unittest.mock import Mock, patch
 
@@ -12,32 +14,40 @@ from benchlib import harbor, manifest
 from scripts import run_wave
 
 
+def stage_wave(root, images):
+    entries = manifest.build_manifest(list(images), 1, "wave")
+    manifest.write_manifest(entries, root / "manifest.jsonl")
+    commands = []
+    for entry in entries:
+        task = entry["task_id"]
+        task_dir = root / "tasks" / task
+        task_dir.mkdir(parents=True)
+        (task_dir / "task.toml").write_text(f'[environment]\ndocker_image = "{images[task]}"\n')
+        commands.append(harbor.command_string([
+            "harbor", "run", "-p", str(task_dir), "-e", "podman",
+            "--jobs-dir", str(root / "jobs" / entry["output_dir"]),
+        ]))
+    (root / "run_commands.sh").write_text("\n".join(commands))
+
+
+def write_result(job, task, exception=None):
+    job.mkdir(parents=True, exist_ok=True)
+    (job / "result.json").write_text(json.dumps({
+        "task_name": task, "verifier_result": {"rewards": {"reward": 1}},
+        "exception_info": {"exception_type": exception},
+    }))
+
+
+def recorded_tasks(root):
+    return [json.loads(line)["task_id"]
+            for line in (root / "attempts.jsonl").read_text().splitlines()]
+
+
 class DockerWaveTests(unittest.TestCase):
     def test_prefetches_next_pending_trial_and_cleans_up_even_on_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            entries = manifest.build_manifest(["first", "reused", "third"], 1, "wave")
-            manifest.write_manifest(entries, root / "manifest.jsonl")
-            commands = []
-            for entry in entries:
-                task = entry["task_id"]
-                task_dir = root / "tasks" / task
-                task_dir.mkdir(parents=True)
-                (task_dir / "task.toml").write_text(
-                    f'[environment]\ndocker_image = "registry/suite:{task}"\n'
-                )
-                commands.append(harbor.command_string([
-                    "harbor", "run", "-p", str(task_dir), "-e", "podman",
-                    "--jobs-dir", str(root / "jobs" / entry["output_dir"]),
-                ]))
-            (root / "run_commands.sh").write_text("\n".join(commands))
-
-            def write_result(job, task, exception=None):
-                job.mkdir(parents=True, exist_ok=True)
-                (job / "result.json").write_text(json.dumps({
-                    "task_name": task, "verifier_result": {"rewards": {"reward": 1}},
-                    "exception_info": {"exception_type": exception},
-                }))
+            stage_wave(root, {task: f"registry/suite:{task}" for task in ("first", "reused", "third")})
 
             write_result(root / "jobs/reused/t1", "reused", "NonZeroAgentExitCodeError")
             (root / "reviewed-verdicts.json").write_text(json.dumps([
@@ -86,6 +96,85 @@ class DockerWaveTests(unittest.TestCase):
             summary = json.loads((root / "results.json").read_text())["summary"]
             self.assertEqual(summary["n_scored"], 2)
             self.assertEqual(summary["n_infra_errors"], 1)
+
+    def test_parallel_slots_refill_and_keep_shared_image_until_last_trial(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shared = "registry/suite:shared"
+            third = "registry/suite:third"
+            stage_wave(root, {"first": shared, "second": shared, "third": third})
+            first_started, third_started, shared_removed = Event(), Event(), Event()
+            prefetched = []
+
+            @contextmanager
+            def prefetch(image, image_registry):
+                self.assertEqual(image_registry, "localhost:5000")
+                prefetched.append(image)
+                yield
+
+            def launch(argv, **kwargs):
+                task = Path(argv[argv.index("-p") + 1]).name
+                if task == "first":
+                    first_started.set()
+                    self.assertTrue(third_started.wait(5))
+                elif task == "second":
+                    self.assertTrue(first_started.wait(5))
+                else:
+                    self.assertEqual(recorded_tasks(root), ["second"])
+                    self.assertFalse(shared_removed.is_set())
+                    third_started.set()
+                    self.assertTrue(shared_removed.wait(5))
+                write_result(Path(argv[argv.index("--jobs-dir") + 1]), task)
+                return subprocess.CompletedProcess(argv, 0)
+
+            def remove(image):
+                if image == shared:
+                    self.assertEqual(recorded_tasks(root), ["second", "first"])
+                    shared_removed.set()
+
+            with (
+                patch("scripts.run_wave.prefetch_task_image", side_effect=prefetch),
+                patch("scripts.run_wave.subprocess.run", side_effect=launch),
+                patch("scripts.run_wave.remove_task_image", side_effect=remove) as cleanup,
+            ):
+                self.assertEqual(run_wave.run(root, "localhost:5000", concurrency=2), 0)
+            self.assertEqual(prefetched, [shared, third])
+            self.assertEqual([call.args[0] for call in cleanup.call_args_list], [shared, third])
+            self.assertEqual(recorded_tasks(root), ["second", "first", "third"])
+            results = json.loads((root / "results.json").read_text())
+            self.assertEqual([row["task_id"] for row in results["trials"]], ["first", "second", "third"])
+
+    def test_parallel_cleanup_failure_drains_active_trials_without_starting_more(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {task: f"registry/suite:{task}" for task in ("first", "second", "third")})
+            second_started, cleanup_failed = Event(), Event()
+
+            def launch(argv, **kwargs):
+                task = Path(argv[argv.index("-p") + 1]).name
+                if task == "first":
+                    self.assertTrue(second_started.wait(5))
+                elif task == "second":
+                    second_started.set()
+                    self.assertTrue(cleanup_failed.wait(5))
+                else:
+                    self.fail("started another trial after Docker cleanup failed")
+                write_result(Path(argv[argv.index("--jobs-dir") + 1]), task)
+                return subprocess.CompletedProcess(argv, 0)
+
+            def remove(image):
+                if image.endswith(":first"):
+                    cleanup_failed.set()
+                    raise RuntimeError("image is in use")
+
+            with (
+                patch("scripts.run_wave.prefetch_task_image"),
+                patch("scripts.run_wave.subprocess.run", side_effect=launch),
+                patch("scripts.run_wave.remove_task_image", side_effect=remove),
+                self.assertRaisesRegex(RuntimeError, "image is in use"),
+            ):
+                run_wave.run(root, concurrency=2)
+            self.assertEqual(recorded_tasks(root), ["first", "second"])
 
     def test_pull_retries_until_success_or_three_attempts(self):
         with tempfile.TemporaryDirectory() as directory:

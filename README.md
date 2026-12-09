@@ -106,7 +106,19 @@ Choose the model config and bench config for the host. For direct connections,
 the model config's `base_url` and `protocol.allow_agent_host` must point to
 the same endpoint. If the Docker bridge cannot reach the endpoint, use a
 Unix-socket relay as shown below and verify it with a pilot trial before the
-wave. The wave runs serially to match the Strata endpoint's single slot.
+wave. The default is one trial at a time for Strata's single slot. On a
+multi-slot endpoint such as Halogen on Evo x2, set a limit that fits the
+available model slots and host resources.
+
+```sh
+python3 scripts/run_wave.py "runs/$RUN" --concurrency 3
+```
+
+The runner fills slots as trials finish. It appends attempts to `attempts.jsonl`
+as it receives their results and writes `results.json` in manifest order. In
+parallel mode each slot prepares its task image before launching Harbor. Trials
+that share an image reuse its preparation and keep it until the last trial
+using it finishes.
 
 ### Local Docker runner on GTi13
 
@@ -136,14 +148,13 @@ printf 'exec python3 scripts/run_wave.py %q\n' "runs/$RUN" > "runs/$RUN/wave.sh"
 runs/local-qwen4-runner/run-with-model.sh "runs/$RUN/wave.sh"
 ```
 
-The Docker wave runs one Harbor trial at a time and prefetches one upcoming
-task image while the current trial runs. It skips reused trials and cached
+In serial mode the runner prefetches one upcoming Docker image while the
+current trial runs. It skips reused trials and cached
 images. Prefetch makes up to three pull attempts within 30 minutes. If it
 fails, Harbor can pull the image on demand. The wave records each new trial
 before removing its prebuilt image tag, including when Harbor fails. If
 Docker refuses to remove an image that is still present, the runner stops
-before the next trial. It writes `attempts.jsonl` and `results.json` in the
-run directory.
+starting new trials and records any trials already running.
 
 #### GTi13 task image registry
 
