@@ -136,10 +136,14 @@ printf 'exec python3 scripts/run_wave.py %q\n' "runs/$RUN" > "runs/$RUN/wave.sh"
 runs/local-qwen4-runner/run-with-model.sh "runs/$RUN/wave.sh"
 ```
 
-The serial Docker wave records the trial before removing its prebuilt image
-tag from `task.toml`, including when Harbor fails. If Docker refuses to
-remove an image that is still present, the runner stops before the next
-trial. It writes `attempts.jsonl` and `results.json` in the run directory.
+The Docker wave runs one Harbor trial at a time and prefetches one upcoming
+task image while the current trial runs. It skips reused trials and cached
+images. Prefetch makes up to three pull attempts within 30 minutes. If it
+fails, Harbor can pull the image on demand. The wave records each new trial
+before removing its prebuilt image tag, including when Harbor fails. If
+Docker refuses to remove an image that is still present, the runner stops
+before the next trial. It writes `attempts.jsonl` and `results.json` in the
+run directory.
 
 To continue a stopped wave, stage the original manifest and reviewed commands
 in a fresh directory and change each command's `--jobs-dir` to match. Copy

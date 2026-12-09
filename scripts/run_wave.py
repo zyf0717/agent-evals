@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Run reviewed Harbor commands serially and remove each Docker task image."""
+"""Run reviewed Harbor commands serially, prefetching the next Docker image."""
 
 import argparse
+from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -15,6 +16,47 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from benchlib import harbor, manifest
+
+
+PULL_WITH_RETRIES = r"""
+for attempt in 1 2 3; do
+    docker image pull --quiet -- "$1" && exit 0
+    [ "$attempt" -lt 3 ] || break
+    printf 'Docker prefetch attempt %s/3 failed for %s; retrying\n' "$attempt" "$1" >&2
+    sleep "$attempt"
+done
+exit 1
+"""
+
+
+@contextmanager
+def prefetch_task_image(image):
+    pull = None
+    try:
+        cached = subprocess.run(
+            ["docker", "image", "inspect", "--", image],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if cached.returncode:
+            print(f"Prefetching Docker task image {image}", flush=True)
+            pull = subprocess.Popen(
+                ["timeout", "--kill-after=10s", "30m",
+                 "sh", "-c", PULL_WITH_RETRIES, "prefetch", image],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            )
+    except OSError as error:
+        print(f"Could not prefetch Docker task image {image}: {error}",
+              file=sys.stderr, flush=True)
+
+    try:
+        yield
+        if pull is not None and pull.wait():
+            print(f"Docker prefetch failed for {image}; Harbor can pull it on demand",
+                  file=sys.stderr, flush=True)
+    finally:
+        if pull is not None and pull.poll() is None:
+            pull.terminate()
+            pull.wait()
 
 
 def remove_task_image(image):
@@ -72,7 +114,11 @@ def run(run_dir):
     logs = run_dir / "logs"
     logs.mkdir()
     outcomes = []
-    with (run_dir / "attempts.jsonl").open("x", buffering=1) as journal:
+    upcoming_images = iter([image for *_, image in plan if image is not None][1:])
+    with (
+        (run_dir / "attempts.jsonl").open("x", buffering=1) as journal,
+        ExitStack() as prefetch,
+    ):
         for index, (entry, command, output, existing, image) in enumerate(plan, 1):
             trial = entry["output_dir"]
             if existing is not None:
@@ -85,6 +131,10 @@ def run(run_dir):
                 attempt = {**entry, "started_at": started,
                            "log": str(log.relative_to(run_dir)), "reward": None}
                 try:
+                    prefetch.close()
+                    next_image = next(upcoming_images, None)
+                    if next_image is not None and next_image != image:
+                        prefetch.enter_context(prefetch_task_image(next_image))
                     output.mkdir(parents=True)
                     with log.open("x") as stream:
                         completed = subprocess.run(
