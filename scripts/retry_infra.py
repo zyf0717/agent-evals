@@ -38,13 +38,11 @@ def prepare(source, output, trials, confirmed, *, relay_image=None):
         model_relay.upstream(original.get("base_url", ""))
 
     commands = {}
-    for line in (source / "run_commands.sh").read_text(encoding="utf-8").splitlines():
-        if line.startswith("harbor run "):
-            argv = shlex.split(line)
-            jobs = Path(argv[argv.index("--jobs-dir") + 1]).resolve()
-            if jobs in commands:
-                raise ValueError(f"multiple commands for {jobs}")
-            commands[jobs] = argv
+    for argv in harbor.read_run_commands(source / "run_commands.sh"):
+        jobs = Path(argv[argv.index("--jobs-dir") + 1]).resolve()
+        if jobs in commands:
+            raise ValueError(f"multiple commands for {jobs}")
+        commands[jobs] = argv
 
     plan = []
     for trial, entry in by_trial.items():

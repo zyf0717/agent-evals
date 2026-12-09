@@ -10,8 +10,9 @@
     "turn_limit": 250,
     "trials": 3,
     "cost_limit": "uncapped",
-    "harness": "harbor run -e docker -a mini-swe-agent on the official v2 Harbor task tree",
+    "harness": "Harbor and Docker on the official v2 Harbor task tree",
     "harness_version": "harbor==0.27.0",
+    "agent": "mini-swe-agent",
     "agent_version": "2.4.6",
     "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
     "env_file": "/home/yifei/repos/agent-evals/runs/mini-swe.env",
@@ -22,15 +23,15 @@
       "container_path": "/etc/uv-constraints.txt"
     },
     "agent_timeout_multiplier": 2.5,
-    "alignment_note": "Scale's release gate (v2/GATE.md) ran this same tree under Harbor with oracle/nop controls at 0.22; we run 0.27 with mini-swe-agent, offline agent phase except the allowlisted model host. Turn limit and uncapped cost live in each task's task.toml; the pinned tree is authoritative. Deviations vs the official gate (local Harbor version, own hardware, self-run) are declared in every output."
+    "alignment_note": "Scale's release gate (v2/GATE.md) ran this same tree under Harbor with oracle/nop controls at 0.22; we run 0.27, offline agent phase except the allowlisted model host. Turn limit and uncapped cost live in each task's task.toml; the pinned tree is authoritative. Deviations vs the official gate (local Harbor version, own hardware, self-run) are declared in every output."
   },
   "templates": {
     "task_image": "ghcr.io/scaleapi/swe-bench_pro-v2:{instance_id}"
   },
   "notes": [
     "Harbor commands are built ONLY by benchlib.harbor.build_run_command (no command template string); every flag input lives in protocol.",
-    "protocol.env_file points at runs/mini-swe.env containing MSWEA_API_KEY=dummy: mini-swe-agent requires a key value and the local endpoint needs no authentication. The file stays out of git.",
-    "The verifier grades final container state (tests/run_script.sh + parser.py in the pinned task tree); no patch extraction exists in this design.",
+    "protocol.env_file points at runs/mini-swe.env containing MSWEA_API_KEY=dummy. Both agents use that key for the local endpoint. The file stays out of git.",
+    "The wave score comes from the task's Harbor verifier. Scale's locked Codex wrapper also saves model.patch for clean replay.",
     "Seeds are trial bookkeeping, not LLM determinism: Scale's own gate does not seed sampling either -- 3 trials per task and report per-trial rates.",
     "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor).",
     "protocol.allow_agent_host must equal the IP in the model config base_url -- harbor reads the egress allowlist from HERE, not from the model config. Both moved to 100.105.153.85 on 2026-12-06 when the endpoint became GTi13 strata.",

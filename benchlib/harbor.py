@@ -1,15 +1,16 @@
 """Harbor orchestration: command building and result harvesting.
 
-The official Scale v2 release gate runs the v2 Harbor task tree (scaleapi/
-SWE-bench_Pro-os, v2/tasks/) with Harbor's own oracle/nop controls; we run
-the same tree with -a mini-swe-agent against the local endpoint. The verifier
-reads final container state -- no patch extraction anywhere in this design.
+Run Scale's pinned v2 Harbor task tree against a local endpoint with either
+mini-swe-agent or Scale's locked Codex agent. The wave score uses the task's
+Harbor verifier.
 Pure stdlib; nothing here executes anything.
 """
 
 import json
 import shlex
 from pathlib import Path
+
+from benchlib.config import DEFAULT_AGENT
 
 
 class BuilderError(Exception):
@@ -68,15 +69,33 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
             "commands pin the exact served model id, not 'auto'")
 
     tasks_root = protocol.get("tasks_root")
-    agent_version = protocol.get("agent_version")
     allow_host = protocol.get("allow_agent_host")
     env_file = protocol.get("env_file")
     for key, val in (("protocol.tasks_root", tasks_root),
-                     ("protocol.agent_version", agent_version),
                      ("protocol.allow_agent_host", allow_host),
                      ("protocol.env_file", env_file)):
         if not val:
             raise BuilderError(f"bench config missing {key}")
+
+    agent = protocol.get("agent", DEFAULT_AGENT)
+    prefix = []
+    if agent == "codex":
+        tooling = Path(tasks_root).resolve().parent / "tooling"
+        prefix = ["env", f"PYTHONPATH={tooling}"]
+        agent = "locked_codex:LockedCodex"
+        agent_args = [
+            "--ak", f"config={tooling / 'configs' / 'codex_config.toml'}",
+            "--api-key-name", "MSWEA_API_KEY",
+        ]
+    else:
+        agent_version = protocol.get("agent_version")
+        if not agent_version:
+            raise BuilderError("bench config missing protocol.agent_version")
+        agent_args = [
+            "--ak", f"version={agent_version}",
+            "--ak", f"reasoning_effort={effort}",
+            "--ak", "cost_limit=0",
+        ]
 
     task_id = _safe_component(entry["task_id"], "task_id")
     # task.toml agent clocks (e.g. 3000s) are sized for uncontended runs;
@@ -85,16 +104,15 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     jobs_dir = _safe_path(
         f"{str(jobs_root).rstrip('/')}/{entry['output_dir']}", "jobs dir")
     argv = [
+        *prefix,
         "harbor", "run",
         "-p", f"{tasks_root}/{task_id}",
         "-e", "docker",
-        "-a", "mini-swe-agent",
+        "-a", agent,
         "-m", f"openai/{model}",
         "--env-file", env_file,
         "--ak", f"base_url={model_cfg['base_url']}",
-        "--ak", f"version={agent_version}",
-        "--ak", f"reasoning_effort={effort}",
-        "--ak", "cost_limit=0",
+        *agent_args,
         "--effort", effort,
         "--agent-timeout-multiplier", str(agent_timeout_mult),
         "-n", "1",
@@ -111,7 +129,7 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     # which pulls litellm unpinned: 1.111.0 crashed the Nov fleet and Dec builds
     # misclassify connection errors as auth failures; 1.108.18 is Nov-proven).
     uv_c = protocol.get("uv_constraint")
-    if uv_c:
+    if agent == DEFAULT_AGENT and uv_c:
         host_path = uv_c.get("host_path")
         cont_path = uv_c.get("container_path")
         if not host_path or not cont_path:
@@ -140,6 +158,20 @@ def command_string(argv):
     words when emitted bare (proven live: --mounts JSON shredded by bash).
     """
     return " ".join(shlex.quote(tok) for tok in argv)
+
+
+def read_run_commands(path):
+    """Read trial commands, including the import environment for custom agents."""
+    commands = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.startswith(("harbor run ", "env ")):
+            continue
+        argv = shlex.split(line)
+        if argv[:2] == ["harbor", "run"] or (
+            argv[2:4] == ["harbor", "run"] and argv[1].startswith("PYTHONPATH=")
+        ):
+            commands.append(argv)
+    return commands
 
 
 def parse_trial_result(path):

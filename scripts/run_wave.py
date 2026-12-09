@@ -8,7 +8,6 @@ from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 from threading import Lock
@@ -192,11 +191,7 @@ def run(run_dir, image_registry=None, *, concurrency=1):
     if concurrency < 1:
         raise ValueError("concurrency must be at least 1")
     entries = manifest.read_manifest(run_dir / "manifest.jsonl")
-    commands = [
-        shlex.split(line)
-        for line in (run_dir / "run_commands.sh").read_text().splitlines()
-        if line.startswith("harbor run ")
-    ]
+    commands = harbor.read_run_commands(run_dir / "run_commands.sh")
     reviewed_path = run_dir / "reviewed-verdicts.json"
     reviewed = {}
     if reviewed_path.is_file():

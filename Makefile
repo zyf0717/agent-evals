@@ -6,6 +6,8 @@ BENCH_CONFIG := configs/swe-bench-pro-v2.json
 RUN ?=
 # Optional: override bench-config trials (e.g. TRIALS=1 for a single-pass wave)
 TRIALS ?=
+# Optional: choose mini-swe-agent or codex for render.
+AGENT ?=
 
 ifeq ($(TRIALS),)
 TRIALS_FLAG :=
@@ -47,6 +49,7 @@ render:
 	@test -n "$(RUN)" || { echo "usage: make render RUN=<run-id>  (uses runs/$(RUN)/manifest.jsonl + receipt.json)"; exit 2; }
 	$(PY) scripts/render_commands.py --model-config $(MODEL_CONFIG) \
 		--bench-config $(BENCH_CONFIG) \
+		$(if $(AGENT),--agent "$(AGENT)") \
 		--manifest runs/$(RUN)/manifest.jsonl \
 		--receipt runs/$(RUN)/receipt.json \
 		--out runs/$(RUN)/run_commands.sh

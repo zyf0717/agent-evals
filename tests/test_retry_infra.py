@@ -65,7 +65,9 @@ class InfraRetryTests(unittest.TestCase):
         base_url = "http://model.example:1234/v1"
         original = self.receipt | {"base_url": base_url}
         receipts.write_receipt(original, self.source / "receipt.json")
-        command = self.commands[0] + ["--ak", f"base_url={base_url}", "--extra-docker-compose", "base.json"]
+        command = ["env", "PYTHONPATH=/tasks/v2/tooling", *self.commands[0],
+                   "-a", "locked_codex:LockedCodex", "--ak", f"base_url={base_url}",
+                   "--extra-docker-compose", "base.json"]
         command[command.index("--allow-agent-host") + 1] = "model.example"
         (self.source / "run_commands.sh").write_text(harbor.command_string(command) + "\n")
 

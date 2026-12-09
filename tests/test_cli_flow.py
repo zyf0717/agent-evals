@@ -11,6 +11,8 @@ from pathlib import Path
 
 import _bootstrap
 
+from benchlib import harbor
+
 ROOT = _bootstrap.ROOT
 
 
@@ -125,6 +127,48 @@ class TestOfflineRunFlow(unittest.TestCase):
                        "--out", self.run_dir / "results.json",
                        cwd=self.tmp)
         self.assertEqual(c.returncode, 2, c.stdout + c.stderr)
+
+    def test_codex_render_and_agent_change_after_trials_exist(self):
+        m = run_script("build_manifest.py",
+                       "--model-config", self.model_cfg,
+                       "--bench-config", self.bench_cfg,
+                       "--tasks", self.tasks,
+                       "--run-id", self.run_id, "--trials", 1,
+                       cwd=self.tmp)
+        self.assertEqual(m.returncode, 0, m.stderr)
+        out = self.run_dir / "run_commands.sh"
+        render_args = (
+            "--model-config", self.model_cfg, "--bench-config", self.bench_cfg,
+            "--manifest", self.run_dir / "manifest.jsonl", "--receipt", self.receipt,
+            "--out", out,
+        )
+        r = run_script("render_commands.py", *render_args, "--agent", "codex",
+                       cwd=self.tmp)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        argv, = harbor.read_run_commands(out)
+        self.assertEqual(argv[0], "env")
+        self.assertTrue(argv[1].endswith("/v2/tooling"))
+        self.assertEqual(argv[argv.index("-a") + 1], "locked_codex:LockedCodex")
+        self.assertIn("openai/fixture-served-model", argv)
+        self.assertIn("base_url=http://127.0.0.1:9/v1", argv)
+        self.assertIn("MSWEA_API_KEY", argv)
+        self.assertEqual(argv[argv.index("--effort") + 1], "low")
+        self.assertNotIn("--mounts", argv)
+        self.assertNotIn("version=2.4.6", argv)
+
+        bench = json.loads(self.bench_cfg.read_text())
+        bench["protocol"]["agent"] = "codex"
+        self.bench_cfg.write_text(json.dumps(bench))
+        r = run_script("render_commands.py", *render_args, cwd=self.tmp)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(harbor.read_run_commands(out), [argv])
+
+        (self.run_dir / "jobs").mkdir()
+        r = run_script("render_commands.py", *render_args, "--agent", "mini-swe-agent",
+                       cwd=self.tmp)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("use a new run ID", r.stderr)
+        self.assertEqual(harbor.read_run_commands(out), [argv])
 
 
 if __name__ == "__main__":

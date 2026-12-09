@@ -112,7 +112,8 @@ def run_task(row, entry, output, model, bench, overlay):
         raise RuntimeError("the empty-patch control did not produce reward 0")
 
     attempt_dir = output / "attempts" / trial
-    attempt_protocol = {**protocol, "allow_agent_host": model_relay.LOOPBACK,
+    attempt_protocol = {**protocol, "agent": config.DEFAULT_AGENT,
+                        "allow_agent_host": model_relay.LOOPBACK,
                         "task_memory_mb": {task_id: memory},
                         "agent_timeout_multiplier": (budget + 90) / spec["agent"]["timeout_sec"]}
     args = harbor.build_run_command(entry, {**model, "base_url": model_relay.BASE_URL},

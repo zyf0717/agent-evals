@@ -31,6 +31,8 @@ ALLOWED_REASONING_EFFORT = {
 
 MODEL_REQUIRED_KEYS = ("base_url", "model", "sampling")
 BENCH_REQUIRED_KEYS = ("dataset", "templates", "protocol")
+DEFAULT_AGENT = "mini-swe-agent"
+BENCH_AGENTS = (DEFAULT_AGENT, "codex")
 
 
 def load(path):
@@ -93,6 +95,8 @@ def validate_bench_config(cfg):
     if missing:
         raise ConfigError(f"benchmark config missing keys: {missing}")
     proto = cfg["protocol"]
+    if proto.get("agent", DEFAULT_AGENT) not in BENCH_AGENTS:
+        raise ConfigError(f"protocol.agent must be one of {', '.join(BENCH_AGENTS)}")
     for k in ("turn_limit", "trials"):
         if not isinstance(proto.get(k), int) or proto[k] <= 0:
             raise ConfigError(f"protocol.{k} must be a positive int")

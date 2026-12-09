@@ -30,6 +30,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model-config", required=True)
     ap.add_argument("--bench-config", required=True)
+    ap.add_argument("--agent", choices=cfgmod.BENCH_AGENTS,
+                    help="override the benchmark config's protocol.agent")
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--receipt", help="run's settings receipt json; resolves "
                                       "model=auto to the exact served model id")
@@ -45,19 +47,31 @@ def main(argv=None):
         receipt_fp = receipt.get("sampling_fingerprint")
         if receipt.get("resolved_model"):
             model_cfg["resolved_model"] = receipt["resolved_model"]
-    bench_cfg = cfgmod.validate_bench_config(cfgmod.load(args.bench_config))
+    try:
+        bench_cfg = cfgmod.validate_bench_config(cfgmod.load(args.bench_config))
+    except cfgmod.ConfigError as exc:
+        ap.error(str(exc))
+    if args.agent:
+        bench_cfg["protocol"]["agent"] = args.agent
     entries = manifest.read_manifest(args.manifest)
 
     jobs_root = args.jobs_root or str(
         pathlib.Path(args.manifest).resolve().parent / "jobs")
 
-    lines = [HEADER]
+    lines = [HEADER, f"# agent: {bench_cfg['protocol'].get('agent', cfgmod.DEFAULT_AGENT)}"]
     if receipt_fp:
         lines.append(f"# receipt sampling fingerprint: {receipt_fp}")
+    out = pathlib.Path(args.out)
+    previous = (harbor.read_run_commands(out)
+                if out.is_file() and pathlib.Path(jobs_root).exists() else [])
     try:
-        for e in entries:
-            cmd = harbor.command_string(
-                harbor.build_run_command(e, model_cfg, bench_cfg, jobs_root))
+        commands = [harbor.build_run_command(e, model_cfg, bench_cfg, jobs_root)
+                    for e in entries]
+        if previous and commands:
+            old, new = previous[0], commands[0]
+            if old[old.index("-a") + 1] != new[new.index("-a") + 1]:
+                raise harbor.BuilderError("use a new run ID to switch agents after trials exist")
+        for e, argv in zip(entries, commands, strict=True):
             jobs_dir = f"{jobs_root.rstrip('/')}/{e['output_dir']}"
             image = ""
             try:
@@ -68,12 +82,11 @@ def main(argv=None):
             lines.append(f"\n# task={e['task_id']} trial={e['trial']} "
                          f"seed={e['seed']} image={image}")
             lines.append(f"mkdir -p {jobs_dir}")
-            lines.append(cmd)
+            lines.append(harbor.command_string(argv))
     except harbor.BuilderError as exc:
         print(f"render refused: {exc}", file=sys.stderr)
         return 2
 
-    out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     out.chmod(0o755)

@@ -2,7 +2,7 @@
 
 Independent, artifact-first reruns of agentic coding benchmarks against
 self-hosted model endpoints. Current target: **SWE-bench Pro v2 (HARD-51)**
-against Qwen4 35B A3B on Strata. **Harbor and mini-swe-agent** run Scale's
+against Qwen4 35B A3B on Strata. **Harbor with mini-swe-agent or Codex** runs Scale's
 pinned v2 Harbor task tree (`scaleapi/SWE-bench_Pro-os`, `v2/tasks/`) with
 the release gate protocol where locally reproducible.
 
@@ -64,6 +64,33 @@ make smoke                                  # single canary chat request, verifi
 The rendered script embeds the receipt's sampling fingerprint. The wave writes
 the scorecard and exits 2 if any trial lacks a score. Review those gaps using the
 [recovery workflow](#recovery).
+
+### Choose the agent
+
+Set `protocol.agent` in the benchmark config or pass `AGENT=codex` to
+`make render` (`--agent codex` on `scripts/render_commands.py`). The default
+is `mini-swe-agent`, including for older benchmark configs. Use a separate
+run ID for each agent so both runs retain their own results.
+
+```sh
+make render RUN="$RUN" AGENT=codex
+```
+
+Pass your runner's `BENCH_CONFIG` and `MODEL_CONFIG` as usual when using a
+model relay.
+
+The Codex option uses `locked_codex:LockedCodex` from Scale's pinned checkout.
+Harbor loads it from the `tooling/` directory beside `protocol.tasks_root`.
+It installs the checksum-pinned Codex CLI (currently 0.155.1) and uses the
+model config's `base_url` and `reasoning_effort`. The endpoint must serve the
+Responses API. Harbor reads `MSWEA_API_KEY` from the configured env file for
+either agent. The Docker image cache and model relay work with either agent.
+
+Codex saves `agent/model.patch` for replay. The wave score uses the task's
+Harbor verifier. For Scale's clean-container score, replay the saved patch
+with the pinned checkout's `patch_replay:PatchReplayAgent`. The locked Codex
+wrapper also applies a 49-minute deadline inside the container on Harbor
+0.27, independent of the wave's Harbor timeout multiplier.
 
 ## Protocol alignment (what we match from Scale's release gate, locally)
 
