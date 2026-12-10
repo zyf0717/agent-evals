@@ -1,0 +1,107 @@
+# Runner setup
+
+Use Python 3.12 or newer, Docker Engine, and Docker Compose on the runner host.
+Install the pinned Harbor version with `uv`.
+
+```sh
+uv tool install 'harbor==0.27.0'
+```
+
+1. Check out `scaleapi/SWE-bench_Pro-os` at `protocol.official_repo_sha`. Point
+   `protocol.tasks_root` at `v2/tasks` in that checkout. Both settings are in
+   the [benchmark config](../configs/swe-bench-pro-v2.json).
+2. Set `protocol.env_file` to an env file with `MSWEA_API_KEY` for the endpoint.
+   The GTi13 endpoint uses `MSWEA_API_KEY=dummy` in `runs/mini-swe.env`.
+3. Put `litellm==1.108.18` in `~/pins/litellm.txt` and point
+   `protocol.uv_constraint.host_path` at it. Harbor mounts that file into each
+   trial to pin mini-swe-agent's LiteLLM install.
+4. Set the model config's `base_url` to the endpoint. For a direct connection,
+   set `protocol.allow_agent_host` to that endpoint's IP. If the Docker bridge
+   cannot reach it, configure a Unix-socket relay and verify it with a pilot.
+
+Use your host's config paths when following the [quick start](../README.md#quick-start).
+The commands that use each config are listed under [run options](running.md#select-tasks-and-configs).
+
+## Local Docker runner on GTi13
+
+The GTi13 setup also uses `socat`. The machine-specific bench config in
+`runs/local-qwen4-runner/` sets `protocol.extra_docker_compose` to a relay
+overlay. It mounts a temporary host Unix socket into a Python relay in
+Harbor's sandbox network namespace. The agent uses loopback for inference under
+Harbor's agent-phase egress policy. The receipt queries Strata from the host.
+
+Prepare a one-trial pilot using the machine-specific files.
+
+```sh
+RUN="local-qwen4-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "runs/$RUN"
+python3 -c 'import json; print(json.load(open("tasks/hard51.json"))[0])' > "runs/$RUN/task.txt"
+make receipt RUN="$RUN" MODEL_CONFIG=configs/qwen4-35b-a3b-high.json
+make manifest RUN="$RUN" MODEL_CONFIG=configs/qwen4-35b-a3b-high.json \
+  T_TASKS="runs/$RUN/task.txt" TRIALS=1
+make render RUN="$RUN" MODEL_CONFIG=runs/local-qwen4-runner/model.json \
+  BENCH_CONFIG=runs/local-qwen4-runner/bench.json
+cat "runs/$RUN/run_commands.sh"
+```
+
+After reviewing the generated command, launch with the relay.
+
+```bash
+printf 'exec python3 scripts/run_wave.py %q\n' "runs/$RUN" > "runs/$RUN/wave.sh"
+runs/local-qwen4-runner/run-with-model.sh "runs/$RUN/wave.sh"
+```
+
+## Docker task images
+
+In serial mode the wave prefetches one upcoming image while the current trial
+runs. It skips images needed only by reused trials and images already in
+Docker. Prefetch makes up to three source pull attempts within 30 minutes.
+Harbor can pull an image on demand if prefetch fails. The wave records each
+trial before image cleanup, including on Harbor failure. If Docker refuses to
+remove an image that is still present, the wave stops launching new trials and
+records any that are already running.
+
+### GTi13 task image registry
+
+The `agent-evals-registry` container listens at `127.0.0.1:5000` on GTi13.
+Compressed image data, the digest inventory, and the seeding log live under
+`~/.local/share/agent-evals/registry/`.
+
+```sh
+docker ps --filter name=agent-evals-registry
+curl -fsS http://127.0.0.1:5000/v2/_catalog
+systemctl --user status agent-evals-registry-seed.service
+```
+
+Add `--image-registry 127.0.0.1:5000` to the `scripts/run_wave.py` invocation
+in `wave.sh` to use the cache. The runner pulls and unpacks each image as
+needed, tags it with the original task image name, and removes that tag after
+its last trial. The registry retains the compressed layers. Missing cache
+entries fall back to the source registry.
+
+To resume seeding, run
+`bash scripts/seed_image_registry.sh ~/.local/share/agent-evals/registry/hard51-images.tsv`.
+The seeder skips tags that already match their pinned manifest digests.
+
+## Task-specific memory
+
+The runner gives Element task `66d0b318` 8192 MiB by default. The task hit its
+upstream 4096 MiB limit and passed the November recovery at 8192 MiB.
+The generated commands record the override. To set another limit, map the
+full task ID to a positive integer in `protocol.task_memory_mb`.
+
+## Harbor 0.27 model response timeout
+
+Apply the sidecar patch when model requests go through GOST. It raises the
+upstream response-header timeout from 15 seconds to 3600 seconds, matching
+the mini-swe-agent request timeout.
+
+```sh
+harbor_python="$(dirname "$(readlink -f "$(command -v harbor)")")/python"
+sidecar_dir=$("$harbor_python" -c 'from harbor.environments.docker import EGRESS_CONTROL_SIDECAR_CONTEXT_PATH; print(EGRESS_CONTROL_SIDECAR_CONTEXT_PATH)')
+patch --forward -d "$sidecar_dir" -p0 < patches/harbor-0.27-egress-read-timeout.patch
+```
+
+Harbor builds the patched sidecar under a new context-derived image tag on the
+next trial. Confirm that a trial receives a model response taking over 15
+seconds before starting the full benchmark.
