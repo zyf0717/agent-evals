@@ -209,25 +209,71 @@ def find_result(jobs_dir):
     return hits[0]
 
 
-def harvest(jobs_root, manifest_entries):
-    """Match manifest entries to harbor trial results; account for gaps."""
+_MISSING_RESULT = "missing trial result"
+
+
+def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_reward=None):
+    """Apply the wave's verdict rules to one Harbor trial slot."""
+    outcome = {"reward": None, "status": "infra_error"}
+    if returncode is not None:
+        outcome["returncode"] = returncode
+    try:
+        result = find_result(jobs_dir)
+        if result is None:
+            return {**outcome, "error": _MISSING_RESULT}
+        path = result if relative_to is None else result.relative_to(relative_to)
+        outcome["result_path"] = str(path)
+        parsed = parse_trial_result(result)
+        outcome["exception"] = parsed["exception"]
+        reward = parsed["reward"]
+        if (returncode in (None, 0) and reward is not None
+                and (not parsed["exception"] or reviewed_reward == reward)):
+            outcome.update(reward=reward, status="scored")
+    except (OSError, ResultAmbiguousError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        outcome["error"] = str(error)
+    return outcome
+
+
+def read_reviewed_verdicts(run_dir):
+    path = run_dir / "reviewed-verdicts.json"
+    if not path.is_file():
+        return {}
+    return {(row["task_id"], row["trial"]): row["reward"]
+            for row in json.loads(path.read_text(encoding="utf-8"))}
+
+
+def harvest(jobs_root, manifest_entries, *, run_dir=None):
+    """Match each manifest entry to its Harbor result and recorded evidence."""
+    jobs_root = Path(jobs_root)
+    run_dir = jobs_root.parent if run_dir is None else run_dir
+    reviewed = read_reviewed_verdicts(run_dir)
+    journal = run_dir / "attempts.jsonl"
+    attempts = {}
+    if journal.is_file():
+        with journal.open(encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                attempts[row["task_id"], row["trial"]] = row
+
     results, missing = [], []
-    for e in manifest_entries:
-        path = find_result(Path(jobs_root) / e["output_dir"])
-        if path is None:
-            missing.append(f"{e['task_id']}:t{e['trial']}")
-            continue
-        parsed = parse_trial_result(path)
-        results.append({
-            "task_id": e["task_id"], "trial": e["trial"], "seed": e["seed"],
-            "reward": parsed["reward"], "exception": parsed["exception"],
-            "result_path": str(path),
-        })
+    for entry in manifest_entries:
+        key = (entry["task_id"], entry["trial"])
+        recorded = attempts.get(key, {})
+        outcome = trial_outcome(
+            jobs_root / entry["output_dir"],
+            returncode=recorded.get("returncode"),
+            reviewed_reward=reviewed.get(key),
+        )
+        if outcome.get("error") == _MISSING_RESULT:
+            missing.append(f"{key[0]}:t{key[1]}")
+        if error := recorded.get("error"):
+            outcome.update(error=error, reward=None, status="infra_error")
+        results.append({**entry, **outcome})
     return {
         "n_entries": len(manifest_entries),
-        "n_found": len(results),
+        "n_found": sum("result_path" in result for result in results),
         "missing": missing,
-        "results": sorted(results, key=lambda r: (r["task_id"], r["trial"])),
+        "results": results,
     }
 
 

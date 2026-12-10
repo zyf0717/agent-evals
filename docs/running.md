@@ -94,10 +94,14 @@ keep the image until the last trial using it finishes.
 | `results.json` | Scorecard and trial results in manifest order |
 
 `make render` and `make collect` derive the same jobs directory from the
-manifest path. The wave writes `results.json` itself. To harvest Harbor jobs
-scored outside the wave runner, use `make collect RUN="$RUN"`.
-An unscored trial gives the wave exit status 2. Use the
-[recovery guide](recovery.md) to diagnose the gap.
+manifest path. The wave writes `results.json` itself. Use
+`make collect RUN="$RUN"` to reconstruct the scorecard or include Harbor jobs
+run directly. Collection includes every manifest entry and uses any recorded
+process failures in `attempts.jsonl` and matching reviews in
+`reviewed-verdicts.json`. Both commands exit with status 2 if a trial is
+unscored. The collector's `--allow-missing` option permits absent results
+while still counting them in the scorecard. Use the
+[recovery guide](recovery.md) to diagnose gaps.
 
 ## Develop locally
 

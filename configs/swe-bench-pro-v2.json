@@ -7,7 +7,6 @@
     "hard51": "tasks/hard51.json"
   },
   "protocol": {
-    "turn_limit": 250,
     "trials": 3,
     "cost_limit": "uncapped",
     "harness": "Harbor and Docker on the official v2 Harbor task tree",
@@ -23,7 +22,7 @@
       "container_path": "/etc/uv-constraints.txt"
     },
     "agent_timeout_multiplier": 2.5,
-    "alignment_note": "Scale's release gate (v2/GATE.md) ran this same tree under Harbor with oracle/nop controls at 0.22; we run 0.27, offline agent phase except the allowlisted model host. Turn limit and uncapped cost live in each task's task.toml; the pinned tree is authoritative. Deviations vs the official gate (local Harbor version, own hardware, self-run) are declared in every output."
+    "alignment_note": "Scale's release gate (v2/GATE.md) ran this tree with Harbor 0.22. Local runs use Harbor 0.27 and limit agent-phase egress to the model endpoint. The mini-swe-agent time budget comes from the task timeout and the multiplier."
   },
   "templates": {
     "task_image": "ghcr.io/scaleapi/swe-bench_pro-v2:{instance_id}"

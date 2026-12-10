@@ -85,8 +85,7 @@ def run_trial(run_dir, index, total, entry, command, output, prepare):
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     start = time.monotonic()
     print(f"{started} START {index}/{total} {trial}", flush=True)
-    attempt = {**entry, "started_at": started, "log": str(log.relative_to(run_dir)),
-               "reward": None}
+    attempt = {**entry, "started_at": started, "log": str(log.relative_to(run_dir))}
     try:
         prepare()
         output.mkdir(parents=True)
@@ -95,19 +94,10 @@ def run_trial(run_dir, index, total, entry, command, output, prepare):
                 ["timeout", "--signal=INT", "--kill-after=90s", "4h", *command],
                 cwd=ROOT, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
             )
-        attempt["returncode"] = completed.returncode
-        result = harbor.find_result(output)
-        if result is None:
-            attempt["error"] = "missing trial result"
-        else:
-            parsed = harbor.parse_trial_result(result)
-            attempt["result_path"] = str(result.relative_to(run_dir))
-            attempt["exception"] = parsed["exception"]
-            if completed.returncode == 0 and not parsed["exception"]:
-                attempt["reward"] = parsed["reward"]
-    except (OSError, harbor.ResultAmbiguousError, json.JSONDecodeError) as error:
-        attempt["error"] = str(error)
-    attempt["status"] = "infra_error" if attempt["reward"] is None else "scored"
+        attempt.update(harbor.trial_outcome(output, relative_to=run_dir,
+                                            returncode=completed.returncode))
+    except OSError as error:
+        attempt.update(error=str(error), reward=None, status="infra_error")
     attempt["elapsed_s"] = round(time.monotonic() - start, 1)
     return attempt
 
@@ -192,13 +182,7 @@ def run(run_dir, image_registry=None, *, concurrency=1):
         raise ValueError("concurrency must be at least 1")
     entries = manifest.read_manifest(run_dir / "manifest.jsonl")
     commands = harbor.read_run_commands(run_dir / "run_commands.sh")
-    reviewed_path = run_dir / "reviewed-verdicts.json"
-    reviewed = {}
-    if reviewed_path.is_file():
-        reviewed = {
-            (row["task_id"], row["trial"]): row["reward"]
-            for row in json.loads(reviewed_path.read_text())
-        }
+    reviewed = harbor.read_reviewed_verdicts(run_dir)
     plan = []
     jobs = run_dir / "jobs"
     for entry, command in zip(entries, commands, strict=True):
@@ -210,17 +194,14 @@ def run(run_dir, image_registry=None, *, concurrency=1):
         existing = None
         image = None
         if output.exists():
-            result = harbor.find_result(output)
-            if result is not None:
-                existing = harbor.parse_trial_result(result)
-                reward = existing["reward"]
-                reviewed_reward = reviewed.get((entry["task_id"], entry["trial"]))
-                if reward is None or (existing["exception"] and reviewed_reward != reward):
-                    existing = None
-            if existing is None:
-                raise ValueError(f"{output} already exists without an accepted result")
-            existing = {**entry, **existing, "result_path": str(result.relative_to(run_dir)),
-                        "status": "scored", "reused": True}
+            verdict = harbor.trial_outcome(
+                output, relative_to=run_dir,
+                reviewed_reward=reviewed.get((entry["task_id"], entry["trial"])),
+            )
+            if verdict["reward"] is None:
+                detail = verdict.get("error", verdict.get("exception") or "no verifier reward")
+                raise ValueError(f"{output} already exists without an accepted result ({detail})")
+            existing = {**entry, **verdict, "reused": True}
         else:
             config = tomllib.loads((ROOT / task_dir / "task.toml").read_text())
             image = config.get("environment", {}).get("docker_image")

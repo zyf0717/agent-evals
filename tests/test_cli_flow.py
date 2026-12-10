@@ -11,7 +11,7 @@ from pathlib import Path
 
 import _bootstrap
 
-from benchlib import harbor
+from benchlib import config, harbor, manifest
 
 ROOT = _bootstrap.ROOT
 
@@ -25,17 +25,20 @@ def run_script(name, *args, cwd):
 
 class TestOfflineRunFlow(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.tmp = Path(directory.name)
         self.run_id = "cli-test"
         self.run_dir = self.tmp / "runs" / self.run_id
 
         self.model_cfg = self.tmp / "model.json"
-        self.model_cfg.write_text(json.dumps({
+        model = {
             "base_url": "http://127.0.0.1:9/v1",
             "model": "auto",
             "slug": "fixture",
             "sampling": {"reasoning_effort": "low", "temperature": 1.0},
-        }))
+        }
+        self.model_cfg.write_text(json.dumps(model))
         # Legacy configs may carry a backend field. The renderer always uses Docker.
         self.bench_cfg = self.tmp / "bench.json"
         bench = json.loads((ROOT / "configs" / "swe-bench-pro-v2.json").read_text())
@@ -46,7 +49,8 @@ class TestOfflineRunFlow(unittest.TestCase):
         self.receipt = self.tmp / "receipt.json"
         self.receipt.write_text(json.dumps({
             "resolved_model": "fixture-served-model",
-            "sampling_fingerprint": "fixturefp",
+            "sampling_fingerprint": config.sampling_fingerprint(model["sampling"]),
+            "base_url": "http://upstream:1234/v1",
         }))
 
     def test_manifest_render_collect(self):
@@ -88,6 +92,7 @@ class TestOfflineRunFlow(unittest.TestCase):
         sh = (self.run_dir / "run_commands.sh").read_text()
         self.assertIn(" -e docker ", sh)
         self.assertIn("fixture-served-model", sh)
+        self.assertIn("base_url=http://127.0.0.1:9/v1", sh)
         self.assertIn("--env-file", sh)
         jobs_root = self.run_dir / "jobs"
         self.assertIn(f"{jobs_root}/instance_Fixture__task-a/t1", sh,
@@ -119,14 +124,50 @@ class TestOfflineRunFlow(unittest.TestCase):
                        "--model-config", self.model_cfg,
                        "--bench-config", self.bench_cfg,
                        "--tasks", self.tasks,
-                       "--run-id", self.run_id, "--trials", 1,
+                       "--run-id", self.run_id, "--trials", 2,
                        cwd=self.tmp)
         self.assertEqual(m.returncode, 0, m.stderr)
-        c = run_script("collect.py",
-                       "--manifest", self.run_dir / "manifest.jsonl",
-                       "--out", self.run_dir / "results.json",
-                       cwd=self.tmp)
+        first, second = manifest.read_manifest(self.run_dir / "manifest.jsonl")
+        trial = self.run_dir / "jobs" / first["output_dir"] / "job" / "trial"
+        trial.mkdir(parents=True)
+        (trial / "result.json").write_text(json.dumps({
+            "task_name": first["task_id"], "verifier_result": {"rewards": {"reward": 1}},
+        }))
+        out = self.run_dir / "results.json"
+        collect_args = ("--manifest", self.run_dir / "manifest.jsonl", "--out", out)
+        c = run_script("collect.py", *collect_args, cwd=self.tmp)
         self.assertEqual(c.returncode, 2, c.stdout + c.stderr)
+        scorecard = json.loads(out.read_text())
+        self.assertEqual([row["reward"] for row in scorecard["trials"]], [1, None])
+        self.assertEqual(scorecard["summary"]["n_trials"], 2)
+        self.assertEqual(scorecard["summary"]["n_infra_errors"], 1)
+        self.assertEqual(scorecard["summary"]["tasks_all_trials_resolved"], [])
+        self.assertEqual(scorecard["missing"], [f"{second['task_id']}:t2"])
+        c = run_script("collect.py", *collect_args, "--allow-missing", cwd=self.tmp)
+        self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
+        self.assertEqual(json.loads(out.read_text()), scorecard)
+
+    def test_render_rejects_model_or_sampling_mismatch_before_writing(self):
+        self.run_dir.mkdir(parents=True)
+        entries = manifest.build_manifest(["task"], 1, self.run_id)
+        manifest_path = self.run_dir / "manifest.jsonl"
+        manifest.write_manifest(entries, manifest_path)
+        out = self.run_dir / "run_commands.sh"
+        out.write_text("# reviewed commands\n")
+        model = json.loads(self.model_cfg.read_text())
+        for overrides, message in (
+            ({"sampling": {**model["sampling"], "reasoning_effort": "xhigh"}}, "sampling fingerprint"),
+            ({"model": "another-model"}, "differs from receipt model"),
+        ):
+            with self.subTest(overrides=overrides):
+                self.model_cfg.write_text(json.dumps(model | overrides))
+                r = run_script("render_commands.py",
+                               "--model-config", self.model_cfg, "--bench-config", self.bench_cfg,
+                               "--manifest", manifest_path, "--receipt", self.receipt,
+                               "--out", out, cwd=self.tmp)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(message, r.stderr)
+                self.assertEqual(out.read_text(), "# reviewed commands\n")
 
     def test_codex_render_and_agent_change_after_trials_exist(self):
         m = run_script("build_manifest.py",

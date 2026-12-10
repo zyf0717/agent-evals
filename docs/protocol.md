@@ -8,8 +8,8 @@ endpoints and disclose the local runner and any protocol changes.
 ## Task source and controls
 
 The official `scaleapi/SWE-bench_Pro-os` tree at `protocol.official_repo_sha`
-defines the turn and cost limits, test scripts, and parsers. The commit is
-pinned in the [benchmark config](../configs/swe-bench-pro-v2.json).
+defines the task timeouts, test scripts, and parsers. The commit is pinned in
+the [benchmark config](../configs/swe-bench-pro-v2.json).
 
 The pinned `v2/tasks/` directory contains 642 tasks. Hugging Face supplies
 the split IDs, and the checked-in HARD-51 IDs from its `hard` config match
@@ -22,6 +22,9 @@ rewards on a pilot subset before trusting model scores.
 
 Local runs use Harbor 0.27 with Docker on bare metal and default to
 mini-swe-agent 2.4.6. See the [agent options](running.md#choose-an-agent).
+HARD-51 tasks set a 50-minute base agent timeout. The default multiplier of
+2.5 gives mini-swe-agent up to 125 minutes of agent execution with uncapped
+steps and cost.
 During the agent phase, Harbor limits egress to the model endpoint. The
 standard verifier grades the final container state using each task's
 `tests/run_script.sh` and `parser.py`. The serial recovery workflow captures
@@ -41,8 +44,8 @@ test. Those artifacts are in `runs/local-qwen4-gti13-20261206/` on GTi13.
 - Keep the generated manifest and its explicit seeds. Task and trial order is
   deterministic. Seeds identify trials for bookkeeping, while model sampling
   remains stochastic.
-- Review the generated Harbor commands before launch. They record the
-  configured trial inputs along with the receipt's sampling fingerprint.
+- Review the generated Harbor commands before launch. Rendering verifies that
+  the sampling configuration matches the receipt and records its fingerprint.
 - The Qwen4 configs use the model's thinking-mode defaults of temperature
   1.0, `top_p` 0.95, and `top_k` 20. Report the configured `reasoning_effort`
   and confidence intervals with the scores.

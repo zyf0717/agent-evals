@@ -87,15 +87,15 @@ class TestBenchConfig(unittest.TestCase):
         return {
             "dataset": "d",
             "templates": {"task_image": "img:{instance_id}"},
-            "protocol": {"turn_limit": 250, "trials": 3},
+            "protocol": {"trials": 3},
         }
 
     def test_valid(self):
         config.validate_bench_config(self.valid())
 
-    def test_turn_limit_required_positive(self):
+    def test_trials_required_positive(self):
         cfg = self.valid()
-        cfg["protocol"]["turn_limit"] = 0
+        cfg["protocol"]["trials"] = 0
         with self.assertRaises(config.ConfigError):
             config.validate_bench_config(cfg)
 
@@ -136,7 +136,6 @@ class TestShippedConfigs(unittest.TestCase):
         cfg = config.validate_bench_config(
             config.load(str(_bootstrap.ROOT / "configs/swe-bench-pro-v2.json"))
         )
-        self.assertEqual(cfg["protocol"]["turn_limit"], 250)
         self.assertGreaterEqual(cfg["protocol"]["trials"], 3)
         # harbor pivot: pinned official tree + agent version, harbor invocation
         p = cfg["protocol"]

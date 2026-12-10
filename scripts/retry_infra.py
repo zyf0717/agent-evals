@@ -149,7 +149,7 @@ def run_trials(output, plan, live):
             argv = harbor.docker_command(row["argv"])
             trial = entry["output_dir"]
             log = output / "logs" / f"{trial.replace('/', '--')}.log"
-            attempt = {**entry, "log": str(log.relative_to(output)), "reward": None}
+            attempt = {**entry, "log": str(log.relative_to(output))}
             print(f"Retrying {trial}", flush=True)
             try:
                 with log.open("x", encoding="utf-8") as stream:
@@ -158,18 +158,11 @@ def run_trials(output, plan, live):
                         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=stream,
                         stderr=subprocess.STDOUT,
                     )
-                attempt["returncode"] = completed.returncode
-                result = harbor.find_result(output / "jobs" / trial)
-                if result is None:
-                    attempt["error"] = "missing trial result"
-                else:
-                    attempt["result_path"] = str(result.relative_to(output))
-                    parsed = harbor.parse_trial_result(result)
-                    attempt["exception"] = parsed["exception"]
-                    if completed.returncode == 0 and not parsed["exception"]:
-                        attempt["reward"] = parsed["reward"]
-            except (OSError, harbor.ResultAmbiguousError, json.JSONDecodeError) as error:
-                attempt["error"] = str(error)
+                attempt.update(harbor.trial_outcome(
+                    output / "jobs" / trial, relative_to=output, returncode=completed.returncode,
+                ))
+            except OSError as error:
+                attempt.update(error=str(error), reward=None, status="infra_error")
             journal.write(json.dumps(attempt) + "\n")
             outcomes.append(attempt)
     summary = harbor.scorecard(outcomes)

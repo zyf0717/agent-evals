@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 import _bootstrap  # noqa: F401
 
 from benchlib import harbor, manifest
-from scripts import run_wave
+from scripts import collect, run_wave
 
 
 def stage_wave(root, images):
@@ -67,10 +67,8 @@ class DockerWaveTests(unittest.TestCase):
                 task = Path(argv[argv.index("-p") + 1]).name
                 self.assertEqual(argv[argv.index("-e") + 1], "docker")
                 events.append(task)
-                if task == "first":
-                    return subprocess.CompletedProcess(argv, 1)
                 write_result(Path(argv[argv.index("--jobs-dir") + 1]), task)
-                return subprocess.CompletedProcess(argv, 0)
+                return subprocess.CompletedProcess(argv, 1 if task == "first" else 0)
 
             def wait_for_pull():
                 events.append("wait for pull")
@@ -96,6 +94,12 @@ class DockerWaveTests(unittest.TestCase):
             summary = json.loads((root / "results.json").read_text())["summary"]
             self.assertEqual(summary["n_scored"], 2)
             self.assertEqual(summary["n_infra_errors"], 1)
+            collected = root / "collected.json"
+            self.assertEqual(collect.main(["--manifest", str(root / "manifest.jsonl"),
+                                           "--out", str(collected), "--allow-missing"]), 2)
+            rebuilt = json.loads(collected.read_text())
+            self.assertEqual(rebuilt["summary"], summary)
+            self.assertEqual([row["reward"] for row in rebuilt["trials"]], [None, 1, 1])
 
     def test_parallel_slots_refill_and_keep_shared_image_until_last_trial(self):
         with tempfile.TemporaryDirectory() as directory:

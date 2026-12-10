@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Harvest harbor trial results into results.json + coverage report.
-
-Exit 2 (retryable) when manifest entries lack results — treat those as
-infrastructure gaps, not model failures; rerun just those."""
+"""Collect a scorecard for all manifest entries. Exit 2 for unscored trials."""
 
 import argparse
 import json
@@ -20,13 +17,18 @@ def main(argv=None):
     ap.add_argument("--jobs-root", help="default: <manifest dir>/jobs — the same "
                       "root the renderer used by default")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--allow-missing", action="store_true")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="permit missing results without changing scorecard counts")
     args = ap.parse_args(argv)
 
-    entries = manifest.read_manifest(args.manifest)
-    jobs_root = args.jobs_root or str(
-        pathlib.Path(args.manifest).resolve().parent / "jobs")
-    harvest = harbor.harvest(jobs_root, entries)
+    manifest_path = pathlib.Path(args.manifest).resolve()
+    run_dir = manifest_path.parent
+    jobs_root = args.jobs_root or run_dir / "jobs"
+    try:
+        entries = manifest.read_manifest(manifest_path)
+        harvest = harbor.harvest(jobs_root, entries, run_dir=run_dir)
+    except (OSError, ValueError) as error:
+        ap.error(str(error))
     summary = harbor.scorecard(harvest["results"])
 
     out = pathlib.Path(args.out)
@@ -40,9 +42,10 @@ def main(argv=None):
     if harvest["missing"]:
         print(f"missing results: {len(harvest['missing'])} "
               f"(first: {harvest['missing'][:5]})")
-    if harvest["missing"] and not args.allow_missing:
-        return 2
-    return 0
+    unscored = summary["n_infra_errors"]
+    if args.allow_missing:
+        unscored -= len(harvest["missing"])
+    return 2 if unscored else 0
 
 
 if __name__ == "__main__":

@@ -40,14 +40,22 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
-    model_cfg = cfgmod.validate_model_config(cfgmod.load(args.model_config))
     receipt_fp = None
-    if args.receipt:
-        receipt = cfgmod.load(args.receipt)
-        receipt_fp = receipt.get("sampling_fingerprint")
-        if receipt.get("resolved_model"):
-            model_cfg["resolved_model"] = receipt["resolved_model"]
     try:
+        model_cfg = cfgmod.validate_model_config(cfgmod.load(args.model_config))
+        if args.receipt:
+            receipt = cfgmod.load(args.receipt)
+            receipt_fp = receipt.get("sampling_fingerprint")
+            if receipt_fp != cfgmod.sampling_fingerprint(model_cfg["sampling"]):
+                raise cfgmod.ConfigError("receipt sampling fingerprint does not match the model config")
+            resolved = receipt.get("resolved_model")
+            if not resolved or resolved == "auto":
+                raise cfgmod.ConfigError("receipt must contain a resolved model ID")
+            if model_cfg["model"] not in ("auto", resolved):
+                raise cfgmod.ConfigError(
+                    f"configured model {model_cfg['model']!r} differs from receipt model {resolved!r}"
+                )
+            model_cfg["resolved_model"] = resolved
         bench_cfg = cfgmod.validate_bench_config(cfgmod.load(args.bench_config))
     except cfgmod.ConfigError as exc:
         ap.error(str(exc))

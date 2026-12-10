@@ -213,6 +213,23 @@ class TestFindAndHarvest(unittest.TestCase):
         self.assertEqual(out["missing"], ["instance_NodeBB__X-1:t2"])
         self.assertEqual(out["results"][0]["reward"], 1.0)
 
+    def test_harvest_requires_a_matching_review_for_an_exception_reward(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            jobs = root / "jobs"
+            self._mk(jobs, ENTRY, 0)
+            path = harbor.find_result(jobs / ENTRY["output_dir"])
+            data = json.loads(path.read_text())
+            data["exception_info"] = {"exception_type": "NonZeroAgentExitCodeError"}
+            path.write_text(json.dumps(data))
+            reviews = root / "reviewed-verdicts.json"
+            for reviewed, expected in ((1, None), (0, 0)):
+                with self.subTest(reviewed=reviewed):
+                    reviews.write_text(json.dumps([{**ENTRY, "reward": reviewed}]))
+                    result, = harbor.harvest(jobs, [ENTRY])["results"]
+                    self.assertEqual(result["reward"], expected)
+                    self.assertEqual(result["exception"], "NonZeroAgentExitCodeError")
+
 
 class TestScorecard(unittest.TestCase):
     def test_counts(self):

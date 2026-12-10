@@ -97,9 +97,8 @@ def validate_bench_config(cfg):
     proto = cfg["protocol"]
     if proto.get("agent", DEFAULT_AGENT) not in BENCH_AGENTS:
         raise ConfigError(f"protocol.agent must be one of {', '.join(BENCH_AGENTS)}")
-    for k in ("turn_limit", "trials"):
-        if not isinstance(proto.get(k), int) or proto[k] <= 0:
-            raise ConfigError(f"protocol.{k} must be a positive int")
+    if not isinstance(proto.get("trials"), int) or proto["trials"] <= 0:
+        raise ConfigError("protocol.trials must be a positive int")
     task_memory = proto.get("task_memory_mb", {})
     if not isinstance(task_memory, dict) or any(
         type(memory) is not int or memory <= 0 for memory in task_memory.values()
