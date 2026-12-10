@@ -45,11 +45,27 @@ uses the model config's `base_url` and `reasoning_effort`. The endpoint must
 serve the Responses API. Both agents use `MSWEA_API_KEY` from the configured
 env file and work with the Docker image cache and model relay.
 
-Codex saves `agent/model.patch`. The wave score comes from the task's Harbor
-verifier. To reproduce Scale's clean-container scoring step, replay the patch
-with `patch_replay:PatchReplayAgent` from the pinned checkout. On Harbor 0.27,
-the locked Codex wrapper also applies a 49-minute container deadline
-independently of the wave's Harbor timeout multiplier.
+Both agents save `agent/model.patch` under each Harbor trial before grading.
+The mini-swe-agent wrapper captures the final repository diff against the
+starting commit, including new non-ignored files and binary changes, while
+preserving the agent's index. An empty patch means the repository had no
+capturable changes. A missing patch means capture was unavailable or failed.
+This default applies when rendering new run commands.
+
+The wave score comes from the task's Harbor verifier. Review the patches
+after the wave, when the scores and verifier logs are available. To check
+whether a verdict reproduces from the patch alone, use the original task
+and verifier overrides to replay the patch in a fresh container. Set
+`TASK_DIR` and `PATCH_PATH` to absolute paths.
+
+```sh
+PYTHONPATH="$PWD/scripts" harbor run -p "$TASK_DIR" -e docker \
+  -a recovery_agents:ExactReplayAgent --ak "patch_path=$PATCH_PATH" \
+  -n 1 --jobs-dir "runs/$RUN/replays"
+```
+
+On Harbor 0.27, the locked Codex wrapper applies a 49-minute container
+deadline independently of the wave's Harbor timeout multiplier.
 
 ## Set concurrency
 
@@ -73,6 +89,7 @@ keep the image until the last trial using it finishes.
 | `manifest.jsonl`, `run.json` | Task and trial grid with explicit seeds, plus run metadata |
 | `run_commands.sh` | Generated Harbor commands with the receipt's sampling fingerprint |
 | `jobs/<task>/t<n>/` | Harbor job output for one trial |
+| `jobs/<task>/t<n>/<job>/<trial>/agent/model.patch` | Final repository patch for review and replay |
 | `logs/`, `attempts.jsonl` | Trial logs and outcomes recorded as they arrive |
 | `results.json` | Scorecard and trial results in manifest order |
 

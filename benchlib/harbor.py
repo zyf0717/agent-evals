@@ -78,16 +78,18 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
             raise BuilderError(f"bench config missing {key}")
 
     agent = protocol.get("agent", DEFAULT_AGENT)
-    prefix = []
     if agent == "codex":
         tooling = Path(tasks_root).resolve().parent / "tooling"
         prefix = ["env", f"PYTHONPATH={tooling}"]
-        agent = "locked_codex:LockedCodex"
+        agent_class = "locked_codex:LockedCodex"
         agent_args = [
             "--ak", f"config={tooling / 'configs' / 'codex_config.toml'}",
             "--api-key-name", "MSWEA_API_KEY",
         ]
     else:
+        scripts = Path(__file__).resolve().parents[1] / "scripts"
+        prefix = ["env", f"PYTHONPATH={scripts}"]
+        agent_class = "recovery_agents:PatchCapturingMiniSweAgent"
         agent_version = protocol.get("agent_version")
         if not agent_version:
             raise BuilderError("bench config missing protocol.agent_version")
@@ -108,7 +110,7 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         "harbor", "run",
         "-p", f"{tasks_root}/{task_id}",
         "-e", "docker",
-        "-a", agent,
+        "-a", agent_class,
         "-m", f"openai/{model}",
         "--env-file", env_file,
         "--ak", f"base_url={model_cfg['base_url']}",

@@ -1,4 +1,4 @@
-"""Harbor adapters for capturing and independently replaying a recovery patch."""
+"""Harbor adapters for capturing and independently replaying a model patch."""
 
 import re
 import shlex
@@ -12,11 +12,53 @@ from harbor.agents.options import AgentOptions
 _REPO = 'repo=$(git -C /app rev-parse --show-toplevel 2>/dev/null || git -C /testbed rev-parse --show-toplevel); cd "$repo"; '
 
 
+class PatchCapturingMiniSweAgent(MiniSweAgent):
+    async def run(self, instruction, environment, context):
+        base = None
+        try:
+            start = await environment.exec(
+                command="set -eu; " + _REPO + "git rev-parse HEAD", timeout_sec=15,
+            )
+            revision = (start.stdout or "").strip()
+            if start.return_code == 0 and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision):
+                base = revision
+            else:
+                self.logger.warning("Could not identify the agent's original Git revision")
+        except Exception as error:
+            self.logger.warning("Could not read the agent's original Git revision: %s", error)
+
+        try:
+            await super().run(instruction, environment, context)
+        finally:
+            if base is not None:
+                await self._capture_patch(environment, base)
+
+    async def _capture_patch(self, environment, base):
+        # Preserve the real index, including explicitly staged ignored files.
+        command = (
+            "set -eu; " + _REPO +
+            'work=$(mktemp -d); trap \'rm -rf "$work"\' EXIT; '
+            'index=$(git rev-parse --git-path index); '
+            'if [ -f "$index" ]; then cp "$index" "$work/index"; fi; '
+            'export GIT_INDEX_FILE="$work/index"; git add -A; '
+            "git diff --cached --binary --full-index --no-ext-diff --no-textconv --no-color "
+            f"--src-prefix=a/ --dst-prefix=b/ {base} "
+            "> /logs/agent/.model.patch.tmp; "
+            "mv /logs/agent/.model.patch.tmp /logs/agent/model.patch"
+        )
+        try:
+            result = await environment.exec(command=command, timeout_sec=60)
+            if result.return_code:
+                self.logger.warning("Patch capture exited with code %s", result.return_code)
+        except Exception as error:
+            self.logger.warning("Patch capture failed: %s", error)
+
+
 class CaptureOptions(MiniSweAgentOptions):
     agent_budget: int
 
 
-class CaptureMiniSweAgent(MiniSweAgent):
+class CaptureMiniSweAgent(PatchCapturingMiniSweAgent):
     options_model = CaptureOptions
 
     @staticmethod
@@ -37,33 +79,6 @@ class CaptureMiniSweAgent(MiniSweAgent):
             command = (f"timeout --kill-after=5s {self.options.agent_budget}s bash -o pipefail -c "
                        f"{shlex.quote(command)}")
         return await super().exec_as_agent(environment, command, **kwargs)
-
-    async def run(self, instruction, environment, context):
-        start = await environment.exec(command="set -eu; " + _REPO + "git rev-parse HEAD")
-        base = (start.stdout or "").strip()
-        if start.return_code or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base):
-            raise RuntimeError("could not identify the agent's original Git revision")
-        try:
-            await super().run(instruction, environment, context)
-        finally:
-            await self._capture_patch(environment, base)
-
-    async def _capture_patch(self, environment, base):
-        # A temporary index captures committed, staged and untracked changes.
-        command = (
-            "set -eu; " + _REPO +
-            'work=$(mktemp -d); trap \'rm -rf "$work"\' EXIT; '
-            'export GIT_INDEX_FILE="$work/index"; '
-            f"git read-tree {base}; git add -A; "
-            f"git diff --cached --binary --full-index {base} > /logs/agent/.model.patch.tmp; "
-            "mv /logs/agent/.model.patch.tmp /logs/agent/model.patch"
-        )
-        try:
-            result = await environment.exec(command=command, timeout_sec=60)
-            if result.return_code:
-                self.logger.warning("Patch capture exited with code %s", result.return_code)
-        except Exception as error:
-            self.logger.warning("Patch capture failed: %s", error)
 
 
 class ReplayOptions(AgentOptions):

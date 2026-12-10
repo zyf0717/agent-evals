@@ -48,11 +48,12 @@ class TestBuildRunCommand(unittest.TestCase):
 
     def test_core_flags(self):
         a = self.argv
-        self.assertEqual(a[:2], ["harbor", "run"])
+        scripts = Path(harbor.__file__).resolve().parents[1] / "scripts"
+        self.assertEqual(a[:4], ["env", f"PYTHONPATH={scripts}", "harbor", "run"])
         self.assertEqual(a[a.index("-p") + 1],
                          "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks/instance_NodeBB__X-1")
         self.assertEqual(a[a.index("-e") + 1], "docker")
-        self.assertEqual(a[a.index("-a") + 1], "mini-swe-agent")
+        self.assertEqual(a[a.index("-a") + 1], "recovery_agents:PatchCapturingMiniSweAgent")
         self.assertEqual(a[a.index("-m") + 1], "openai/halogen-qwen3.8-flash-next")
         self.assertEqual(a[a.index("--effort") + 1], "xhigh")
         self.assertEqual(a[a.index("--agent-timeout-multiplier") + 1], "2.5")

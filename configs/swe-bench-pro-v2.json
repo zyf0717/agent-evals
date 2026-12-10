@@ -31,7 +31,7 @@
   "notes": [
     "Harbor commands are built ONLY by benchlib.harbor.build_run_command (no command template string); every flag input lives in protocol.",
     "protocol.env_file points at runs/mini-swe.env containing MSWEA_API_KEY=dummy. Both agents use that key for the local endpoint. The file stays out of git.",
-    "The wave score comes from the task's Harbor verifier. Scale's locked Codex wrapper also saves model.patch for clean replay.",
+    "The wave score comes from the task's Harbor verifier. Both agents save agent/model.patch for review and clean replay.",
     "Seeds are trial bookkeeping, not LLM determinism: Scale's own gate does not seed sampling either -- 3 trials per task and report per-trial rates.",
     "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor).",
     "protocol.allow_agent_host must equal the IP in the model config base_url -- harbor reads the egress allowlist from HERE, not from the model config. Both moved to 100.105.153.85 on 2026-12-06 when the endpoint became GTi13 strata.",
