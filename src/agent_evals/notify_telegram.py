@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 from .aggregate_hard51 import rate, read_json, read_jsonl, time_window
 from .harbor import scorecard
 from .manifest import read_manifest
-from .metrics import read_trials, response_records
+from .metrics import response_records
 from .telemetry import latencies, match_strata_requests, optional_snapshot
 
 
@@ -74,7 +74,7 @@ def queue_waits(run, trial, execution, responses):
     return waits if len(waits) == len(responses) else []
 
 
-def message(run, label, total, row, counts, baseline=None):
+def message(run, label, total, row, counts):
     status = outcome(row)
     icon = {"passed": "✅", "failed": "❌", "infra": "⚠️"}[status]
     task = task_name(row["task_id"])
@@ -91,7 +91,7 @@ def message(run, label, total, row, counts, baseline=None):
             speed = rate(generated * 1000, decode_ms)
             tokens = f"{generated / 1000:.1f}k" if generated >= 1000 else str(generated)
             text = f"Output · {tokens} generated"
-            details.append(f"{text} · {speed:.0f} tok/s during decode" if speed is not None else text)
+            details.append(f"{text} · {speed:.0f} tok/s" if speed is not None else text)
             waits = queue_waits(run, attempt_key(row), execution, responses)
             if waits:
                 seconds = sum(waits)
@@ -109,11 +109,6 @@ def message(run, label, total, row, counts, baseline=None):
         line += f" · {duration(wall)}"
     if status == "infra":
         line += f" · {row.get('exception') or 'infrastructure error'}"
-    if baseline is not None and baseline.reward is not None:
-        verdict = "passed" if baseline.reward >= 1 else "failed"
-        if verdict != status:
-            line += f" · serial {verdict}"
-
     totals = f"Run total · {counts['passed']} passed · {counts['failed']} failed"
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
@@ -225,7 +220,7 @@ def checkpoint(path, offset, *, early_exit=False):
     staging.replace(path)
 
 
-def watch(run, state, label, total, baselines, deliver, active=None):
+def watch(run, state, label, total, deliver, active=None):
     journal = run / "attempts.jsonl"
     results = run / "results.json"
     saved = read_json(state) if state.is_file() else {"offset": 0}
@@ -257,7 +252,7 @@ def watch(run, state, label, total, baselines, deliver, active=None):
                 row = apply_review(run, json.loads(line), reviews)
                 counts[outcome(row)] += 1
                 if not row.get("reused"):
-                    delivery = deliver(message(run, label, total, row, counts, baselines.get(attempt_key(row))))
+                    delivery = deliver(message(run, label, total, row, counts))
                     print(f"Attempt {counts.total()}: Telegram acknowledged ({delivery}).", flush=True)
                 offset = stream.tell()
                 checkpoint(state, offset)
@@ -270,7 +265,7 @@ def watch(run, state, label, total, baselines, deliver, active=None):
             time.sleep(5)
 
 
-def preview(run, label, total, baselines):
+def preview(run, label, total):
     reviews = reviewed_attempts(run)
     counts = Counter()
     latest = None
@@ -282,7 +277,7 @@ def preview(run, label, total, baselines):
     if latest is None:
         raise ValueError("no new trial attempts to preview")
     row, counts = latest
-    return message(run, label, total, row, counts, baselines.get(attempt_key(row)))
+    return message(run, label, total, row, counts)
 
 
 def main(argv=None):
@@ -292,7 +287,6 @@ def main(argv=None):
     parser.add_argument("--state", type=Path, help="checkpoint file (default RUN_DIR/telegram-progress.json)")
     parser.add_argument("--unit", help="watch the runner's user systemd unit (default from run.json)")
     parser.add_argument("--label", help="override the run label in alerts")
-    parser.add_argument("--serial-baseline", type=Path, help="optional serial run directory for the same trials")
     parser.add_argument("--preview", action="store_true", help="print the latest trial alert locally")
     args = parser.parse_args(argv)
     if not args.preview and not args.settings:
@@ -301,9 +295,8 @@ def main(argv=None):
     run = args.run_dir.resolve()
     try:
         label, total, recorded_unit = identity(run, args.label)
-        baselines = {trial.key: trial for trial in read_trials(args.serial_baseline)} if args.serial_baseline else {}
         if args.preview:
-            print(preview(run, label, total, baselines))
+            print(preview(run, label, total))
             return 0
         settings = read_json(args.settings)
         token = bot_token(args.settings, settings)
@@ -312,7 +305,7 @@ def main(argv=None):
         invocation = settings.get("invocation_id")
         state = args.state or run / "telegram-progress.json"
         with lock_checkpoint(state):
-            watch(run, state, label, total, baselines, lambda text: send_message(token, chat_id, text),
+            watch(run, state, label, total, lambda text: send_message(token, chat_id, text),
                   (lambda: unit_active(unit, invocation)) if unit else None)
     except KeyError as error:
         parser.error(f"missing required field or environment variable {error}")

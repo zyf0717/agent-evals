@@ -200,14 +200,12 @@ the most recent newly executed trial and needs no Telegram credentials.
 
 ```bash
 uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
-uv run --locked agent-evals notify-telegram "runs/$RUN" --preview \
-  --serial-baseline "runs/$SERIAL"
 ```
 
 Alerts show the verdict, wall time, generated tokens, active decode speed, and
 running score. Concurrent alerts show the worker count. They include queue
 time and p95 when Strata telemetry matches every recorded request for the
-trial. Supply a serial baseline to flag changes in verdict.
+trial.
 
 For delivery, supply a JSON settings file outside the checkout with
 `chat_id`. Provide `TELEGRAM_BOT_TOKEN` in the observer's environment, or use
@@ -216,7 +214,7 @@ configuration.
 
 ```bash
 uv run --locked agent-evals notify-telegram "runs/$RUN" \
-  --settings "$TELEGRAM_SETTINGS" --serial-baseline "runs/$SERIAL"
+  --settings "$TELEGRAM_SETTINGS"
 ```
 
 The notifier watches `attempts.jsonl`. By default it saves progress in

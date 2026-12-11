@@ -11,7 +11,6 @@ import _bootstrap  # noqa: F401
 import benchlib  # noqa: F401  (make test also runs without an editable install)
 
 from agent_evals import notify_telegram
-from agent_evals.metrics import Trial
 
 
 def stamp(seconds):
@@ -47,11 +46,11 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertEqual(actual, "\n".join((
             "HARD-51 · 1/51",
             "✅ example · 1m 40s",
-            "Output · 1.0k generated · 160 tok/s during decode",
+            "Output · 1.0k generated · 160 tok/s",
             "Run total · 1 passed · 0 failed",
         )))
 
-    def test_concurrent_message_uses_only_matched_request_and_compares_verdict(self):
+    def test_concurrent_message_uses_only_matched_requests(self):
         native = {"id": "target", "engine_generated": 1000, "decode_ms": 6250,
                   "reused": 30, "prompt_read": 50, "prompt_ms": 500}
         write_rows(self.run / "native-requests.jsonl", [native, {**native, "id": "other"}])
@@ -65,9 +64,8 @@ class NotifyTelegramTests(unittest.TestCase):
         ]
         write_rows(self.run / "native-events.jsonl", events)
         failed = {**self.row, "reward": 0}
-        serial = Trial("instance_Example__example/t1", (5, 83), None, 1, True)
-        actual = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1), serial)
-        self.assertEqual(actual.splitlines()[1], "❌ example · 1m 40s · serial passed")
+        actual = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
+        self.assertEqual(actual.splitlines()[1], "❌ example · 1m 40s")
         self.assertIn("Queue · 20.0s total (20% of wall) · p95 20.0s", actual)
         write_rows(self.run / "native-events.jsonl", events[:2])
         self.assertNotIn("Queue", notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1)))
@@ -88,7 +86,7 @@ class NotifyTelegramTests(unittest.TestCase):
         results = self.run / "results.json"
         results.write_text(json.dumps({"trials": [original]}))
         deliver = Mock(return_value=77)
-        notify_telegram.watch(self.run, self.run / "progress.json", "HARD-51", 1, {}, deliver)
+        notify_telegram.watch(self.run, self.run / "progress.json", "HARD-51", 1, deliver)
         self.assertEqual(json.loads(results.read_text())["summary"]["resolved_trials"], 1)
         self.assertIn("✅", deliver.call_args.args[0])
 
@@ -102,20 +100,20 @@ class NotifyTelegramTests(unittest.TestCase):
         write_rows(journal, [past, old, self.row])
         (self.run / "results.json").touch()
         deliver = Mock(return_value=77)
-        notify_telegram.watch(self.run, state, "HARD-51", 3, {}, deliver)
+        notify_telegram.watch(self.run, state, "HARD-51", 3, deliver)
         deliver.assert_called_once()
         self.assertIn("3/3", deliver.call_args.args[0])
         self.assertEqual(json.loads(state.read_text())["offset"], journal.stat().st_size)
 
         deliver.reset_mock()
-        notify_telegram.watch(self.run, state, "HARD-51", 3, {}, deliver)
+        notify_telegram.watch(self.run, state, "HARD-51", 3, deliver)
         deliver.assert_not_called()
 
     def test_reports_early_runner_exit_once_without_a_journal(self):
         state = self.run / "progress.json"
         deliver = Mock()
         for _ in range(2):
-            notify_telegram.watch(self.run, state, "HARD-51", 3, {}, deliver, active=lambda: False)
+            notify_telegram.watch(self.run, state, "HARD-51", 3, deliver, active=lambda: False)
         deliver.assert_called_once_with("HARD-51 · RUN ENDED EARLY\n0/3 attempts recorded.")
 
     def test_acknowledgement_uses_telegram_response_id(self):
