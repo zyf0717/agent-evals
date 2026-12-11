@@ -103,6 +103,46 @@ unscored. The collector's `--allow-missing` option permits absent results
 while still counting them in the scorecard. Use the
 [recovery guide](recovery.md) to diagnose gaps.
 
+### Compare HARD-51 runs
+
+```bash
+python3 scripts/aggregate_hard51.py "$RUN" runs --baseline qwen4-xhigh --baseline "$OTHER_RUN"
+```
+
+Use a run directory name or a named historical group from `--help`. The report
+reads the finished scorecard or completed entries in the live journal. A
+comparison uses the completed task IDs and trial numbers shared by all selected
+runs. Wins and losses count verdict changes for each baseline where both sides
+were scored.
+
+Passes per active hour divides passes by the union of the selected trial
+intervals, so overlapping trials count once and gaps between them are excluded.
+Recorded output tokens per pass include tokens from failed and unscored trials
+in the selection. Named groups use their retained attempts after retries.
+The report includes timing coverage, median and nearest-rank p90 trial wall
+time, and mean seconds per measured phase. Agent time outside prefill and decode
+includes tool execution and request overhead. Phase samples use the selected
+agent trial's Harbor timestamps, including for trials scored by a separate
+verifier replay.
+
+Decode buckets use cached plus fresh tokens at request start. The fixed bucket
+boundaries include Strata's 20,480-token KV residency setting. Prefill buckets
+count requests with fresh input. Bucket limits are inclusive and a null limit
+represents overflow. Recorded Strata offload settings appear under
+`strata_config`.
+
+Export the Strata journal from the inference host to add expert-cache hit rate
+and the share of routed experts sent over PCIe.
+
+```bash
+journalctl --user -u strata.service -o json --no-pager --grep '^\[strata\] done:' > strata.jsonl
+python3 scripts/aggregate_hard51.py "$RUN" runs --baseline qwen4-xhigh --strata-journal strata.jsonl
+```
+
+The report shows request-level medians, p10 for cache hits, p90 for PCIe share,
+and matched request counts, overall and by decode context bucket. The journal
+must cover the selected runs. Absent or ambiguous matches reduce coverage.
+
 ## Develop locally
 
 `benchlib/` holds the standard-library implementation and `scripts/` provides
