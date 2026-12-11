@@ -143,9 +143,66 @@ The report shows request-level medians, p10 for cache hits, p90 for PCIe share,
 and matched request counts, overall and by decode context bucket. The journal
 must cover the selected runs. Absent or ambiguous matches reduce coverage.
 
+## Concurrency and wall throughput
+
+`agent-evals metrics` reports one launch. It excludes reused trials and keeps
+worker occupancy, slot occupancy, queue waits, and wall throughput on their
+respective clocks. The default wall interval runs from the first trial dispatch
+to the last trial completion, including gaps. Use `--clock harbor` to reproduce
+comparisons measured inside Harbor's trial timestamps. Use `--workers` if a
+historical launch did not record the configured worker count.
+
+```bash
+uv run --locked agent-evals metrics "runs/$RUN" --live
+uv run --locked agent-evals aggregate-hard51 "$RUN" runs --baseline "$SERIAL" --wave-metrics
+```
+
+Live reports include open trials and native Strata admissions up to the latest
+recorded event or sample. Benchmark token rates count completed trial
+trajectories. Native Strata rates use completed server requests over the
+observed wall interval, including traffic from other clients. Inspect capture
+coverage before comparing the rates. A gap in the native event sequence makes
+occupancy unavailable. Inference phase occupancy uses completed request
+durations and ends before the first request still missing phase timings.
+
+Capture Strata telemetry by wrapping the existing wave command. Run preparation
+must already have created the run directory.
+
+```bash
+uv run --locked agent-evals capture-strata --endpoint "$STRATA_HTTP_ROOT" "runs/$RUN" -- \
+  uv run --locked agent-evals run-wave "runs/$RUN" --concurrency 2
+```
+
+Strata admission events provide queue wait percentiles. Joining request
+records to trial trajectories also provides p95 for requests after tool blocks
+under 250 ms. Both backends report token-weighted KV reuse.
+
+On Evo x2, export the Halogen journal as JSON Lines and specify the tag used by
+that run. For example, the Dec 9 run logged to `sg` and the Dec 6 run to
+`halogen-flash`. Constrain the export to the wave to minimize unrelated entries.
+
+```bash
+journalctl --user -u halogen -t "$HALOGEN_LOG_TAG" --since "$START" --until "$END" \
+  --no-pager -o json --grep '^serve_api: .* tok in ' > halogen.jsonl
+uv run --locked agent-evals metrics "runs/$RUN" --halogen-journal halogen.jsonl
+```
+
+Halogen estimates prefill and decode windows from matched request completions.
+Occupancy is available for completed waves with matching coverage. Historical
+Halogen journals lack the timestamps needed for per-request queue waits.
+`--wave-metrics` adds full-launch metrics for concrete run names in the
+aggregate, even when its score comparison is restricted to a shared task set.
+
 ## Develop locally
 
-`benchlib/` holds the standard-library implementation and `scripts/` provides
-the CLI entry points. `configs/` holds the benchmark and model settings.
-`make test` runs the offline `unittest` suite with bundled fixtures. `make pytest`
-runs the same tests through pytest with `uv`.
+`src/agent_evals/` contains the package and CLI commands. The original
+`benchlib/` imports and `scripts/*.py` entry points work from the checkout.
+When copying a harness for a detached run, include `src/` with `scripts/` and
+`benchlib/`.
+
+`make test` runs the offline `unittest` suite with bundled fixtures and
+`make pytest` uses the locked development dependencies. The built package
+runs as `agent-evals` or `python -m agent_evals` outside the checkout.
+Pass run directories and configs as command arguments. Recovery defaults to
+`configs/` in the working directory and also accepts `--model-config` and
+`--bench-config`.

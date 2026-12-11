@@ -20,9 +20,9 @@ endif
 test:
 	$(PY) -m unittest discover -s tests -q
 
-# pytest via uv (ephemeral env; unittest path above needs nothing)
+# pytest via the locked dev extra (unittest path above needs nothing)
 pytest:
-	uv run --with pytest -- python -m pytest
+	uv run --locked --extra dev python -m pytest
 
 receipt:
 ifeq ($(RUN),)

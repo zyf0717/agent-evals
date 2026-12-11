@@ -1,9 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "agent-evals"
 version = "0.1.0"
 description = "Artifact-first agentic benchmark reruns (SWE-bench Pro v2 HARD-51 on local halogen endpoint). Runtime library is stdlib-only by design; deps here are dev/test only."
 requires-python = ">=3.12"
 dependencies = []
+
+[project.scripts]
+agent-evals = "agent_evals.__main__:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -13,6 +20,5 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
 
-[tool.uv]
-# benchlib imports only stdlib; `make test` (plain unittest) must keep working
-# on a bare python3 with no venv at all. Do not add runtime deps here.
+[tool.setuptools.packages.find]
+where = ["src"]

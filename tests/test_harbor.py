@@ -5,6 +5,7 @@ from pathlib import Path
 
 import _bootstrap  # noqa: F401
 
+import _bootstrap
 from benchlib import harbor
 
 
@@ -48,7 +49,7 @@ class TestBuildRunCommand(unittest.TestCase):
 
     def test_core_flags(self):
         a = self.argv
-        scripts = Path(harbor.__file__).resolve().parents[1] / "scripts"
+        scripts = _bootstrap.ROOT / "scripts"
         self.assertEqual(a[:4], ["env", f"PYTHONPATH={scripts}", "harbor", "run"])
         self.assertEqual(a[a.index("-p") + 1],
                          "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks/instance_NodeBB__X-1")

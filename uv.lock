@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 [[package]]
 name = "agent-evals"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 
 [package.optional-dependencies]
 dev = [

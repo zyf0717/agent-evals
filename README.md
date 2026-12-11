@@ -13,8 +13,9 @@ Per-run scorecards (`results.json`), receipts, and logs live in the gitignored
 
 ## Quick start
 
-Run `make test` for the offline suite with Python 3.12 or newer. Before running
-HARD-51, complete the [runner setup](docs/runner-setup.md).
+Install the Python 3.12+ package and locked development dependencies with
+`uv sync --locked --extra dev`. Run `make test` for the stdlib-only offline suite.
+Before running HARD-51, complete the [runner setup](docs/runner-setup.md).
 
 Use a fresh run ID to prepare and review the commands for a direct connection.
 
@@ -29,8 +30,11 @@ make receipt RUN="$RUN" &&
 After reviewing the generated commands, launch from the repo root.
 
 ```sh
-python3 scripts/run_wave.py "runs/$RUN"
+uv run --locked agent-evals run-wave "runs/$RUN"
 ```
+
+Use `python -m agent_evals --help` from an environment with the package installed.
+Existing `python3 scripts/...` commands and imports still work from the checkout.
 
 ## Documentation
 

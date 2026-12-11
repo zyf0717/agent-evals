@@ -1,0 +1,159 @@
+"""Read Strata admission and completion telemetry saved by a wave recorder."""
+
+from collections import Counter, defaultdict
+import gzip
+import json
+from statistics import median
+
+from .aggregate_hard51 import read_json, read_jsonl
+
+
+def optional_snapshot(run, name):
+    path = run / name
+    return read_json(path) if path.is_file() else {}
+
+
+def read_cursor(run, sequence):
+    """Return the latest sampled time whose events are present on disk."""
+    path = run / "native-samples.jsonl.gz"
+    if not path.is_file():
+        return None
+    latest = None
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.endswith("\n"):
+                    break
+                row = json.loads(line)
+                if row["last_seq"] <= sequence:
+                    latest = row["sample_at"]
+    except EOFError:
+        # A live gzip stream has no footer yet.
+        pass
+    return latest
+
+
+def latencies(values):
+    values = sorted(values)
+    if not values:
+        return None
+    return {
+        "requests": len(values), "p50": median(values),
+        "p95": values[(95 * len(values) - 1) // 100], "max": values[-1],
+    }
+
+
+def request_key(reused, fresh, generated, prompt_ms, decode_ms):
+    return reused, fresh, generated, round(prompt_ms, 1), round(decode_ms, 1)
+
+
+def short_tool_waits(responses, records, events):
+    candidates = defaultdict(list)
+    for row in records:
+        key = request_key(row["reused"], row["prompt_read"], row["engine_generated"],
+                          row["prompt_ms"], row["decode_ms"])
+        candidates[key].append(row["id"])
+
+    matches = defaultdict(list)
+    for trial, execution, response, observed_at, tool_seconds in responses:
+        if not execution or observed_at is None:
+            continue
+        t = response["timings"]
+        key = request_key(t["cache_n"], t["prompt_n"], t["predicted_n"],
+                          t["prompt_ms"], t["predicted_ms"])
+        ids = [request_id for request_id in candidates.get(key, ())
+               if execution[0] <= events[request_id].get("queued", float("-inf"))
+               <= events[request_id].get("admitted", float("-inf"))
+               <= events[request_id].get("finished", float("inf")) <= observed_at]
+        if len(ids) == 1:
+            matches[ids[0]].append((trial, tool_seconds))
+
+    waits = defaultdict(list)
+    matched = 0
+    for request_id, claims in matches.items():
+        if len(claims) == 1:
+            matched += 1
+            trial, tool_seconds = claims[0]
+            if tool_seconds is not None and 0 <= tool_seconds < 0.250:
+                event = events[request_id]
+                waits[trial].append(event["admitted"] - event["queued"])
+    return {
+        "matched_trajectory_requests": matched,
+        "all_trials": latencies([wait for values in waits.values() for wait in values]),
+        "by_trial": {trial: latencies(values) for trial, values in sorted(waits.items())},
+    }
+
+
+def strata_metrics(run, bounds, responses):
+    start, end = bounds
+    before = optional_snapshot(run, "telemetry-before.json")
+    after = optional_snapshot(run, "telemetry-after.json")
+    events = defaultdict(dict)
+    sequence = before.get("activity", {}).get("last_seq")
+    missing_events = 0
+    last_event = start
+    for row in read_jsonl(run / "native-events.jsonl"):
+        if sequence is not None:
+            missing_events += abs(row["seq"] - sequence - 1)
+        sequence = row["seq"]
+        if row["at"] <= end:
+            events[row["request_id"]][row["event"]] = row["at"]
+            last_event = max(last_event, row["at"])
+
+    last_expected = after.get("activity", {}).get("last_seq")
+    if last_expected is not None and sequence is not None:
+        missing_events += abs(last_expected - sequence)
+    capture_start_known = "activity" in before and before.get("captured_at", start) <= start
+    complete_capture = capture_start_known and not missing_events and not before.get("work", {}).get("active")
+    cursor = after.get("captured_at") or read_cursor(run, sequence or 0)
+    if cursor is None and last_expected is not None:
+        cursor = optional_snapshot(run, "metrics-after.json").get("time")
+    observed_end = min(end, max(last_event, cursor or start))
+    path = run / "native-requests.jsonl"
+    records = list(read_jsonl(path)) if path.is_file() else []
+    records = {row["id"]: row for row in records}
+
+    admission, phases, waits = [], [], []
+    missing_requests = 0
+    finished_requests = 0
+    tokens = Counter()
+    phase_end = observed_end
+    for request_id, event in events.items():
+        queued = event.get("queued")
+        admitted = event.get("admitted")
+        finished = event.get("finished")
+        stopped = finished if finished is not None else event.get("cancelled")
+        if admitted is not None:
+            admission.append((admitted, stopped if stopped is not None else observed_end))
+            if queued is not None and start <= admitted <= end:
+                waits.append(admitted - queued)
+            if finished is None and (stopped is None or stopped > start):
+                phase_end = max(start, min(phase_end, admitted))
+        if finished is None or finished <= start:
+            continue
+        finished_requests += 1
+        row = records.get(request_id)
+        if row is None:
+            missing_requests += 1
+            continue
+        duration = (row["prompt_ms"] + row["decode_ms"]) / 1000
+        phases.append((max(finished - duration, admitted or start), finished))
+        tokens.update(fresh=row["prompt_read"], cached=row["reused"], generated=row["engine_generated"])
+
+    # Missing sequence entries can hide entire requests or the end of an open one.
+    # Missing request records preserve admission times but leave phase timings unknown.
+    return {
+        "coverage": {
+            "missing_events": missing_events, "capture_start_known": capture_start_known,
+            "finished_requests": finished_requests, "missing_request_records": missing_requests,
+            "observed_through": observed_end, "observed_wall_seconds": observed_end - start,
+            "unobserved_tail_seconds": end - observed_end,
+            "phase_observed_through": phase_end,
+        },
+        "serving_slots": before.get("work", {}).get("slots_effective"),
+        "admitted_windows": admission if complete_capture else None,
+        "phase_windows": phases if complete_capture and not missing_requests else None,
+        "tokens": tokens if complete_capture and not missing_requests else None,
+        "queue_wait_seconds": latencies(waits),
+        "queue_wait_after_short_tools_seconds": short_tool_waits(responses, records.values(), events),
+    }

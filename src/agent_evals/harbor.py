@@ -1,0 +1,313 @@
+"""Harbor orchestration: command building and result harvesting.
+
+Run Scale's pinned v2 Harbor task tree against a local endpoint with either
+mini-swe-agent or Scale's locked Codex agent. The wave score uses the task's
+Harbor verifier.
+Pure stdlib; nothing here executes anything.
+"""
+
+import json
+import shlex
+from pathlib import Path
+
+from .config import DEFAULT_AGENT
+
+
+PACKAGE_DIR = Path(__file__).resolve().parent
+CHECKOUT_SCRIPTS = PACKAGE_DIR.parent.parent / "scripts"
+AGENT_PATH = CHECKOUT_SCRIPTS if (CHECKOUT_SCRIPTS / "recovery_agents.py").is_file() else PACKAGE_DIR
+
+
+class BuilderError(Exception):
+    pass
+
+
+class ResultAmbiguousError(Exception):
+    pass
+
+
+_SAFE_ID_CHARS = set(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+)
+
+# This Element task exhausted its upstream 4096 MiB limit.
+DEFAULT_TASK_MEMORY_MB = {
+    "instance_element-hq__element-web-66d0b318bc6fee0d17b54c1781d6ab5d5d323135-vnan": 8192,
+}
+
+
+def task_memory_mb(protocol, task_id):
+    return protocol.get("task_memory_mb", {}).get(task_id, DEFAULT_TASK_MEMORY_MB.get(task_id))
+
+
+def _safe_component(value, what):
+    if not value or any(c not in _SAFE_ID_CHARS for c in value):
+        raise BuilderError(f"unsafe {what} for shell composition: {value!r}")
+    return value
+
+
+def _safe_path(value, what):
+    """Path made only of safe components ('/' allowed); rejects shell metachars."""
+    parts = [p for p in str(value).split("/") if p]
+    if not parts:
+        raise BuilderError(f"empty {what} for shell composition: {value!r}")
+    for part in parts:
+        _safe_component(part, f"{what} component")
+    return str(value)
+
+
+def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
+    """argv list for one (task, trial). The single harbor command path — the
+    render CLI is the only caller that stringifies (join; whitespace-checked).
+
+    jobs_root: directory (repo-relative or absolute) under which this entry's
+    per-trial jobs dir lives: {jobs_root}/{entry['output_dir']}.
+    """
+    protocol = bench_cfg["protocol"]
+    effort = (model_cfg.get("sampling") or {}).get("reasoning_effort")
+    if not effort:
+        raise BuilderError("model config lacks sampling.reasoning_effort")
+    model = model_cfg.get("resolved_model") or model_cfg.get("model")
+    if not model or model == "auto":
+        raise BuilderError(
+            "model not resolved; pass the run receipt (--receipt) so the "
+            "commands pin the exact served model id, not 'auto'")
+
+    tasks_root = protocol.get("tasks_root")
+    allow_host = protocol.get("allow_agent_host")
+    env_file = protocol.get("env_file")
+    for key, val in (("protocol.tasks_root", tasks_root),
+                     ("protocol.allow_agent_host", allow_host),
+                     ("protocol.env_file", env_file)):
+        if not val:
+            raise BuilderError(f"bench config missing {key}")
+
+    agent = protocol.get("agent", DEFAULT_AGENT)
+    if agent == "codex":
+        tooling = Path(tasks_root).resolve().parent / "tooling"
+        prefix = ["env", f"PYTHONPATH={tooling}"]
+        agent_class = "locked_codex:LockedCodex"
+        agent_args = [
+            "--ak", f"config={tooling / 'configs' / 'codex_config.toml'}",
+            "--api-key-name", "MSWEA_API_KEY",
+        ]
+    else:
+        prefix = ["env", f"PYTHONPATH={AGENT_PATH}"]
+        agent_class = "recovery_agents:PatchCapturingMiniSweAgent"
+        agent_version = protocol.get("agent_version")
+        if not agent_version:
+            raise BuilderError("bench config missing protocol.agent_version")
+        agent_args = [
+            "--ak", f"version={agent_version}",
+            "--ak", f"reasoning_effort={effort}",
+            "--ak", "cost_limit=0",
+        ]
+
+    task_id = _safe_component(entry["task_id"], "task_id")
+    # task.toml agent clocks (e.g. 3000s) are sized for uncontended runs;
+    # scale by measured batch stretch so contention never manufactures kills
+    agent_timeout_mult = protocol.get("agent_timeout_multiplier", 1.0)
+    jobs_dir = _safe_path(
+        f"{str(jobs_root).rstrip('/')}/{entry['output_dir']}", "jobs dir")
+    argv = [
+        *prefix,
+        "harbor", "run",
+        "-p", f"{tasks_root}/{task_id}",
+        "-e", "docker",
+        "-a", agent_class,
+        "-m", f"openai/{model}",
+        "--env-file", env_file,
+        "--ak", f"base_url={model_cfg['base_url']}",
+        *agent_args,
+        "--effort", effort,
+        "--agent-timeout-multiplier", str(agent_timeout_mult),
+        "-n", "1",
+        "--jobs-dir", jobs_dir,
+        "--allow-agent-host", allow_host,
+    ]
+    memory_mb = task_memory_mb(protocol, task_id)
+    if memory_mb is not None:
+        argv += ["--override-memory-mb", str(memory_mb)]
+    if compose := protocol.get("extra_docker_compose"):
+        argv += ["--extra-docker-compose", compose]
+    # uv dependency pin: mount a constraints file into the trial env and export
+    # UV_CONSTRAINT into the agent env (reaches the agent's `uv tool install`,
+    # which pulls litellm unpinned: 1.111.0 crashed the Nov fleet and Dec builds
+    # misclassify connection errors as auth failures; 1.108.18 is Nov-proven).
+    uv_c = protocol.get("uv_constraint")
+    if agent == DEFAULT_AGENT and uv_c:
+        host_path = uv_c.get("host_path")
+        cont_path = uv_c.get("container_path")
+        if not host_path or not cont_path:
+            raise BuilderError(
+                "protocol.uv_constraint requires host_path and container_path")
+        mount = json.dumps(
+            [{"type": "bind", "source": host_path, "target": cont_path,
+              "read_only": True}], separators=(",", ":"))
+        argv += ["--mounts", mount, "--ae", f"UV_CONSTRAINT={cont_path}"]
+    for tok in argv:
+        if " " in tok or "\t" in tok:
+            raise BuilderError(f"token contains whitespace: {tok!r}")
+    return argv
+
+
+def docker_command(argv):
+    """Use Docker when replaying a recorded Harbor command."""
+    command = argv.copy()
+    command[command.index("-e") + 1] = "docker"
+    return command
+
+
+def command_string(argv):
+    """Shell-safe one-line form of a built command. Quoting is mandatory,
+    not cosmetic: JSON argv tokens ({...,{...}}) brace-expand into multiple
+    words when emitted bare (proven live: --mounts JSON shredded by bash).
+    """
+    return " ".join(shlex.quote(tok) for tok in argv)
+
+
+def read_run_commands(path):
+    """Read trial commands, including the import environment for custom agents."""
+    commands = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.startswith(("harbor run ", "env ")):
+            continue
+        argv = shlex.split(line)
+        if argv[:2] == ["harbor", "run"] or (
+            argv[2:4] == ["harbor", "run"] and argv[1].startswith("PYTHONPATH=")
+        ):
+            commands.append(argv)
+    return commands
+
+
+def parse_trial_result(path):
+    """One harbor trial result.json -> {reward, exception}."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    vr = data.get("verifier_result") or {}
+    rewards = vr.get("rewards") or {}
+    exc = data.get("exception_info") or {}
+    return {
+        "reward": rewards.get("reward"),
+        "exception": exc.get("exception_type"),
+    }
+
+
+def find_result(jobs_dir):
+    """The single trial-level result.json under a per-entry jobs dir (or None).
+
+    Harbor writes a job-level result.json (aggregate stats, no task_name) next
+    to per-trial dirs; only trial-level files count.
+    """
+    hits = []
+    if Path(jobs_dir).is_dir():
+        for p in sorted(Path(jobs_dir).rglob("result.json")):
+            try:
+                if "task_name" in json.loads(p.read_text(encoding="utf-8")):
+                    hits.append(p)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                continue
+    if not hits:
+        return None
+    if len(hits) > 1:
+        raise ResultAmbiguousError(f"{jobs_dir}: {len(hits)} trial result.json files")
+    return hits[0]
+
+
+_MISSING_RESULT = "missing trial result"
+
+
+def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_reward=None):
+    """Apply the wave's verdict rules to one Harbor trial slot."""
+    outcome = {"reward": None, "status": "infra_error"}
+    if returncode is not None:
+        outcome["returncode"] = returncode
+    try:
+        result = find_result(jobs_dir)
+        if result is None:
+            return {**outcome, "error": _MISSING_RESULT}
+        path = result if relative_to is None else result.relative_to(relative_to)
+        outcome["result_path"] = str(path)
+        parsed = parse_trial_result(result)
+        outcome["exception"] = parsed["exception"]
+        reward = parsed["reward"]
+        if (returncode in (None, 0) and reward is not None
+                and (not parsed["exception"] or reviewed_reward == reward)):
+            outcome.update(reward=reward, status="scored")
+    except (OSError, ResultAmbiguousError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        outcome["error"] = str(error)
+    return outcome
+
+
+def read_reviewed_verdicts(run_dir):
+    path = run_dir / "reviewed-verdicts.json"
+    if not path.is_file():
+        return {}
+    return {(row["task_id"], row["trial"]): row["reward"]
+            for row in json.loads(path.read_text(encoding="utf-8"))}
+
+
+def harvest(jobs_root, manifest_entries, *, run_dir=None):
+    """Match each manifest entry to its Harbor result and recorded evidence."""
+    jobs_root = Path(jobs_root)
+    run_dir = jobs_root.parent if run_dir is None else run_dir
+    reviewed = read_reviewed_verdicts(run_dir)
+    journal = run_dir / "attempts.jsonl"
+    attempts = {}
+    if journal.is_file():
+        with journal.open(encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                attempts[row["task_id"], row["trial"]] = row
+
+    results, missing = [], []
+    for entry in manifest_entries:
+        key = (entry["task_id"], entry["trial"])
+        recorded = attempts.get(key, {})
+        outcome = trial_outcome(
+            jobs_root / entry["output_dir"],
+            returncode=recorded.get("returncode"),
+            reviewed_reward=reviewed.get(key),
+        )
+        if outcome.get("error") == _MISSING_RESULT:
+            missing.append(f"{key[0]}:t{key[1]}")
+        if error := recorded.get("error"):
+            outcome.update(error=error, reward=None, status="infra_error")
+        results.append({**entry, **outcome})
+    return {
+        "n_entries": len(manifest_entries),
+        "n_found": sum("result_path" in result for result in results),
+        "missing": missing,
+        "results": results,
+    }
+
+
+def scorecard(trials):
+    """Aggregate harvest() results. Strict all-resolved vs pass@k are both
+    reported because they answer different questions and the honest headline
+    is usually between them."""
+    scored = [t for t in trials if t["reward"] is not None]
+    resolved = [t for t in scored if t["reward"] and t["reward"] >= 1.0]
+    by_task = {}
+    for t in trials:
+        by_task.setdefault(t["task_id"], []).append(t)
+
+    all_resolved, any_resolved = [], []
+    for task_id in sorted(by_task):
+        ts = by_task[task_id]
+        t_scored = [t for t in ts if t["reward"] is not None]
+        if t_scored and len(t_scored) == len(ts) and all(
+            t["reward"] >= 1.0 for t in t_scored
+        ):
+            all_resolved.append(task_id)
+        if any(t["reward"] and t["reward"] >= 1.0 for t in t_scored):
+            any_resolved.append(task_id)
+
+    return {
+        "n_trials": len(trials),
+        "n_scored": len(scored),
+        "n_infra_errors": len(trials) - len(scored),
+        "resolved_trials": len(resolved),
+        "resolved_rate_scored": (len(resolved) / len(scored)) if scored else None,
+        "tasks_all_trials_resolved": all_resolved,
+        "tasks_any_trial_resolved": any_resolved,
+    }
