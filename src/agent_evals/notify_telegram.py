@@ -79,7 +79,8 @@ def message(run, label, total, row, counts):
     icon = {"passed": "✅", "failed": "❌", "infra": "⚠️"}[status]
     task = task_name(row["task_id"])
     wall = row.get("elapsed_s")
-    title = f"{label} · {counts.total()}/{total}"
+    completed = counts.total()
+    title = f"{label} · {completed}/{total}"
     details = []
     try:
         window, execution, responses = task_metrics(run, row)
@@ -91,7 +92,7 @@ def message(run, label, total, row, counts):
             speed = rate(generated * 1000, decode_ms)
             tokens = f"{generated / 1000:.1f}k" if generated >= 1000 else str(generated)
             text = f"Output · {tokens} generated"
-            details.append(f"{text} · {speed:.0f} tok/s" if speed is not None else text)
+            details.append(f"{text} · {speed:.0f} tok/s decode" if speed is not None else text)
             waits = queue_waits(run, attempt_key(row), execution, responses)
             if waits:
                 seconds = sum(waits)
@@ -112,7 +113,8 @@ def message(run, label, total, row, counts):
     totals = f"Run total · {counts['passed']} passed · {counts['failed']} failed"
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
-    return "\n".join((title, line, *details, totals))
+    pass_percent = f"{100 * counts['passed'] / completed:.2f}".rstrip("0").rstrip(".")
+    return "\n".join((title, line, *details, f"{totals} · {pass_percent}%"))
 
 
 def reviewed_attempts(run):

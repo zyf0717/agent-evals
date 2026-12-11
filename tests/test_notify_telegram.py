@@ -46,9 +46,14 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertEqual(actual, "\n".join((
             "HARD-51 · 1/51",
             "✅ example · 1m 40s",
-            "Output · 1.0k generated · 160 tok/s",
-            "Run total · 1 passed · 0 failed",
+            "Output · 1.0k generated · 160 tok/s decode",
+            "Run total · 1 passed · 0 failed · 100%",
         )))
+
+    def test_pass_percentage_uses_all_completed_attempts(self):
+        counts = Counter(passed=2, failed=3, infra=1)
+        actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, counts)
+        self.assertEqual(actual.splitlines()[-1], "Run total · 2 passed · 3 failed · 1 infra · 33.33%")
 
     def test_concurrent_message_uses_only_matched_requests(self):
         native = {"id": "target", "engine_generated": 1000, "decode_ms": 6250,
