@@ -12,6 +12,7 @@ COMMANDS = {
     "collect": "collect Harbor trial results",
     "fetch-tasks": "fetch or validate task IDs",
     "metrics": "report concurrency and wall throughput for one wave",
+    "notify-telegram": "preview or send trial completion alerts",
     "receipt": "capture endpoint settings",
     "render-commands": "render reviewable Harbor commands",
     "retry-infra": "stage or run pre-agent infrastructure retries",

@@ -72,8 +72,12 @@ def read_starts(run):
 
 
 def trial_responses(trial):
+    return response_records(trial.result)
+
+
+def response_records(result_path):
     """Yield responses and the duration of the preceding tool block."""
-    trajectory = trial.result.parent / "agent" / "mini-swe-agent.trajectory.json"
+    trajectory = result_path.parent / "agent" / "mini-swe-agent.trajectory.json"
     if not trajectory.is_file():
         return
     previous_assistant = previous_tool = None

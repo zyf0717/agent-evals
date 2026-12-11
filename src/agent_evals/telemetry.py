@@ -47,7 +47,7 @@ def request_key(reused, fresh, generated, prompt_ms, decode_ms):
     return reused, fresh, generated, round(prompt_ms, 1), round(decode_ms, 1)
 
 
-def short_tool_waits(responses, records, events):
+def match_strata_requests(responses, records, events):
     candidates = defaultdict(list)
     for row in records:
         key = request_key(row["reused"], row["prompt_read"], row["engine_generated"],
@@ -68,17 +68,21 @@ def short_tool_waits(responses, records, events):
         if len(ids) == 1:
             matches[ids[0]].append((trial, tool_seconds))
 
-    waits = defaultdict(list)
-    matched = 0
     for request_id, claims in matches.items():
         if len(claims) == 1:
-            matched += 1
             trial, tool_seconds = claims[0]
-            if tool_seconds is not None and 0 <= tool_seconds < 0.250:
-                event = events[request_id]
-                waits[trial].append(event["admitted"] - event["queued"])
+            event = events[request_id]
+            yield trial, tool_seconds, event["admitted"] - event["queued"]
+
+
+def short_tool_waits(responses, records, events):
+    matches = list(match_strata_requests(responses, records, events))
+    waits = defaultdict(list)
+    for trial, tool_seconds, seconds in matches:
+        if tool_seconds is not None and 0 <= tool_seconds < 0.250:
+            waits[trial].append(seconds)
     return {
-        "matched_trajectory_requests": matched,
+        "matched_trajectory_requests": len(matches),
         "all_trials": latencies([wait for values in waits.values() for wait in values]),
         "by_trial": {trial: latencies(values) for trial, values in sorted(waits.items())},
     }

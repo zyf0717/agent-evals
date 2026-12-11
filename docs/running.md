@@ -193,6 +193,43 @@ Halogen journals lack the timestamps needed for per-request queue waits.
 `--wave-metrics` adds full-launch metrics for concrete run names in the
 aggregate, even when its score comparison is restricted to a shared task set.
 
+## Telegram trial alerts
+
+Use the same notifier for serial and concurrent waves. A local preview uses
+the most recent newly executed trial and needs no Telegram credentials.
+
+```bash
+uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
+uv run --locked agent-evals notify-telegram "runs/$RUN" --preview \
+  --serial-baseline "runs/$SERIAL"
+```
+
+Alerts show the verdict, wall time, generated tokens, active decode speed, and
+running score. Concurrent alerts show the worker count. They include queue
+time and p95 when Strata telemetry matches every recorded request for the
+trial. Supply a serial baseline to flag changes in verdict.
+
+For delivery, supply a JSON settings file outside the checkout with
+`chat_id`. Provide `TELEGRAM_BOT_TOKEN` in the observer's environment, or use
+the existing settings format with a `telegram_config` path to the Telegram bot
+configuration.
+
+```bash
+uv run --locked agent-evals notify-telegram "runs/$RUN" \
+  --settings "$TELEGRAM_SETTINGS" --serial-baseline "runs/$SERIAL"
+```
+
+The notifier watches `attempts.jsonl`. By default it saves progress in
+`runs/$RUN/telegram-progress.json` after Telegram acknowledges a message. To
+replace an existing observer, stop it first and pass its existing
+`progress.json` via `--state` to resume at the saved byte offset. Without a
+checkpoint the notifier starts from the first attempt.
+
+A `unit` in `run.json`, or an explicit `--unit`, lets the notifier report an
+early runner exit. An `invocation_id` in the settings pins that launch of the
+unit. For a foreground or detached shell run, the notifier finishes when
+`results.json` appears.
+
 ## Develop locally
 
 `src/agent_evals/` contains the package and CLI commands. The original
