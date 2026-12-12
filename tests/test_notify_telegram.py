@@ -75,6 +75,20 @@ class NotifyTelegramTests(unittest.TestCase):
         write_rows(self.run / "native-events.jsonl", events[:2])
         self.assertNotIn("Queue", notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1)))
 
+        trajectory = self.run / "agent" / "mini-swe-agent.trajectory.json"
+        data = json.loads(trajectory.read_text())
+        response_message = data["messages"][0]
+        response_message["role"] = "user"
+        del response_message["extra"]["timestamp"]
+        trajectory.write_text(json.dumps(data))
+
+        write_rows(self.run / "native-events.jsonl", events)
+        ambiguous = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
+        self.assertNotIn("Queue", ambiguous)
+        write_rows(self.run / "native-events.jsonl", events[:3])
+        matched = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
+        self.assertIn("Queue · 20.0s total (20% of wall) · p95 20.0s", matched)
+
     def test_concurrent_wave_adds_workers_to_label(self):
         (self.run / "manifest.jsonl").touch()
         (self.run / "run.json").write_text('{"concurrency": 1}')

@@ -56,15 +56,18 @@ def match_strata_requests(responses, records, events):
 
     matches = defaultdict(list)
     for trial, execution, response, observed_at, tool_seconds in responses:
-        if not execution or observed_at is None:
+        if not execution:
             continue
+        # Rejected tool calls can have response timings without a trajectory
+        # timestamp. Their native request must still finish inside this trial.
+        latest_finish = execution[1] if observed_at is None else observed_at
         t = response["timings"]
         key = request_key(t["cache_n"], t["prompt_n"], t["predicted_n"],
                           t["prompt_ms"], t["predicted_ms"])
         ids = [request_id for request_id in candidates.get(key, ())
                if execution[0] <= events[request_id].get("queued", float("-inf"))
                <= events[request_id].get("admitted", float("-inf"))
-               <= events[request_id].get("finished", float("inf")) <= observed_at]
+               <= events[request_id].get("finished", float("inf")) <= latest_finish]
         if len(ids) == 1:
             matches[ids[0]].append((trial, tool_seconds))
 
