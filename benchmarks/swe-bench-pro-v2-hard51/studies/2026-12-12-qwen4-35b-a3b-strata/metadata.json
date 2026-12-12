@@ -1,5 +1,5 @@
 {
-  "article": "https://yifei.sg/jekyll/update/2026/12/11/qwen4-35b-a3b-hard51.html",
+  "article": "https://yifei.sg/jekyll/update/2026/12/12/qwen4-35b-a3b-hard51.html",
   "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
   "id": "2026-12-12-qwen4-35b-a3b-strata",
   "model": {
@@ -13,7 +13,7 @@
   "notes": [
     "This revision adds two DFlash2 waves with two Harbor workers sharing one Strata inference slot. The seven prior cohorts retain their original verdicts and evidence hashes.",
     "The effort groups pool scores across engine configurations and worker counts.",
-    "The article describes the original seven runs. The artifact link identifies the base model."
+    "The artifact link identifies the base model."
   ],
   "runs": [
     {

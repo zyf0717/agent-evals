@@ -1,7 +1,7 @@
 # Qwen4-35B-A3B on Strata on HARD-51
 
 Independent reruns on the SWE-bench Pro v2 HARD-51 subset.
-[Pinned upstream task list](https://github.com/scaleapi/SWE-bench_Pro-os/blob/66f92766bba642462d4bbe5479e83f91f9211862/v2/hard51_ids.txt) · [Protocol](../../../../docs/protocol.md) · [Article](https://yifei.sg/jekyll/update/2026/12/11/qwen4-35b-a3b-hard51.html)
+[Pinned upstream task list](https://github.com/scaleapi/SWE-bench_Pro-os/blob/66f92766bba642462d4bbe5479e83f91f9211862/v2/hard51_ids.txt) · [Protocol](../../../../docs/protocol.md) · [Article](https://yifei.sg/jekyll/update/2026/12/12/qwen4-35b-a3b-hard51.html)
 
 [Trial CSV](trials.csv) · [Metadata](metadata.json) · [Summary](summary.json) · [Checksums](checksums.sha256)
 
@@ -38,7 +38,7 @@ Decode and prefill rates divide total tokens by summed request processing time. 
 
 - This revision adds two DFlash2 waves with two Harbor workers sharing one Strata inference slot. The seven prior cohorts retain their original verdicts and evidence hashes.
 - The effort groups pool scores across engine configurations and worker counts.
-- The article describes the original seven runs. The artifact link identifies the base model.
+- The artifact link identifies the base model.
 
 ### 2026-12-06-high
 
