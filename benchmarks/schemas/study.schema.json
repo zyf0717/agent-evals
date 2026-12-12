@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Public HARD-51 study metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "article",
+    "benchmark_sha",
+    "task_set",
+    "task_set_sha256",
+    "model",
+    "runs",
+    "notes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "article": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "benchmark_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "task_set": {
+      "const": "HARD-51"
+    },
+    "task_set_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "artifact",
+        "quantization",
+        "hardware",
+        "context_tokens",
+        "kv_cache"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "artifact": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "quantization": {
+          "type": "string"
+        },
+        "hardware": {
+          "type": "string"
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kv_cache": {
+          "type": "string"
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/run"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "supersedes": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$"
+    }
+  },
+  "$defs": {
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "cohort",
+        "group",
+        "date",
+        "repeats",
+        "concurrency",
+        "engine",
+        "speculation",
+        "cache",
+        "harness_sha",
+        "runner",
+        "agent",
+        "verifier",
+        "sampling",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$"
+        },
+        "cohort": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$"
+        },
+        "group": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "repeats": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "engine": {
+          "type": "string"
+        },
+        "speculation": {
+          "type": "string"
+        },
+        "cache": {
+          "type": "string"
+        },
+        "harness_sha": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runner": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "verifier": {
+          "type": "string"
+        },
+        "sampling": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reasoning_effort"
+          ],
+          "properties": {
+            "reasoning_effort": {
+              "enum": [
+                "none",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            },
+            "preserve_thinking": {
+              "type": "boolean"
+            },
+            "temperature": {
+              "type": "number"
+            },
+            "top_p": {
+              "type": "number"
+            },
+            "min_p": {
+              "type": "number"
+            },
+            "presence_penalty": {
+              "type": "number"
+            },
+            "repetition_penalty": {
+              "type": "number"
+            },
+            "top_k": {
+              "type": "integer"
+            },
+            "max_tokens": {
+              "type": "integer"
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 runs/
-receipts/*
-!receipts/preflight/
+receipts/
+configs/local/
 tasks/raw/
 __pycache__/
 *.pyc

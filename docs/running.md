@@ -10,8 +10,8 @@ Use `tasks/hard51.json` for HARD-51 or `tasks/v2_all.json` for the full v2 tree.
 The benchmark config sets the trial count (three by default). Use `TRIALS=1` with
 `make manifest` for a single pass.
 
-The Makefile defaults to `configs/qwen4-35b-a3b.json` and
-`configs/swe-bench-pro-v2.json`. Pass `MODEL_CONFIG` to `make receipt`,
+The Makefile looks for `qwen4-35b-a3b.json` and `swe-bench-pro-v2.json`
+in `configs/local/` first, then in `configs/`. Pass `MODEL_CONFIG` to `make receipt`,
 `make manifest`, and `make render` when changing the model or sampling. Pass
 `BENCH_CONFIG` to `make manifest` and `make render` when changing the benchmark
 settings. For a relay, the receipt queries the original endpoint and rendering

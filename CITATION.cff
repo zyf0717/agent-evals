@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite this repository and the revision of the study you used."
+title: agent-evals
+type: software
+authors:
+  - family-names: Zheng
+    given-names: Yifei
+    orcid: "https://orcid.org/0009-0001-4858-2025"
+repository-code: "https://github.com/zyf0717/agent-evals"
+license: Apache-2.0

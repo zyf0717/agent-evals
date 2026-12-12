@@ -1,10 +1,9 @@
 {
   "name": "qwen4-35b-a3b",
   "slug": "qwen4-35b-a3b",
-  "base_url": "http://100.105.153.85:1234/v1",
+  "base_url": "http://192.0.2.1:8000/v1",
   "model": "auto",
   "api_key_env": "HALOGEN_API_KEY",
-  "run_host_hint": "evo-x2-ubuntu",
   "sampling": {
     "temperature": 1.0,
     "top_p": 0.95,
@@ -16,7 +15,7 @@
     "preserve_thinking": true
   },
   "notes": [
-    "Endpoint move 2026-12-06: strata on the gateway host yifei-GTi13, tailscale-only bind -- 100.105.153.85:1234; loopback and LAN are closed (strata.service binds tailscale0). /health: service=strata, family=qwen4, images=false, api_key=false; /props: model_alias qwen4-35b-a3b-ud-iq4_xs, n_ctx 262144, total_slots=1.",
+    "Endpoint move 2026-12-06: strata on the gateway host yifei-GTi13, tailscale-only bind -- 192.0.2.1:1234; loopback and LAN are closed (strata.service binds tailscale0). /health: service=strata, family=qwen4, images=false, api_key=false; /props: model_alias qwen4-35b-a3b-ud-iq4_xs, n_ctx 262144, total_slots=1.",
     "total_slots=1 is the server fact: the wave runner is serial (concurrency 1, Yifei directive 2026-12-06). Parallel trial clients would queue on one slot and starve the gateway fallback lane.",
     "Sampling block matches strata /props default_generation_settings (probed 2026-12-06): temperature 1.0, top_p 0.95, top_k 20. min_p/presence/repetition carried from the gufo-era probe (not exposed in /props).",
     "Effort ladder off|low|high|xhigh verified against the live endpoint 2026-12-06 (invalid values error with exactly this set). xhigh + preserve_thinking acceptance still gated by make smoke + the one-trial pilot.",

@@ -7,6 +7,9 @@ Install the pinned Harbor version with `uv`.
 uv tool install 'harbor==0.27.0'
 ```
 
+Copy the model and benchmark templates into the ignored `configs/local/`
+directory before editing them.
+
 1. Check out `scaleapi/SWE-bench_Pro-os` at `protocol.official_repo_sha`. Point
    `protocol.tasks_root` at `v2/tasks` in that checkout. Both settings are in
    the [benchmark config](../configs/swe-bench-pro-v2.json).
@@ -36,8 +39,8 @@ Prepare a one-trial pilot using the machine-specific files.
 RUN="local-qwen4-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "runs/$RUN"
 python3 -c 'import json; print(json.load(open("tasks/hard51.json"))[0])' > "runs/$RUN/task.txt"
-make receipt RUN="$RUN" MODEL_CONFIG=configs/qwen4-35b-a3b-high.json
-make manifest RUN="$RUN" MODEL_CONFIG=configs/qwen4-35b-a3b-high.json \
+make receipt RUN="$RUN" MODEL_CONFIG=configs/local/qwen4-35b-a3b-high.json
+make manifest RUN="$RUN" MODEL_CONFIG=configs/local/qwen4-35b-a3b-high.json \
   T_TASKS="runs/$RUN/task.txt" TRIALS=1
 make render RUN="$RUN" MODEL_CONFIG=runs/local-qwen4-runner/model.json \
   BENCH_CONFIG=runs/local-qwen4-runner/bench.json

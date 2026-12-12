@@ -1,0 +1,65 @@
+# Publish a benchmark study
+
+The exporter reads completed run artifacts offline and writes one immutable
+study under `benchmarks/swe-bench-pro-v2-hard51/studies/`. Keep service
+receipts, private source manifests and all raw artifacts under ignored paths
+such as `runs/`. Public metadata describes settings and provenance. Raw
+artifact hashes identify the selected evidence without disclosing its paths
+or contents.
+
+## Select the final verdicts
+
+Create a JSON study manifest with three top-level fields.
+
+- `metadata` follows the [public study schema](../benchmarks/schemas/study.schema.json).
+  Give each run an ID, cohort and reporting group. Use a separate cohort
+  when settings or the verification protocol change. A cohort may pool
+  multiple runs with the same settings. Document trial-specific protocol
+  adjustments and any unknown historical settings in the run notes.
+- `task_ids` points to a JSON array of upstream task IDs, relative to the
+  manifest. Set `metadata.task_set_sha256` to the SHA-256 of the sorted
+  IDs joined by LF with a trailing LF.
+- `sources` maps each public run ID to a `primary` source and, where needed,
+  `recoveries`. Each source has a `path` relative to `--runs` and may have
+  `format`. The default reads `results.json` from a completed wave and checks
+  scored rows against the raw Harbor verifier. `harbor` reads the legacy
+  Harbor jobs layout. `replay` reads the clean verifier report alongside the
+  original patch attempts used for timing.
+
+Recovery sources fill only slots without a valid primary score. When two
+recovery sources score the same slot, select the accepted attempt in the
+private input before export. Failed and inconclusive infrastructure retries
+leave the slot unscored. A clean verifier failure is a valid final verdict
+and belongs in the denominator.
+
+For an agent exit already adjudicated in a scorecard, export the recorded
+verdict. For a new adjudication, place the exact
+`{"task_id": "...", "trial": 1, "reward": 1}` in the source's `reviews`
+array after checking that the retained verifier returned that reward. The
+exporter checks the raw result and the agent exit type. If a continuation
+scorecard already folded in documented retries, list each recovered key in
+the primary source's `retained_recoveries` as `["task_id", 1]`.
+Record the reason in the run notes. The CSV marks retries, clean replays and
+reviewed agent exits on the relevant final trial rows.
+
+## Generate and check the public files
+
+```sh
+BENCHMARK=benchmarks/swe-bench-pro-v2-hard51
+uv run --locked agent-evals publish-study runs/publication/study.json --runs runs --out "$BENCHMARK"
+uv run --locked agent-evals index-studies "$BENCHMARK"
+uv run --locked agent-evals index-studies "$BENCHMARK" --check
+```
+
+The check regenerates summaries, checksums, study pages and the index from
+public metadata and CSVs. `trials.csv` includes the expected slots. A missing
+or infrastructure-error row carries only identity and outcome. Numeric
+telemetry fields are blank when the trial lacks complete request timing.
+The three hashes, where present, identify the selected Harbor result, its
+verdict source and the trajectory used for numeric timing. The published data
+supports reconstruction of the reported scores and rates.
+
+Review the diff and reconcile each cohort against its source verdicts before
+opening the publication PR. Corrections use a new study ID, a `supersedes`
+link and changelog notes. Once the PR is reviewed and merged, tag the merged
+snapshot on the default branch and use that tag in release and citation links.

@@ -1,0 +1,135 @@
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import _bootstrap  # noqa: F401
+from scripts import aggregate_hard51  # noqa: F401
+from agent_evals.publication import read_study, write_study
+from agent_evals.publish_study import select_trials
+
+
+class PublicationRecoveryTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.runs = Path(temp.name)
+        self.keys = {(task, 1) for task in ("first", "second", "third")}
+
+    def put(self, path, data):
+        path = self.runs / path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def scorecard(self, run, outcomes):
+        rows = []
+        for task, reward in outcomes.items():
+            path = self.put(f"{run}/{task}.json", {
+                "task_name": task,
+                "verifier_result": {"rewards": {"reward": reward}},
+                "exception_info": {"exception_type": "agent exit"} if reward is None else None,
+                "private": "http://secret-host.internal/token",
+            })
+            rows.append({"task_id": task, "trial": 1, "reward": reward,
+                         "status": "infra_error" if reward is None else "scored",
+                         "result_path": path.name, "exception": "agent exit" if reward is None else None})
+        self.put(f"{run}/results.json", {"trials": rows, "missing": []})
+        return {"path": run}
+
+    def test_only_unresolved_tasks_can_use_recovery(self):
+        primary = self.scorecard("primary", {"first": 0, "second": None})
+        retry = self.scorecard("retry", {"first": 1, "second": 0, "third": None})
+        rows = select_trials(self.runs, self.keys, primary, [retry])
+        self.assertEqual([(r["outcome"], r["recovery"]) for r in rows], [
+            ("fail", ""), ("fail", "retry"), ("missing", ""),
+        ])
+        evidence = self.runs / "retry/second.json"
+        self.assertEqual(rows[1]["result_sha256"], hashlib.sha256(evidence.read_bytes()).hexdigest())
+        self.assertEqual(rows[2]["result_sha256"], "")
+        self.assertNotIn("secret-host", json.dumps(rows))
+
+    def test_overlapping_recovery_sources_require_selection(self):
+        primary = self.scorecard("primary", {"first": None})
+        first = self.scorecard("retry-a", {"first": 0})
+        second = self.scorecard("retry-b", {"first": 1})
+        with self.assertRaisesRegex(ValueError, "multiple recovered verdicts"):
+            select_trials(self.runs, self.keys, primary, [first, second])
+        rows = select_trials(self.runs, self.keys, primary, [second])
+        self.assertEqual(rows[0]["outcome"], "pass")
+
+    def test_exact_review_checks_recorded_verifier_reward(self):
+        primary = self.scorecard("primary", {"first": None, "second": None})
+        self.put("primary/first.json", {
+            "task_name": "first", "exception_info": {"exception_type": "NonZeroAgentExitCodeError"},
+            "verifier_result": {"rewards": {"reward": 1}},
+        })
+        primary["reviews"] = [{"task_id": "first", "trial": 1, "reward": 1}]
+        rows = select_trials(self.runs, self.keys, primary, [])
+        self.assertEqual((rows[0]["outcome"], rows[0]["recovery"]), ("pass", "review"))
+        self.assertEqual(rows[1]["outcome"], "infra_error")
+        self.assertEqual(rows[2]["outcome"], "missing")
+        primary["reviews"][0]["reward"] = 0
+        with self.assertRaisesRegex(ValueError, "review.*verifier"):
+            select_trials(self.runs, self.keys, primary, [])
+
+    def test_replay_counts_clean_verifier_instead_of_patch_attempt_reward(self):
+        primary = self.scorecard("primary", {"first": None})
+        report = self.put("replay/results.json", [
+            {"task_id": "first", "verdict": "failed"},
+            {"task_id": "second", "verdict": "inconclusive"},
+        ])
+        self.put("replay/attempts/instance_first/t1/job/trial/result.json", {
+            "task_name": "first", "verifier_result": {"rewards": {"reward": 1}},
+        })
+        rows = select_trials(self.runs, self.keys, primary, [{"path": "replay", "format": "replay"}])
+        self.assertEqual((rows[0]["outcome"], rows[0]["recovery"]), ("fail", "replay"))
+        self.assertEqual(rows[0]["verdict_sha256"], hashlib.sha256(report.read_bytes()).hexdigest())
+        self.assertEqual(rows[1]["outcome"], "missing")
+
+    def test_legacy_zero_with_agent_exit_leaves_slot_open_for_recovery(self):
+        primary = self.scorecard("primary", {"first": 0})
+        scorecard = self.runs / "primary/results.json"
+        raw = json.loads(scorecard.read_text())
+        raw["trials"][0].pop("status")
+        raw["trials"][0]["exception"] = "NonZeroAgentExitCodeError"
+        self.put("primary/results.json", raw)
+        retry = self.scorecard("retry", {"first": 1})
+        rows = select_trials(self.runs, self.keys, primary, [retry])
+        self.assertEqual((rows[0]["outcome"], rows[0]["recovery"]), ("pass", "retry"))
+
+    def test_public_study_rebuilds_from_csv_and_detects_changes(self):
+        primary = self.scorecard("primary", {"first": 1, "second": 0})
+        rows = [{"run": "example", **row} for row in select_trials(self.runs, self.keys, primary, [])]
+        metadata = {
+            "schema_version": 1, "id": "example", "title": "Example study",
+            "article": "https://example.org/article", "benchmark_sha": "a" * 40,
+            "task_set": "HARD-51",
+            "task_set_sha256": hashlib.sha256(b"first\nsecond\nthird\n").hexdigest(),
+            "model": {
+                "name": "Example model", "artifact": "https://example.org/model", "quantization": "4 bit",
+                "hardware": "Test hardware", "context_tokens": 1024, "kv_cache": "INT8",
+            },
+            "runs": [{
+                "id": "example", "cohort": "example", "group": "high", "date": "2026-12-12",
+                "repeats": 1, "concurrency": 1, "engine": "Engine 0.1.75.1", "speculation": "off",
+                "cache": "off", "harness_sha": "a" * 40, "runner": "Harbor", "agent": "mini-swe-agent",
+                "verifier": "Pinned upstream", "sampling": {"reasoning_effort": "high"}, "notes": [],
+            }],
+            "notes": [],
+        }
+        out = self.runs / "public"
+        write_study(out, metadata, rows)
+        write_study(out, metadata, list(reversed(rows)))
+        study = out / "studies/example"
+        _, summary = read_study(study)
+        self.assertEqual(summary["cohorts"]["example"]["passed"], 1)
+        self.assertEqual(summary["cohorts"]["example"]["missing"], 1)
+        with (study / "summary.json").open("a") as stream:
+            stream.write(" ")
+        with self.assertRaisesRegex(ValueError, "differs from"):
+            read_study(study)
+        metadata["notes"] = ["Endpoint http://10.0.0.3/test"]
+        with self.assertRaisesRegex(ValueError, "non-public IP"):
+            write_study(out, metadata, rows)
