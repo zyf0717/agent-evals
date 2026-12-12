@@ -1,17 +1,31 @@
 # agent-evals
 
-Independent coding-agent evaluations on self-hosted model endpoints. The first
-snapshot covers ten reruns of the 51-task HARD subset of SWE-bench Pro v2.
+Independent coding-agent evaluations on self-hosted model endpoints. The
+published studies cover twelve reruns of the 51-task HARD subset of SWE-bench Pro v2.
 
 | Study | Passed / scored | Pass rate |
 | --- | ---: | ---: |
 | [Qwen3.8-Flash-Next on Halogen](benchmarks/swe-bench-pro-v2-hard51/studies/2026-11-28-qwen3.8-flash-next/) | 130/153 | 84.97% |
-| [Qwen4-35B-A3B on Strata, high](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-11-qwen4-35b-a3b-strata/) | 139/204 | 68.14% |
-| [Qwen4-35B-A3B on Strata, xhigh](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-11-qwen4-35b-a3b-strata/) | 129/153 | 84.31% |
+| [Qwen4-35B-A3B on Strata, high](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 175/255 | 68.63% |
+| [Qwen4-35B-A3B on Strata, xhigh](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 171/204 | 83.82% |
 
 Each study provides trial outcomes, methods, checksums and its companion
 article. The benchmark index lists the individual cohorts alongside downloadable
 CSV results. [Benchmark index](benchmarks/swe-bench-pro-v2-hard51/)
+
+### Qwen4 wall-clock throughput
+
+Each configuration uses one continuous 51-trial run per effort. Rates divide
+the total trials or audited passes by the sum of the two runner wall times.
+All runs used one Strata inference slot. The suffix-only pair ran on December 9.
+The [Qwen4 study](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/)
+records the underlying wall times.
+
+| Configuration | Wall hours | Trials/hour | Passes/hour |
+| --- | ---: | ---: | ---: |
+| Suffix lookup, one worker | 24.51 | 4.16 | 3.18 |
+| Suffix lookup and DFlash2, one worker | 23.41 | 4.36 | 3.20 |
+| Suffix lookup and DFlash2, two workers | 15.01 | 6.79 | 5.20 |
 
 ## Quick start
 
