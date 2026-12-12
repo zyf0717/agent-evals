@@ -11,20 +11,15 @@ from .publication import check_files, csv_text, rate_text, read_study
 def index_files(root, tasks):
     directories = sorted((root / "studies").iterdir())
     task_hash = hashlib.sha256(("\n".join(sorted(tasks)) + "\n").encode()).hexdigest()
-    records = []
-    entries = []
+    studies = {}
     revisions = {}
     for directory in directories:
         meta, summary = read_study(directory)
         if meta["task_set"] != "HARD-51" or meta["task_set_sha256"] != task_hash:
             raise ValueError(f"{directory.name}: study task set differs from the pinned HARD-51 list")
         study = meta["id"]
+        studies[study] = meta, summary
         revisions[study] = meta.get("supersedes")
-        entries.append(f"- [{meta['title']}](studies/{study}/)")
-        for cohort, metrics in sorted(summary["cohorts"].items()):
-            records.append({"study": study, "cohort": cohort, **metrics})
-    if not records:
-        raise ValueError("no published study cohorts")
     for study, previous in revisions.items():
         visited = {study}
         while previous:
@@ -32,6 +27,18 @@ def index_files(root, tasks):
                 raise ValueError(f"{study}: invalid study revision chain")
             visited.add(previous)
             previous = revisions[previous]
+
+    records = []
+    entries = []
+    superseded = set(revisions.values())
+    for study, (meta, summary) in studies.items():
+        if study in superseded:
+            continue
+        entries.append(f"- [{meta['title']}](studies/{study}/)")
+        for cohort, metrics in sorted(summary["cohorts"].items()):
+            records.append({"study": study, "cohort": cohort, **metrics})
+    if not records:
+        raise ValueError("no published study cohorts")
 
     lines = ["# SWE-bench Pro v2 HARD-51", "",
              "Independent reruns on the 51-task HARD subset of SWE-bench Pro v2.",

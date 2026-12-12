@@ -6,6 +6,7 @@ import unittest
 
 import _bootstrap  # noqa: F401
 from scripts import aggregate_hard51  # noqa: F401
+from agent_evals.index_studies import index_files
 from agent_evals.publication import read_study, write_study
 from agent_evals.publish_study import select_trials
 
@@ -126,6 +127,12 @@ class PublicationRecoveryTest(unittest.TestCase):
         _, summary = read_study(study)
         self.assertEqual(summary["cohorts"]["example"]["passed"], 1)
         self.assertEqual(summary["cohorts"]["example"]["missing"], 1)
+        revision = dict(metadata, id="example-v2", supersedes="example", notes=["Added trials."])
+        write_study(out, revision, rows)
+        index = index_files(out, [task for task, _ in self.keys])
+        self.assertEqual(len(index["results.csv"].splitlines()), 2)
+        self.assertIn("studies/example-v2/", index["README.md"])
+        self.assertNotIn("studies/example/", index["README.md"])
         with (study / "summary.json").open("a") as stream:
             stream.write(" ")
         with self.assertRaisesRegex(ValueError, "differs from"):

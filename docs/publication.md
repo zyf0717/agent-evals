@@ -60,9 +60,11 @@ verdict source and the trajectory used for numeric timing. The published data
 supports reconstruction of the reported scores and rates.
 
 Review the diff and reconcile each cohort against its source verdicts before
-opening the publication PR. Corrections use a new study ID, a `supersedes`
-link and changelog notes. Once the PR is reviewed and merged, tag the merged
-snapshot on the default branch and use that tag in release and citation links.
+opening the publication PR. Revisions use a new study ID, a `supersedes` link
+and changelog notes. The index lists the current revision of each study.
+Historical revisions are available through the supersedes links. Once the PR
+is reviewed and merged, tag the merged snapshot on the default branch and use
+that tag in release and citation links.
 
 ## Regenerate the HARD-51 article charts
 

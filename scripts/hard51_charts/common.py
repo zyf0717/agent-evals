@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BENCHMARK = ROOT / "benchmarks/swe-bench-pro-v2-hard51"
 HALOGEN = BENCHMARK / "studies/2026-11-28-qwen3.8-flash-next"
-QWEN4 = BENCHMARK / "studies/2026-12-11-qwen4-35b-a3b-strata"
+QWEN4 = BENCHMARK / "studies/2026-12-12-qwen4-35b-a3b-strata"
 OUT = BENCHMARK / "charts"
 
 
