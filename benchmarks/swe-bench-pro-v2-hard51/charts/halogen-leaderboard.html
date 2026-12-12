@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>HARD-51 resolve rates</title>
+  <style>
+    body { max-width: 48rem; margin: 0 auto; padding: .75rem; background: Canvas; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; }
+    h1 { font-size: 1.15rem; margin: 0 0 .75rem; }
+    figure { margin: 0; }
+    summary { display: grid; grid-template-columns: minmax(8em, 30%) 1fr 4.3em; gap: .45em; align-items: center; padding: .16rem 0; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+    summary:hover, summary:focus-visible { text-decoration: underline; }
+    strong { text-align: right; font-variant-numeric: tabular-nums; }
+    .track { position: relative; height: 1.15rem; }
+    .bar { display: block; height: 100%; background: #596579; border-radius: 2px; }
+    .local .bar { background: #0f766e; }
+    .range { position: absolute; top: 50%; height: 2px; background: CanvasText; }
+    .range::before, .range::after { position: absolute; content: ""; height: .65rem; width: 2px; top: 50%; transform: translateY(-50%); background: CanvasText; }
+    .range::after { right: 0; }
+    details p { margin: .15rem 0 .6rem; }
+    figcaption { margin-top: .8rem; font-size: .875rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>HARD-51 resolve rates</h1>
+    <figure>
+      <details class="published"><summary title="Claude Code · xhigh"><span>Claude Opus 5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 98.00000%"></span></span><strong>98.00%</strong></summary><p>Claude Code · xhigh</p></details>
+<details class="published"><summary title="Claude Code · high"><span>Claude Fable 5.1</span><span class="track" aria-hidden="true"><span class="bar" style="width: 92.20000%"></span></span><strong>92.20%</strong></summary><p>Claude Code · high</p></details>
+<details class="published"><summary title="mini-swe-agent · high"><span>Gemini 4 Argon</span><span class="track" aria-hidden="true"><span class="bar" style="width: 92.16000%"></span></span><strong>92.16%</strong></summary><p>mini-swe-agent · high</p></details>
+<details class="published"><summary title="Codex · high"><span>GPT-6 Astra</span><span class="track" aria-hidden="true"><span class="bar" style="width: 90.20000%"></span></span><strong>90.20%</strong></summary><p>Codex · high</p></details>
+<details class="published"><summary title="mini-swe-agent · xhigh"><span>Muse Wonder 1.0</span><span class="track" aria-hidden="true"><span class="bar" style="width: 90.20000%"></span></span><strong>90.20%</strong></summary><p>mini-swe-agent · xhigh</p></details>
+<details class="published"><summary title="Claude Code · xhigh"><span>Claude Sonnet 5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 88.20000%"></span></span><strong>88.20%</strong></summary><p>Claude Code · xhigh</p></details>
+<details class="published"><summary title="mini-swe-agent · max"><span>Kimi K3</span><span class="track" aria-hidden="true"><span class="bar" style="width: 88.20000%"></span></span><strong>88.20%</strong></summary><p>mini-swe-agent · max</p></details>
+<details class="published"><summary title="Codex · xhigh"><span>GPT-5.6 Terra</span><span class="track" aria-hidden="true"><span class="bar" style="width: 86.30000%"></span></span><strong>86.30%</strong></summary><p>Codex · xhigh</p></details>
+<details class="published"><summary title="mini-swe-agent · xhigh"><span>Inkling 2 Small</span><span class="track" aria-hidden="true"><span class="bar" style="width: 86.27000%"></span></span><strong>86.27%</strong></summary><p>mini-swe-agent · xhigh</p></details>
+<details class="local"><summary title="mini-swe-agent · xhigh · 130/153 trials passed. Run scores 44/51, 42/51, 44/51. Observed range 82.35–86.27%."><span>Halogen Flash Next (xhigh)</span><span class="track" aria-hidden="true"><span class="bar" style="width: 84.96732%"></span><span class="range" style="left: 82.35294%; width: 3.92157%"></span></span><strong>84.97%</strong></summary><p>mini-swe-agent · xhigh · 130/153 trials passed. Run scores 44/51, 42/51, 44/51. Observed range 82.35–86.27%.</p></details>
+<details class="published"><summary title="mini-swe-agent · xhigh"><span>MiniMax M3.1 Flash</span><span class="track" aria-hidden="true"><span class="bar" style="width: 84.31000%"></span></span><strong>84.31%</strong></summary><p>mini-swe-agent · xhigh</p></details>
+<details class="published"><summary title="mini-swe-agent · max"><span>GLM 5.3</span><span class="track" aria-hidden="true"><span class="bar" style="width: 84.30000%"></span></span><strong>84.30%</strong></summary><p>mini-swe-agent · max</p></details>
+<details class="published"><summary title="Codex · xhigh"><span>GPT-5.6 Sol</span><span class="track" aria-hidden="true"><span class="bar" style="width: 82.40000%"></span></span><strong>82.40%</strong></summary><p>Codex · xhigh</p></details>
+<details class="published"><summary title="mini-swe-agent · xhigh"><span>Muse Spark Open</span><span class="track" aria-hidden="true"><span class="bar" style="width: 82.35000%"></span></span><strong>82.35%</strong></summary><p>mini-swe-agent · xhigh</p></details>
+<details class="published"><summary title="mini-swe-agent · xhigh"><span>Claude Sonnet 5.5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 70.59000%"></span></span><strong>70.59%</strong></summary><p>mini-swe-agent · xhigh</p></details>
+<details class="published"><summary title="mini-swe-agent · high"><span>Gemini 3.8 Flash</span><span class="track" aria-hidden="true"><span class="bar" style="width: 58.80000%"></span></span><strong>58.80%</strong></summary><p>mini-swe-agent · high</p></details>
+<details class="published"><summary title="mini-swe-agent · xhigh"><span>Inkling</span><span class="track" aria-hidden="true"><span class="bar" style="width: 56.90000%"></span></span><strong>56.90%</strong></summary><p>mini-swe-agent · xhigh</p></details>
+      <figcaption>Local bars show pooled scores. Whiskers span the lowest and highest run scores.<br>
+        <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard">Scale leaderboard</a> snapshot from <time datetime="2026-12-07">7 December 2026</time>.
+      </figcaption>
+    </figure>
+  </main>
+</body>
+</html>

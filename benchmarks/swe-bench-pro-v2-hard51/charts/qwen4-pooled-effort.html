@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Qwen4-35B-A3B · Pooled HARD-51 results</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: clamp(12px, 4vw, 40px);
+      background: #080808;
+      color: #f6f6f4;
+      font: 1rem/1.4 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      max-width: 46rem;
+      margin-inline: auto;
+      padding: clamp(16px, 4vw, 32px);
+      border: 1px solid #3a3a3a;
+      border-radius: 1.5rem;
+      background: #1d1d1d;
+    }
+    h1, p, dl, dd, figure, ul { margin: 0; }
+    h1 { font-size: clamp(1.25rem, 3.6vw, 1.875rem); line-height: 1.2; }
+    .subtitle, dt, small, figcaption { color: #b9b9b7; }
+    .subtitle { margin-top: .6rem; }
+    dl {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr auto;
+      gap: clamp(8px, 2vw, 20px);
+      margin-block: 1.6rem;
+    }
+    dt { margin-bottom: .25rem; }
+    dd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: clamp(1.2rem, 6vw, 3.125rem);
+      font-weight: 650;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .arrow { margin-left: .2em; color: #aaa; font-size: .65em; }
+    .difference { color: #42c46b; font-size: .8em; line-height: 1.5; }
+    small { margin-top: .3rem; font-size: .8rem; font-weight: 400; }
+    .bar {
+      display: flex;
+      height: clamp(2rem, 6vw, 3.4rem);
+      overflow: hidden;
+      border-radius: .65rem;
+    }
+    .both { --color: #398579; }
+    .xhigh { --color: #7ab8a7; }
+    .high { --color: #c56568; }
+    .neither { --color: #9ca2af; }
+    .bar span, li::before { background: var(--color); }
+    ul { display: grid; gap: .65rem; padding: 0; margin-top: 1rem; list-style: none; }
+    li {
+      display: grid;
+      grid-template-columns: .8em 1fr auto;
+      gap: .7em;
+      align-items: center;
+      font-size: clamp(1rem, 2.5vw, 1.3rem);
+    }
+    li::before { content: ""; height: .8em; border-radius: 50%; }
+    figcaption { margin-bottom: .6rem; font-size: .875rem; }
+    @media (max-width: 22rem) {
+      dt { font-size: .875rem; }
+      small { font-size: .75rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>High versus xhigh reasoning effort</h1>
+    <p class="subtitle">Qwen4-35B-A3B · HARD-51 · Pooled pass rates</p>
+
+    <dl>
+      <div>
+        <dt>High</dt>
+        <dd>68.14% <span class="arrow" aria-hidden="true">→</span></dd>
+        <dd><small>139/204 trials</small></dd>
+      </div>
+      <div>
+        <dt>Xhigh</dt>
+        <dd>84.31%</dd>
+        <dd><small>129/153 trials</small></dd>
+      </div>
+      <div>
+        <dt>Difference</dt>
+        <dd><span class="difference">+16.18 pp</span></dd>
+      </div>
+    </dl>
+
+    <figure>
+      <figcaption>51 tasks · A task passes at an effort level if at least one run passed.</figcaption>
+      <div class="bar" aria-hidden="true">
+        <span class="both" style="flex: 43"></span>
+        <span class="xhigh" style="flex: 5"></span>
+        <span class="high" style="flex: 1"></span>
+        <span class="neither" style="flex: 2"></span>
+      </div>
+      <ul>
+        <li class="both">Passed both <strong>43</strong></li>
+        <li class="xhigh">Passed only with xhigh <strong>5</strong></li>
+        <li class="high">Passed only with high <strong>1</strong></li>
+        <li class="neither">Failed both <strong>2</strong></li>
+      </ul>
+    </figure>
+  </main>
+</body>
+</html>

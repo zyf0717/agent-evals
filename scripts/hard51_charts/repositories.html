@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>$model · HARD-51 outcomes by repository</title>
+  <style>
+    body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: CanvasText; background: Canvas; }
+    main {
+      --fail: #e32727; --partial: #a58b00; --pass: #2ea043; --unscored: #999;
+      max-width: 46rem; margin: 0 auto; padding: 14px 16px 10px; border: 1px solid GrayText; border-radius: 16px;
+    }
+    h1 { font: 600 1.15rem/1.3 system-ui, sans-serif; margin: 0 0 .6rem; }
+    fieldset { display: flex; gap: .8rem; margin: .5rem 0; padding: 0; border: 0; }
+    legend { float: left; margin-right: .7rem; }
+    input { margin: 0; }
+    main:has([value="high"]:checked) .xhigh, main:has([value="xhigh"]:checked) .high { display: none; }
+    table { width: 100%; border-collapse: collapse; }
+    th { font-weight: 500; text-align: left; }
+    td, th { padding: .3rem .2rem; }
+    th:first-child { width: 8em; }
+    td:last-child, th:last-child { width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+    .tasks { display: grid; grid-template-columns: repeat($columns, minmax(0, 1fr)); gap: 2px; }
+    button { min-width: 0; height: 1.35rem; padding: 0; border: 0; border-radius: 4px; cursor: pointer; }
+    button:is(:hover, :focus-visible) { outline: 2px solid currentColor; }
+    output { display: block; min-height: 1.4em; margin-top: .5rem; }
+    @media (max-width: 25rem) { th:first-child { width: 6.5em; } main { padding-inline: 8px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>$model · HARD-51 outcomes by repository</h1>
+$controls
+    $tables
+    <output>Select a task to see its pass count.</output>
+  </main>
+  <script>
+    const info = document.querySelector('output');
+    const hint = info.textContent;
+    function showTask(event) {
+      if (event.target.matches('.tasks button')) info.textContent = event.target.getAttribute('aria-label');
+    }
+    document.addEventListener('pointerover', showTask);
+    document.addEventListener('focusin', showTask);
+    document.addEventListener('click', showTask);
+    document.addEventListener('change', () => { info.textContent = hint; });
+  </script>
+</body>
+</html>

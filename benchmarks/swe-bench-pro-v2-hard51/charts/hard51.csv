@@ -1,0 +1,52 @@
+repository,task,qwen4,halogen,qwen4_high,qwen4_xhigh
+NodeBB,8168c6c,1,3,4,3
+Ansible,40ade1f,0,1,0,1
+Ansible,b748ede,1,2,3,2
+Ansible,c1f2df4,1,3,3,2
+Ansible,d33bedc,1,3,4,3
+Ansible,d62496f,1,2,2,3
+Ansible,d72025b,1,3,0,2
+Ansible,de5858f,0,3,0,0
+Ansible,e9e6001,1,3,4,3
+Element Web,5dfde12,1,3,4,3
+Element Web,66d0b31,0,2,1,1
+Element Web,772df30,1,3,2,3
+Element Web,ecfd173,1,3,4,3
+Flipt,2ca5dfb,1,3,4,3
+Flipt,3d5a345,1,3,4,3
+Flipt,524f277,1,3,4,3
+Flipt,c172805,1,2,2,1
+Flipt,c188284,0,3,0,2
+Flipt,cd18e54,1,3,2,3
+Flipt,e2bd19d,1,3,4,3
+Vuls,5af1a22,1,3,4,3
+Vuls,ca3f6b1,1,3,4,3
+Vuls,e1fab80,1,3,4,3
+Vuls,ef2be3d,1,3,4,3
+Teleport,1316e67,1,3,4,3
+Teleport,2b15263,1,3,4,3
+Teleport,65438e6,1,3,4,3
+Teleport,7744f72,0,0,1,2
+Teleport,eda668c,1,3,4,3
+Teleport,f432a71,1,3,4,3
+OpenLibrary,0dc5b20,1,1,3,3
+OpenLibrary,322d7a4,0,3,1,2
+OpenLibrary,53d376b,1,3,1,3
+OpenLibrary,630221a,1,3,4,3
+OpenLibrary,6e889f4,1,2,0,3
+OpenLibrary,7cbfb81,1,2,0,2
+OpenLibrary,a48fd6b,1,3,3,3
+OpenLibrary,b67138b,0,0,1,2
+Navidrome,69e0a26,1,3,1,3
+Navidrome,874b17b,1,3,4,3
+Navidrome,bf2bcb1,1,3,4,3
+Proton Mail WebClients,08bb099,1,3,3,2
+Proton Mail WebClients,5f0745d,1,3,4,3
+Proton Mail WebClients,715dbd4,1,3,4,3
+Proton Mail WebClients,c5a2089,1,3,1,3
+Proton Mail WebClients,e65cc5f,0,0,0,0
+qutebrowser,3e21c82,1,3,3,3
+qutebrowser,c09e143,0,0,2,0
+qutebrowser,deeb15d,1,3,4,3
+qutebrowser,e70f5b0,1,3,4,3
+Tuta Mail,f373ac3,1,2,4,3

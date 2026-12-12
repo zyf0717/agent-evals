@@ -58,3 +58,9 @@ collect:
 	@test -n "$(RUN)" || { echo "usage: make collect RUN=<run-id>"; exit 2; }
 	$(PY) scripts/collect.py --manifest runs/$(RUN)/manifest.jsonl \
 		--out runs/$(RUN)/results.json
+
+.PHONY: hard51-charts
+hard51-charts:
+	$(PY) scripts/hard51_charts/effort.py
+	$(PY) scripts/hard51_charts/repositories.py
+	$(PY) scripts/hard51_charts/leaderboard.py
