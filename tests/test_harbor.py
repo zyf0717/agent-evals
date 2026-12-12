@@ -11,7 +11,7 @@ from benchlib import harbor
 
 def model_cfg(**over):
     cfg = {
-        "base_url": "http://100.87.239.118:1234/v1",
+        "base_url": "http://192.0.2.1:1234/v1",
         "resolved_model": "halogen-qwen3.8-flash-next",
         "sampling": {"reasoning_effort": "xhigh", "temperature": 1.0},
     }
@@ -24,10 +24,10 @@ def bench_cfg(**over):
         "protocol": {
             "trials": 3,
             "agent_version": "2.4.6",
-            "tasks_root": "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks",
-            "allow_agent_host": "100.87.239.118",
+            "tasks_root": "/workspace/SWE-bench_Pro-os/v2/tasks",
+            "allow_agent_host": "192.0.2.1",
             "agent_timeout_multiplier": 2.5,
-            "env_file": "/home/yifei/repos/agent-evals/runs/R1/mini-swe.env",
+            "env_file": "/workspace/repos/agent-evals/runs/R1/mini-swe.env",
         }
     }
     cfg.update(over)
@@ -52,7 +52,7 @@ class TestBuildRunCommand(unittest.TestCase):
         scripts = _bootstrap.ROOT / "scripts"
         self.assertEqual(a[:4], ["env", f"PYTHONPATH={scripts}", "harbor", "run"])
         self.assertEqual(a[a.index("-p") + 1],
-                         "/home/yifei/repos/SWE-bench_Pro-os/v2/tasks/instance_NodeBB__X-1")
+                         "/workspace/SWE-bench_Pro-os/v2/tasks/instance_NodeBB__X-1")
         self.assertEqual(a[a.index("-e") + 1], "docker")
         self.assertEqual(a[a.index("-a") + 1], "recovery_agents:PatchCapturingMiniSweAgent")
         self.assertEqual(a[a.index("-m") + 1], "openai/halogen-qwen3.8-flash-next")
@@ -60,12 +60,12 @@ class TestBuildRunCommand(unittest.TestCase):
         self.assertEqual(a[a.index("--agent-timeout-multiplier") + 1], "2.5")
         self.assertEqual(a[a.index("--jobs-dir") + 1], f"{JOBS_ROOT}/instance_NodeBB__X-1/t1")
         self.assertEqual(a[a.index("--env-file") + 1],
-                         "/home/yifei/repos/agent-evals/runs/R1/mini-swe.env")
-        self.assertEqual(a[a.index("--allow-agent-host") + 1], "100.87.239.118")
+                         "/workspace/repos/agent-evals/runs/R1/mini-swe.env")
+        self.assertEqual(a[a.index("--allow-agent-host") + 1], "192.0.2.1")
 
     def test_agent_kwargs(self):
         aws = [self.argv[i + 1] for i, v in enumerate(self.argv) if v == "--ak"]
-        self.assertIn("base_url=http://100.87.239.118:1234/v1", aws)
+        self.assertIn("base_url=http://192.0.2.1:1234/v1", aws)
         self.assertIn("version=2.4.6", aws)
         self.assertIn("reasoning_effort=xhigh", aws)
         self.assertIn("cost_limit=0", aws)
@@ -76,7 +76,7 @@ class TestBuildRunCommand(unittest.TestCase):
         argv = harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
         self.assertEqual(argv[argv.index("-e") + 1], "docker")
         self.assertEqual(argv[argv.index("--extra-docker-compose") + 1], "runs/relay.json")
-        self.assertEqual(argv[argv.index("--allow-agent-host") + 1], "100.87.239.118")
+        self.assertEqual(argv[argv.index("--allow-agent-host") + 1], "192.0.2.1")
 
     def test_memory_override_applies_to_the_configured_task_only(self):
         cfg = bench_cfg()
@@ -263,7 +263,7 @@ class TestScorecard(unittest.TestCase):
 
 
 class TestUVConstraint(unittest.TestCase):
-    UC = {"host_path": "/home/yifei/pins/litellm.txt",
+    UC = {"host_path": "/workspace/pins/litellm.txt",
           "container_path": "/etc/uv-constraints.txt"}
 
     def _cfg(self, uc):
