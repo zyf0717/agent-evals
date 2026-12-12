@@ -63,3 +63,28 @@ Review the diff and reconcile each cohort against its source verdicts before
 opening the publication PR. Corrections use a new study ID, a `supersedes`
 link and changelog notes. Once the PR is reviewed and merged, tag the merged
 snapshot on the default branch and use that tag in release and citation links.
+
+## Regenerate the HARD-51 article charts
+
+Run `make hard51-charts` from the repository root with Python 3.12 or later.
+The three [chart scripts](../scripts/hard51_charts/) read the two pinned
+public studies. They write five standalone HTML files and the blog's
+`hard51.csv` to the [charts directory](../benchmarks/swe-bench-pro-v2-hard51/charts/).
+Open the HTML directly in a browser. To update a post, copy its artifacts
+from one commit and record that revision in the site repository.
+
+| Chart generator | Article outputs |
+| --- | --- |
+| `effort.py` | Qwen4 pooled high versus xhigh |
+| `repositories.py` | Halogen repository outcomes, Qwen4 repository outcomes with an effort selector, and the per-task CSV |
+| `leaderboard.py` | Halogen leaderboard and Qwen4 leaderboard including Halogen |
+
+Pooled rates divide passes by scored trials. The effort card also counts
+distinct tasks scored at both efforts, with any passing trial counting as a
+pass for that task and effort. Repository charts follow the pinned task list
+in manifest order. The CSV retains the original `qwen4` column for the
+6 December xhigh run alongside the pooled columns.
+
+Leaderboard whiskers span observed run rates. The comparison models come
+from the articles' [7 December 2026 Scale snapshot](../scripts/hard51_charts/scale-hard-2026-12-07.csv).
+The publication workflow regenerates the files and checks them against the committed snapshots.

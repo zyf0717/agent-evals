@@ -1,0 +1,17 @@
+model,score_percent,setup
+Claude Opus 5,98.00,Claude Code · xhigh
+Claude Fable 5.1,92.20,Claude Code · high
+Gemini 4 Argon,92.16,mini-swe-agent · high
+GPT-6 Astra,90.20,Codex · high
+Muse Wonder 1.0,90.20,mini-swe-agent · xhigh
+Claude Sonnet 5,88.20,Claude Code · xhigh
+Kimi K3,88.20,mini-swe-agent · max
+GPT-5.6 Terra,86.30,Codex · xhigh
+Inkling 2 Small,86.27,mini-swe-agent · xhigh
+MiniMax M3.1 Flash,84.31,mini-swe-agent · xhigh
+GLM 5.3,84.30,mini-swe-agent · max
+GPT-5.6 Sol,82.40,Codex · xhigh
+Muse Spark Open,82.35,mini-swe-agent · xhigh
+Claude Sonnet 5.5,70.59,mini-swe-agent · xhigh
+Gemini 3.8 Flash,58.80,mini-swe-agent · high
+Inkling,56.90,mini-swe-agent · xhigh
