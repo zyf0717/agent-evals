@@ -1,0 +1,111 @@
+{
+  "article": "https://yifei.sg/jekyll/update/2026/11/28/qwen3.8-flash-next-hard51.html",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-11-28-qwen3.8-flash-next",
+  "model": {
+    "artifact": "https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next/blob/05ec74b75cd68c4d6486d15825f2fc73b2ffe304/qwen38-flash-next-v2.hgn",
+    "context_tokens": 262144,
+    "hardware": "AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",
+    "kv_cache": "INT8",
+    "name": "Qwen3.8-Flash-Next",
+    "quantization": "Peonist Halogen v2 checkpoint"
+  },
+  "notes": [
+    "The same 51 tasks were run under three Halogen builds. The pooled result is descriptive across those settings.",
+    "See the [November recovery record](../../../../records/hard51-20261127.md) for the original runner changes."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "prompt cache mode 2",
+      "cohort": "2026-11-27",
+      "concurrency": 3,
+      "date": "2026-11-27",
+      "engine": "Halogen 0.20.7",
+      "group": "xhigh",
+      "harness_sha": null,
+      "id": "2026-11-27",
+      "notes": [
+        "Harbor used Podman for the original wave. Ansible image setup overlays and selected Docker retries restored scoring.",
+        "Selected recovery patches were regraded in fresh containers. Teleport retries used reduced Go build parallelism and a longer verifier timeout. Element used 8 GiB.",
+        "The original wave did not record a single harness commit. The protocol links to the pinned upstream task tree and the historical run record."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "HT4 MTP and n-gram lookup",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "prompt cache mode 2",
+      "cohort": "2026-12-06",
+      "concurrency": 3,
+      "date": "2026-12-06",
+      "engine": "Halogen 0.21.0",
+      "group": "xhigh",
+      "harness_sha": "dac2677140bc86c03f70afb17993621738522350",
+      "id": "2026-12-06",
+      "notes": [
+        "Two OpenLibrary verdicts came from Docker retries run through a relay. The Element agent exited with an error and its clean replay supplied the final verdict.",
+        "The two OpenLibrary sources cover distinct recovered tasks."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "HT4 MTP and n-gram lookup",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "prompt cache mode 2",
+      "cohort": "2026-12-09",
+      "concurrency": 3,
+      "date": "2026-12-09",
+      "engine": "Halogen 0.22.4",
+      "group": "xhigh",
+      "harness_sha": "80f5fadbf8c279a65ee422c7adf1e322807620df",
+      "id": "2026-12-09",
+      "notes": [
+        "The continuation retained one valid serial verdict and launched 50 tasks with three workers.",
+        "The linked commit is the runner base. The run used a local runner revision."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "HT4 MTP and n-gram lookup",
+      "verifier": "Pinned upstream task verifier"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Halogen Qwen3.8-Flash-Next on HARD-51"
+}

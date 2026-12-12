@@ -1,0 +1,220 @@
+{
+  "article": "https://yifei.sg/jekyll/update/2026/12/11/qwen4-35b-a3b-hard51.html",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-11-qwen4-35b-a3b-strata",
+  "model": {
+    "artifact": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+    "context_tokens": 262144,
+    "hardware": "Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "UD-IQ4_XS"
+  },
+  "notes": [
+    "The seven article runs used one inference slot. The two effort groups pool several inference configurations.",
+    "The artifact link identifies the base model. The article links to the separate DFlash2 draft model."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-06-high",
+      "concurrency": 1,
+      "date": "2026-12-06",
+      "engine": "Strata early December build",
+      "group": "high",
+      "harness_sha": null,
+      "id": "2026-12-06-high",
+      "notes": [
+        "Seven unscored Flipt and ProtonMail tasks received verdicts on relay retries.",
+        "One pass was accepted after an agent exit based on the verifier reward.",
+        "The continued run did not attest a single harness commit or exact engine build."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-06-xhigh",
+      "concurrency": 1,
+      "date": "2026-12-06",
+      "engine": "Strata early December build",
+      "group": "xhigh",
+      "harness_sha": "b287437a14b7a5b9d48a3ab6f9ec458a430725f3",
+      "id": "2026-12-06-xhigh",
+      "notes": [
+        "The original 14 scores were retained. The remaining 37 tasks were retried with a longer relay timeout using harness revision 7cbfce5ea52a696e6ea2076d379aec2411894b5a.",
+        "The original provenance does not attest an exact engine build."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-08-high-mtp",
+      "concurrency": 1,
+      "date": "2026-12-08",
+      "engine": "Strata 0.1.76",
+      "group": "high",
+      "harness_sha": "5c7ce861b79c4dadb47a885ee47d2605a54498d1",
+      "id": "2026-12-08-high-mtp",
+      "notes": [
+        "The completed continuation includes 42 previously scored trials and one recorded infrastructure retry."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and native MTP",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-09-high-dflash2",
+      "concurrency": 1,
+      "date": "2026-12-09",
+      "engine": "Strata 0.1.77",
+      "group": "high",
+      "harness_sha": "80f5fadbf8c279a65ee422c7adf1e322807620df",
+      "id": "2026-12-09-high-dflash2",
+      "notes": [
+        "Teleport eda668c exited with an agent error. The retained verifier result recorded a pass. The article counted it and the publication records the explicit review."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-09-high-suffix",
+      "concurrency": 1,
+      "date": "2026-12-09",
+      "engine": "Strata 0.1.75.1",
+      "group": "high",
+      "harness_sha": "80f5fadbf8c279a65ee422c7adf1e322807620df",
+      "id": "2026-12-09-high-suffix",
+      "notes": [],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-09-xhigh-suffix",
+      "concurrency": 1,
+      "date": "2026-12-09",
+      "engine": "Strata 0.1.75.1",
+      "group": "xhigh",
+      "harness_sha": "80f5fadbf8c279a65ee422c7adf1e322807620df",
+      "id": "2026-12-09-xhigh-suffix",
+      "notes": [
+        "One Element trial retained its recorded failing verifier verdict after an agent exit review."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-10-xhigh-dflash2",
+      "concurrency": 1,
+      "date": "2026-12-10",
+      "engine": "Strata 0.1.77",
+      "group": "xhigh",
+      "harness_sha": "46c0b9194ac0666d6f43cc9973b25fac98f84c48",
+      "id": "2026-12-10-xhigh-dflash2",
+      "notes": [
+        "The recorded model revision is 3260a77d6f04ad2a5b227b1915b6a1d148140fad."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream task verifier"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Qwen4-35B-A3B on Strata on HARD-51"
+}

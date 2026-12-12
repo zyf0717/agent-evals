@@ -1,0 +1,80 @@
+{
+  "cohorts": {
+    "2026-11-27": {
+      "decode_tokens_per_second": 45.072895,
+      "end_to_end_tokens_per_second": null,
+      "expected": 51,
+      "failed": 7,
+      "fresh_prefill_tokens_per_second": 1152.892633,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.862745,
+      "passed": 44,
+      "prompt_cache_fraction": 0.989275,
+      "recovered": 20,
+      "requests": 4016,
+      "reviewed_agent_exits": 0,
+      "scored": 51,
+      "timed_trials": 51
+    },
+    "2026-12-06": {
+      "decode_tokens_per_second": 37.020321,
+      "end_to_end_tokens_per_second": null,
+      "expected": 51,
+      "failed": 9,
+      "fresh_prefill_tokens_per_second": 1110.639356,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.823529,
+      "passed": 42,
+      "prompt_cache_fraction": 0.989104,
+      "recovered": 3,
+      "requests": 4085,
+      "reviewed_agent_exits": 0,
+      "scored": 51,
+      "timed_trials": 51
+    },
+    "2026-12-09": {
+      "decode_tokens_per_second": 36.373181,
+      "end_to_end_tokens_per_second": 67.942776,
+      "expected": 51,
+      "failed": 7,
+      "fresh_prefill_tokens_per_second": 1030.280048,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.862745,
+      "passed": 44,
+      "prompt_cache_fraction": 0.989567,
+      "recovered": 0,
+      "requests": 4144,
+      "reviewed_agent_exits": 0,
+      "scored": 51,
+      "timed_trials": 51
+    }
+  },
+  "groups": {
+    "xhigh": {
+      "decode_tokens_per_second": 39.16095,
+      "end_to_end_tokens_per_second": null,
+      "expected": 153,
+      "failed": 23,
+      "fresh_prefill_tokens_per_second": 1095.766323,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.849673,
+      "passed": 130,
+      "prompt_cache_fraction": 0.989317,
+      "recovered": 23,
+      "requests": 12245,
+      "reviewed_agent_exits": 0,
+      "scored": 153,
+      "scored_tasks": 51,
+      "task_cluster_ci95": [
+        0.75817,
+        0.921569
+      ],
+      "timed_trials": 153
+    }
+  },
+  "paired_effort": null
+}
