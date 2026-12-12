@@ -1,0 +1,179 @@
+"""Export a sanitized study from completed runs and explicitly selected recoveries."""
+
+import argparse
+from dataclasses import dataclass
+import hashlib
+from pathlib import Path
+
+from . import aggregate_hard51, harbor
+from .publication import TIMING_FIELDS, utc_timestamp, write_study
+
+
+@dataclass(frozen=True)
+class Verdict:
+    reward: int | None
+    outcome: str
+    result: Path | None = None
+    evidence: Path | None = None
+    recovery: str = ""
+
+
+def input_path(root, name, *, base=None):
+    path = ((base or root) / name).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("artifact path escapes the runs directory")
+    return path
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def scorecard_verdicts(root, run, source, eligible):
+    scorecard = run / "results.json"
+    data = aggregate_hard51.read_json(scorecard)
+    missing = set(data.get("missing", []))
+    reviews = {(row["task_id"], row["trial"]): row["reward"] for row in source.get("reviews", [])}
+    if len(reviews) != len(source.get("reviews", [])):
+        raise ValueError("duplicate reviewed trial")
+    for row in data["trials"]:
+        key = row["task_id"], row["trial"]
+        if eligible is not None and key not in eligible:
+            continue
+        result = input_path(root, row["result_path"], base=run) if row.get("result_path") else None
+        reward = row["reward"]
+        legacy_scored = reward is not None and not row.get("exception") and not row.get("error")
+        status = row.get("status", "scored" if legacy_scored else "infra_error")
+        if key in reviews:
+            if status != "infra_error" or not result:
+                raise ValueError(f"{key}: review must target an unscored verdict with a verifier result")
+            parsed = harbor.parse_trial_result(result)
+            reward = reviews.pop(key)
+            if parsed != {"reward": reward, "exception": "NonZeroAgentExitCodeError"}:
+                raise ValueError(f"{key}: review does not match the verifier reward and agent exit")
+            yield key, Verdict(reward, "scored", result, scorecard, "review")
+        elif status == "scored":
+            if not result or harbor.parse_trial_result(result)["reward"] != reward:
+                raise ValueError(f"{key}: scorecard does not match the verifier")
+            review = "review" if row.get("exception") == "NonZeroAgentExitCodeError" else ""
+            yield key, Verdict(reward, "scored", result, scorecard, review)
+        else:
+            outcome = "missing" if f"{key[0]}:t{key[1]}" in missing else "infra_error"
+            yield key, Verdict(None, outcome)
+    if reviews:
+        raise ValueError("reviewed trial absent from scorecard")
+
+
+def source_verdicts(root, source, eligible=None):
+    run = input_path(root, source["path"])
+    kind = source.get("format", "scorecard")
+    if kind == "scorecard":
+        yield from scorecard_verdicts(root, run, source, eligible)
+    elif kind == "harbor":
+        if not (run / "jobs").is_dir():
+            raise ValueError(f"{run.name}: expected Harbor jobs directory")
+        for key, attempt in aggregate_hard51.harbor_results(run / "jobs"):
+            yield key, Verdict(attempt.reward, "scored", attempt.result, attempt.result)
+    elif kind == "replay":
+        report = run / "results.json"
+        found = set()
+        for key, attempt in aggregate_hard51.recovery_results(run):
+            if attempt.reward in (0, 1):
+                found.add(key[0])
+                yield key, Verdict(attempt.reward, "scored", attempt.result, report, "replay")
+        expected = {row["task_id"] for row in aggregate_hard51.read_json(report)
+                    if row["verdict"] in ("passed", "failed")}
+        if found != expected:
+            raise ValueError(f"{run.name}: clean replay verdict has no matching patch attempt")
+    else:
+        raise ValueError(f"unknown source format {kind!r}")
+
+
+def select_trials(runs, expected, primary, recoveries):
+    """Keep original scores and fill each unresolved slot at most once."""
+    runs = runs.resolve()
+    selected = {}
+    for key, verdict in source_verdicts(runs, primary):
+        if key not in expected or key in selected:
+            raise ValueError(f"{key}: unexpected or duplicate primary trial")
+        selected[key] = verdict
+
+    original_scores = {key for key, verdict in selected.items() if verdict.outcome == "scored"}
+    recovered = set()
+    eligible = expected - original_scores
+    for source in recoveries:
+        for key, verdict in source_verdicts(runs, source, eligible):
+            if key not in eligible or verdict.outcome != "scored":
+                continue
+            if key in recovered:
+                raise ValueError(f"{key}: multiple recovered verdicts")
+            selected[key] = Verdict(verdict.reward, "scored", verdict.result, verdict.evidence,
+                                    verdict.recovery or "retry")
+            recovered.add(key)
+
+    retained = {tuple(key) for key in primary.get("retained_recoveries", [])}
+    if not retained.issubset(original_scores):
+        raise ValueError("retained recovery has no scored primary verdict")
+    return [trial_row(key, selected.get(key, Verdict(None, "missing")), key in retained)
+            for key in sorted(expected)]
+
+
+def trial_row(key, verdict, retained_recovery):
+    row = dict(zip(("task_id", "trial"), key))
+    row.update(outcome=verdict.outcome, recovery="", result_sha256="", verdict_sha256="",
+               trajectory_sha256="", started_at="", finished_at="", agent_seconds="", requests="")
+    row.update(dict.fromkeys(TIMING_FIELDS, ""))
+    if verdict.outcome != "scored":
+        return row
+    if verdict.reward not in (0, 1) or isinstance(verdict.reward, bool):
+        raise ValueError(f"{key}: expected a binary verifier reward")
+    result = verdict.result
+    metadata = aggregate_hard51.read_json(result)
+    if metadata["task_name"].rsplit("/", 1)[-1] != key[0]:
+        raise ValueError(f"{key}: verifier result belongs to another task")
+    row.update(outcome="pass" if verdict.reward else "fail",
+               recovery=verdict.recovery or ("retry" if retained_recovery else ""),
+               result_sha256=digest(result), verdict_sha256=digest(verdict.evidence))
+    if metadata.get("started_at") and metadata.get("finished_at"):
+        row.update(started_at=utc_timestamp(metadata["started_at"]),
+                   finished_at=utc_timestamp(metadata["finished_at"]))
+    if execution := aggregate_hard51.time_window(metadata.get("agent_execution")):
+        row["agent_seconds"] = round(execution[1] - execution[0], 6)
+    responses = aggregate_hard51.trajectory_responses(result)
+    timings = [response.get("timings") for response in responses]
+    if timings and all(t and all(field in t for field in TIMING_FIELDS) for t in timings):
+        for field in TIMING_FIELDS:
+            row[field] = round(sum(t[field] for t in timings), 6)
+        row["requests"] = len(timings)
+        row["trajectory_sha256"] = digest(result.parent / "agent" / "mini-swe-agent.trajectory.json")
+    return row
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--runs", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True, help="benchmark directory")
+    args = parser.parse_args(argv)
+    try:
+        manifest = aggregate_hard51.read_json(args.manifest)
+        metadata = manifest["metadata"]
+        task_ids = aggregate_hard51.read_json(args.manifest.parent / manifest["task_ids"])
+        if len(set(task_ids)) != len(task_ids):
+            raise ValueError("task list contains duplicates")
+        if set(manifest["sources"]) != {run["id"] for run in metadata["runs"]}:
+            raise ValueError("each publication run must have one source definition")
+        rows = []
+        for run in metadata["runs"]:
+            source = manifest["sources"][run["id"]]
+            expected = {(task, trial) for task in task_ids for trial in range(1, run["repeats"] + 1)}
+            for row in select_trials(args.runs, expected, source["primary"], source.get("recoveries", [])):
+                rows.append({"run": run["id"], **row})
+        write_study(args.out, metadata, rows)
+    except (KeyError, OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
