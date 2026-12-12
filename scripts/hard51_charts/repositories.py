@@ -25,28 +25,17 @@ def manifest():
 def panel(effort, scores, repositories):
     rows = []
     for repo, tasks in repositories.items():
-        cells = []
-        passes = total = 0
+        outcomes = []
         for task, revision in tasks:
             trials = scores.get(task, [])
-            passed, scored = sum(trials), len(trials)
-            total += scored
-            passes += passed
-            # Interpolate red → ochre → green as in the article figure.
-            color = "var(--unscored)"
-            if scored:
-                endpoint = "fail" if 2 * passed <= scored else "pass"
-                partial = 200 * min(passed, scored - passed) / scored
-                color = f"color-mix(in srgb, var(--partial) {partial:.2f}%, var(--{endpoint}))"
-            outcome = f"{passed}/{scored} trials passed" if scored else "unscored"
-            detail = f"{escape(repo)} {revision} · {outcome}"
-            cells.append(f'<button type="button" aria-label="{detail}" style="background: {color}"></button>')
-        name = "Proton Mail" if repo == "Proton Mail WebClients" else repo
-        task_buttons = "\n".join(cells)
-        rows.append(f'<tr><th scope="row" title="{escape(repo)}">{escape(name)}</th>'
-                    f'<td class="tasks">\n{task_buttons}\n</td><td>{passes}/{total}</td></tr>')
-    return (f'<table class="{effort}" aria-label="Passing verdicts by repository at {effort}">\n'
-            '<thead><tr><th>Repository</th><th>Tasks</th><th>Passed</th></tr></thead>\n'
+            outcomes.append(dict(id=revision, passed=sum(trials), scored=len(trials)))
+        passes = sum(task["passed"] for task in outcomes)
+        scored = sum(task["scored"] for task in outcomes)
+        data = escape(json.dumps(outcomes))
+        rows.append(f'<tr data-tasks="{data}"><th scope="row">{escape(repo)}</th>'
+                    f'<td>{passes}/{scored}</td></tr>')
+    return (f'<table data-effort="{effort}" aria-label="Passing verdicts by repository at {effort}">\n'
+            '<thead><tr><th>Repository</th><th>Passed</th></tr></thead>\n'
             '<tbody>\n' + '\n'.join(rows) + '\n</tbody></table>')
 
 
@@ -55,13 +44,14 @@ def write_panels(repositories, halogen, qwen4):
         efforts = sorted(groups)
         controls = ""
         if len(efforts) > 1:
-            controls = '<fieldset><legend>Reasoning effort</legend>' + " ".join(
-                f'<label><input type="radio" name="effort" value="{effort}"'
-                f'{" checked" if effort == efforts[0] else ""}> {effort}</label>' for effort in efforts
-            ) + '</fieldset>'
+            controls = '<div class="effort-toggle" role="group" aria-label="Reasoning effort">' + " ".join(
+                f'<button type="button" data-effort="{effort}" '
+                f'aria-pressed="{str(effort == efforts[0]).lower()}">{effort}</button>'
+                for effort in efforts
+            ) + '</div>'
         tables = "\n".join(panel(effort, groups[effort], repositories) for effort in efforts)
         write_chart(f"{slug}-repositories.html", "repositories.html", model=model, tables=tables,
-                    controls=controls, columns=max(map(len, repositories.values())))
+                    controls=controls, initial_effort=efforts[0])
 
 
 def export_csv(repositories, halogen, qwen4):

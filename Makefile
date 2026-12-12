@@ -64,3 +64,11 @@ hard51-charts:
 	$(PY) scripts/hard51_charts/effort.py
 	$(PY) scripts/hard51_charts/repositories.py
 	$(PY) scripts/hard51_charts/leaderboard.py
+
+.PHONY: hard51-chart-site
+hard51-chart-site:
+	npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/hard51_charts
+	mkdir -p build/hard51-chart-site
+	cp benchmarks/swe-bench-pro-v2-hard51/charts/* scripts/hard51_charts/frame.js build/hard51-chart-site/
+	cp scripts/hard51_charts/node_modules/plotly.js-cartesian-dist-min/plotly-cartesian.min.js build/hard51-chart-site/
+	cp scripts/hard51_charts/node_modules/plotly.js-cartesian-dist-min/LICENSE build/hard51-chart-site/plotly-LICENSE.txt
