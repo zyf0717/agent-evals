@@ -1,9 +1,8 @@
 import json
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
-
-import _bootstrap  # noqa: F401
 
 import _bootstrap
 from benchlib import harbor
@@ -104,6 +103,20 @@ class TestBuildRunCommand(unittest.TestCase):
         argv = harbor.build_run_command(
             ENTRY, model_cfg(sampling={"reasoning_effort": "low"}), bench_cfg(), JOBS_ROOT)
         self.assertEqual(argv[argv.index("--effort") + 1], "low")
+
+    def test_mini_swe_sampling_survives_shell_and_litellm_config(self):
+        sampling = dict(reasoning_effort="high", temperature=0.7, top_p=0.9, presence_penalty=0,
+                        max_tokens=4096, top_k=20, min_p=0, repetition_penalty=1.1, preserve_thinking=False)
+        argv = harbor.build_run_command(ENTRY, model_cfg(sampling=sampling), bench_cfg(), JOBS_ROOT)
+        parsed = shlex.split(harbor.command_string(argv))
+        self.assertEqual(parsed[parsed.index("--api-format") + 1], "openai_chat_completions")
+        self.assertIn("max_tokens=4096", parsed)
+        config, = [json.loads(arg.removeprefix("config=")) for arg in parsed if arg.startswith("config=")]
+        self.assertEqual(config["model"]["model_kwargs"], {
+            "temperature": 0.7, "top_p": 0.9, "presence_penalty": 0,
+            "extra_body": {"top_k": 20, "min_p": 0, "repetition_penalty": 1.1,
+                           "chat_template_kwargs": {"preserve_thinking": False}},
+        })
 
     def test_missing_effort_refused(self):
         with self.assertRaises(harbor.BuilderError):
@@ -231,6 +244,18 @@ class TestFindAndHarvest(unittest.TestCase):
                     self.assertEqual(result["reward"], expected)
                     self.assertEqual(result["exception"], "NonZeroAgentExitCodeError")
 
+    def test_review_cannot_rescue_other_exceptions_or_invalid_rewards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for exception, reward in (("VerifierTimeoutError", 1), (None, True), (None, 0.5)):
+                with self.subTest(exception=exception, reward=reward):
+                    (root / "result.json").write_text(json.dumps({
+                        "task_name": "task", "exception_info": {"exception_type": exception},
+                        "verifier_result": {"rewards": {"reward": reward}},
+                    }))
+                    row = harbor.trial_outcome(root, reviewed_reward=reward)
+                    self.assertEqual((row["status"], row["reward"]), ("infra_error", None))
+
 
 class TestScorecard(unittest.TestCase):
     def test_counts(self):
@@ -293,15 +318,14 @@ class TestUVConstraint(unittest.TestCase):
 
     def test_command_string_shell_roundtrip(self):
         # The rendered line must survive bash word/brace splitting unchanged.
-        import shlex
         argv = harbor.build_run_command(ENTRY, model_cfg(), self._cfg(self.UC),
                                         JOBS_ROOT)
         self.assertEqual(shlex.split(harbor.command_string(argv)), argv)
 
     def test_plain_command_string_unchanged(self):
         # Tokens safe for bash stay verbatim (byte-stable rendered scripts).
-        argv = harbor.build_run_command(ENTRY, model_cfg(), bench_cfg(),
-                                        JOBS_ROOT)
+        model = model_cfg(sampling={"reasoning_effort": "high"})
+        argv = harbor.build_run_command(ENTRY, model, bench_cfg(), JOBS_ROOT)
         self.assertEqual(harbor.command_string(argv), " ".join(argv))
 
 

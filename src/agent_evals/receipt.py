@@ -31,7 +31,7 @@ def main(argv=None, *, workspace=None):
     print(f"receipt: {out}")
     print(f"engine version: {receipts.health_version(receipt)}")
     print(f"served models: {receipt.get('served_models')}")
-    print(f"sampling fingerprint: {receipt['sampling_fingerprint']}")
+    print(f"requested sampling fingerprint: {receipt['sampling_fingerprint']}")
     if problems:
         print("PROBLEMS:")
         for p in problems:

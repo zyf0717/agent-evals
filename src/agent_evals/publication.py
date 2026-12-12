@@ -186,19 +186,23 @@ def summarize(rows):
     }
 
 
-def task_rates(rows):
+def task_scores(rows):
     by_task = defaultdict(list)
     for row in rows:
         if row["outcome"] in ("pass", "fail"):
             by_task[row["task_id"]].append(row["outcome"] == "pass")
-    return {task: mean(outcomes) for task, outcomes in by_task.items()}
+    return by_task
 
 
-def clustered_interval(values):
+def pooled_rate(tasks):
+    return sum(map(sum, tasks)) / sum(map(len, tasks))
+
+
+def clustered_interval(values, statistic=mean):
     if len(values) < 2:
         return None
     rng = Random(0)
-    draws = sorted(mean(rng.choices(values, k=len(values))) for _ in range(2000))
+    draws = sorted(statistic(rng.choices(values, k=len(values))) for _ in range(2000))
     return [round(draws[index], 6) for index in (50, 1949)]
 
 
@@ -211,14 +215,15 @@ def build_summary(meta, rows):
         cohorts[definition["cohort"]].append(row)
         groups[definition["group"]].append(row)
     per_group = {}
+    scores = {group: task_scores(group_rows) for group, group_rows in groups.items()}
     for group, group_rows in groups.items():
-        rates = task_rates(group_rows)
-        per_group[group] = dict(summarize(group_rows), scored_tasks=len(rates),
-                                task_cluster_ci95=clustered_interval(list(rates.values())))
+        tasks = list(scores[group].values())
+        per_group[group] = dict(summarize(group_rows), scored_tasks=len(tasks),
+                                task_cluster_ci95=clustered_interval(tasks, pooled_rate))
     paired = None
     if set(groups) == {"high", "xhigh"}:
-        high, xhigh = (task_rates(groups[group]) for group in ("high", "xhigh"))
-        deltas = [xhigh[task] - high[task] for task in sorted(high.keys() & xhigh.keys())]
+        high, xhigh = scores["high"], scores["xhigh"]
+        deltas = [mean(xhigh[task]) - mean(high[task]) for task in sorted(high.keys() & xhigh.keys())]
         if deltas:
             paired = {"shared_tasks": len(deltas), "xhigh_minus_high": round(mean(deltas), 6),
                       "task_cluster_ci95": clustered_interval(deltas)}

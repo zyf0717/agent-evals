@@ -31,6 +31,30 @@ def trial(task, start, end, **fields):
 
 
 class MetricsTests(unittest.TestCase):
+    def test_sampling_compares_requested_values_with_client_evidence(self):
+        with TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            write(run / "receipt.json", {"sampling": {
+                "temperature": 1.0, "top_k": 20, "preserve_thinking": False, "max_tokens": 1024,
+            }})
+            write_rows(run / "attempts.jsonl", [
+                trial("first", 0, 1, result_path="result.json"), trial("second", 1, 2),
+            ])
+            write(run / "result.json", {})
+            (run / "agent").mkdir()
+            kwargs = {"temperature": 0.5, "max_completion_tokens": 1024, "api_key": "private",
+                      "extra_body": {"chat_template_kwargs": {"preserve_thinking": False}}}
+            write(run / "agent/mini-swe-agent.trajectory.json", {
+                "info": {"config": {"model": {"model_kwargs": kwargs}}}, "messages": [],
+            })
+            report = metrics.summarize_wave(run)
+        sampling = report["trajectory_sampling"]
+        self.assertEqual(sampling["temperature"], dict(requested=1.0, matched=0, mismatched=1, unobserved=1))
+        self.assertEqual(sampling["top_k"]["unobserved"], 2)
+        self.assertEqual(sampling["preserve_thinking"]["matched"], 1)
+        self.assertEqual(sampling["max_tokens"]["matched"], 1)
+        self.assertNotIn("private", json.dumps(report))
+
     def test_occupancy_counts_boundary_ties_and_clips_intervals(self):
         worker_time, request_time, full_worker_time = occupancy(
             (0, 10), [(0, 6), (2, 10), (6, 10)], [(-1, 6), (4, 8), (8, 11)], 2,

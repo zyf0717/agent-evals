@@ -15,6 +15,7 @@ from .aggregate_hard51 import (
     collected_rows, match_halogen_completion, rate, read_halogen_completions,
     read_json, read_jsonl, time_window, timestamp,
 )
+from .harbor import recorded_reward
 from .occupancy import occupancy, distribution
 from .telemetry import optional_snapshot, strata_metrics
 
@@ -45,8 +46,7 @@ def read_trials(run, *, as_of=None, clock="runner"):
         if result_path and (clock == "harbor" or not window):
             window = time_window(read_json(result_path)) or window
         if window:
-            reward = row.get("reward") if row.get("status", "scored") == "scored" else None
-            trials.append(Trial(key, window, result_path, reward, True))
+            trials.append(Trial(key, window, result_path, recorded_reward(row), True))
 
     # The historical dispatcher recorded infrastructure exits even without a result.
     trials.extend(Trial(key, window, None, None, True)
@@ -76,12 +76,30 @@ def trial_responses(trial):
 
 
 def response_records(result_path):
+    return message_responses(read_trajectory(result_path).get("messages", []))
+
+
+def read_trajectory(result_path):
+    path = result_path.parent / "agent" / "mini-swe-agent.trajectory.json"
+    return read_json(path) if path.is_file() else {}
+
+
+def client_sampling(trajectory, requested):
+    """Return the requested fields that appear in the recorded client configuration."""
+    model = trajectory.get("info", {}).get("config", {}).get("model", {})
+    kwargs = model.get("model_kwargs", {})
+    params = {**kwargs, **kwargs.get("extra_body", {})}
+    if "max_completion_tokens" in params:
+        params["max_tokens"] = params["max_completion_tokens"]
+    if "preserve_thinking" in params.get("chat_template_kwargs", {}):
+        params["preserve_thinking"] = params["chat_template_kwargs"]["preserve_thinking"]
+    return {key: params[key] for key in requested if key in params}
+
+
+def message_responses(messages):
     """Yield responses and the duration of the preceding tool block."""
-    trajectory = result_path.parent / "agent" / "mini-swe-agent.trajectory.json"
-    if not trajectory.is_file():
-        return
     previous_assistant = previous_tool = None
-    for message in read_json(trajectory)["messages"]:
+    for message in messages:
         extra = message.get("extra", {})
         if message["role"] == "tool":
             previous_tool = extra.get("timestamp")
@@ -138,11 +156,19 @@ def summarize_wave(run, *, halogen_journal=None, workers=None, as_of=None, clock
     totals = Counter()
     responses = []
     missing_trajectories = 0
+    receipt = optional_snapshot(run, "receipt.json")
+    sampling = {key: {"requested": value, "matched": 0, "mismatched": 0, "unobserved": len(outcomes)}
+                for key, value in receipt.get("sampling", {}).items()}
     for trial in outcomes:
         if not trial.result:
             continue
         execution = time_window(read_json(trial.result).get("agent_execution"))
-        rows = list(trial_responses(trial))
+        trajectory = read_trajectory(trial.result)
+        for key, value in client_sampling(trajectory, sampling).items():
+            counts = sampling[key]
+            counts["matched" if counts["requested"] == value else "mismatched"] += 1
+            counts["unobserved"] -= 1
+        rows = list(message_responses(trajectory.get("messages", [])))
         if execution and not rows:
             missing_trajectories += 1
         for response, observed_at, tool_seconds in rows:
@@ -162,6 +188,7 @@ def summarize_wave(run, *, halogen_journal=None, workers=None, as_of=None, clock
         "serving_slots": metadata.get("serving_slots"),
         "workers": distribution(worker_time),
         "completed_trials": len(outcomes),
+        "trajectory_sampling": sampling,
         "passes": sum(trial.reward is not None and trial.reward >= 1 for trial in outcomes),
     }
     report["completed_trials_per_wall_hour"] = rate(3600 * report["completed_trials"], wall)
@@ -192,7 +219,6 @@ def summarize_wave(run, *, halogen_journal=None, workers=None, as_of=None, clock
             "occupancy": slot_distribution(phase_bounds, worker_windows, phases, workers),
         }
     elif halogen_journal:
-        receipt = optional_snapshot(run, "receipt.json")
         report["serving_slots"] = (receipt.get("health") or {}).get("slots") or report["serving_slots"]
         windows, coverage = halogen_metrics(halogen_journal, responses, missing_trajectories)
         report["inference"] = {

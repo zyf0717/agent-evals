@@ -42,21 +42,24 @@ def scorecard_verdicts(root, run, source, eligible):
         if eligible is not None and key not in eligible:
             continue
         result = input_path(root, row["result_path"], base=run) if row.get("result_path") else None
-        reward = row["reward"]
-        legacy_scored = reward is not None and not row.get("exception") and not row.get("error")
-        status = row.get("status", "scored" if legacy_scored else "infra_error")
+        reward = harbor.recorded_reward(row)
         if key in reviews:
-            if status != "infra_error" or not result:
+            if (reward is not None or row.get("status", "infra_error") != "infra_error"
+                    or row.get("returncode") or row.get("error") or not result):
                 raise ValueError(f"{key}: review must target an unscored verdict with a verifier result")
             parsed = harbor.parse_trial_result(result)
-            reward = reviews.pop(key)
-            if parsed != {"reward": reward, "exception": "NonZeroAgentExitCodeError"}:
+            reward = harbor.accepted_reward(parsed, reviewed_reward=reviews.pop(key))
+            if parsed["exception"] != harbor.AGENT_EXIT or reward is None:
                 raise ValueError(f"{key}: review does not match the verifier reward and agent exit")
             yield key, Verdict(reward, "scored", result, scorecard, "review")
-        elif status == "scored":
-            if not result or harbor.parse_trial_result(result)["reward"] != reward:
+        elif reward is not None or row.get("status") == "scored":
+            if reward is None or result is None:
+                raise ValueError(f"{key}: scored row lacks a valid verdict")
+            parsed = harbor.parse_trial_result(result)
+            if (parsed["exception"] != row.get("exception")
+                    or harbor.accepted_reward(parsed, reviewed_reward=reward) != reward):
                 raise ValueError(f"{key}: scorecard does not match the verifier")
-            review = "review" if row.get("exception") == "NonZeroAgentExitCodeError" else ""
+            review = "review" if row.get("exception") == harbor.AGENT_EXIT else ""
             yield key, Verdict(reward, "scored", result, scorecard, review)
         else:
             outcome = "missing" if f"{key[0]}:t{key[1]}" in missing else "infra_error"

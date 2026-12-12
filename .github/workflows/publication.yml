@@ -15,6 +15,7 @@ jobs:
           python-version: '3.12'
       - run: make test
       - run: PYTHONPATH=src python -m agent_evals index-studies benchmarks/swe-bench-pro-v2-hard51 --check
+      - run: make hard51-throughput && git diff --exit-code -- README.md
       - name: Check article chart snapshots
         run: |
           make hard51-charts

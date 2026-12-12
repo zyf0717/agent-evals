@@ -6,9 +6,43 @@ import unittest
 
 import _bootstrap  # noqa: F401
 from scripts import aggregate_hard51  # noqa: F401
+from scripts.hard51_charts.throughput import runner_window
 from agent_evals.index_studies import index_files
-from agent_evals.publication import read_study, write_study
+from agent_evals.publication import build_summary, read_study, write_study
 from agent_evals.publish_study import select_trials
+
+
+class ThroughputTest(unittest.TestCase):
+    def test_wall_includes_gaps_and_counts_overlaps_once(self):
+        attempts = [dict(task_id=task, trial=1, started_at=f"2026-12-12T00:00:{start:02}Z", elapsed_s=elapsed)
+                    for task, start, elapsed in (("b", 3, 2), ("a", 0, 10), ("c", 13, 1.25))]
+        start, end = runner_window(attempts, "abc")
+        self.assertEqual((end - start).total_seconds(), 14.25)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            runner_window(attempts[:2], "abc")
+        attempts[2]["reused"] = True
+        with self.assertRaisesRegex(ValueError, "fresh"):
+            runner_window(attempts, "abc")
+
+
+class PublicationIntervalTest(unittest.TestCase):
+    def test_unbalanced_repeats_pool_trials_but_pair_tasks(self):
+        meta = {"runs": [{"id": effort, "group": effort, "cohort": effort} for effort in ("high", "xhigh")]}
+        rows = []
+        for task in range(10):
+            for effort in ("high", "xhigh"):
+                outcomes = ["fail"] * 3
+                if task == 0 and effort == "high":
+                    outcomes = ["pass", "missing", "infra_error"]
+                rows.extend(dict(task_id=task, run=effort, outcome=result, recovery="", requests="")
+                            for result in outcomes)
+        summary = build_summary(meta, rows)
+        high = summary["groups"]["high"]
+        self.assertEqual(high["pass_rate_scored"], round(1 / 28, 6))
+        # The upper draw samples the passing task three times and seven three-trial failures.
+        self.assertEqual(high["task_cluster_ci95"], [0, 3 / 24])
+        self.assertEqual(summary["paired_effort"]["xhigh_minus_high"], -0.1)
+        self.assertEqual(summary["paired_effort"]["task_cluster_ci95"], [-0.3, 0])
 
 
 class PublicationRecoveryTest(unittest.TestCase):
@@ -99,6 +133,25 @@ class PublicationRecoveryTest(unittest.TestCase):
         retry = self.scorecard("retry", {"first": 1})
         rows = select_trials(self.runs, self.keys, primary, [retry])
         self.assertEqual((rows[0]["outcome"], rows[0]["recovery"]), ("pass", "retry"))
+
+    def test_legacy_exception_pass_leaves_slot_open_for_recovery(self):
+        primary = {"format": "harbor", "path": "legacy"}
+        self.put("legacy/jobs/instance_first/t1/job/trial/result.json", {
+            "task_name": "first", "exception_info": {"exception_type": "VerifierTimeoutError"},
+            "verifier_result": {"rewards": {"reward": 1}},
+        })
+        retry = self.scorecard("retry", {"first": 0})
+        rows = select_trials(self.runs, self.keys, primary, [retry])
+        self.assertEqual((rows[0]["outcome"], rows[0]["recovery"]), ("fail", "retry"))
+
+    def test_scored_row_cannot_hide_a_verifier_exception(self):
+        primary = self.scorecard("primary", {"first": 1})
+        self.put("primary/first.json", {
+            "task_name": "first", "exception_info": {"exception_type": "VerifierTimeoutError"},
+            "verifier_result": {"rewards": {"reward": 1}},
+        })
+        with self.assertRaisesRegex(ValueError, "scorecard does not match"):
+            select_trials(self.runs, self.keys, primary, [])
 
     def test_public_study_rebuilds_from_csv_and_detects_changes(self):
         primary = self.scorecard("primary", {"first": 1, "second": 0})

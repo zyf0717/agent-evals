@@ -59,6 +59,10 @@ collect:
 	$(PY) scripts/collect.py --manifest runs/$(RUN)/manifest.jsonl \
 		--out runs/$(RUN)/results.json
 
+.PHONY: hard51-throughput
+hard51-throughput:
+	$(PY) -m scripts.hard51_charts.throughput
+
 .PHONY: hard51-charts
 hard51-charts:
 	$(PY) scripts/hard51_charts/effort.py
