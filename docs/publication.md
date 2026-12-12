@@ -16,6 +16,9 @@ Create a JSON study manifest with three top-level fields.
   when settings or the verification protocol change. A cohort may pool
   multiple runs with the same settings. Document trial-specific protocol
   adjustments and any unknown historical settings in the run notes.
+  Record requested settings under `sampling`. Report any differences or
+  gaps in client or server evidence in the notes, following the
+  [protocol](protocol.md#settings-and-reproducibility).
 - `task_ids` points to a JSON array of upstream task IDs, relative to the
   manifest. Set `metadata.task_set_sha256` to the SHA-256 of the sorted
   IDs joined by LF with a trailing LF.
@@ -34,7 +37,7 @@ and belongs in the denominator.
 
 For an agent exit already adjudicated in a scorecard, export the recorded
 verdict. For a new adjudication, place the exact
-`{"task_id": "...", "trial": 1, "reward": 1}` in the source's `reviews`
+`{"task_id": "...", "trial": 1, "reward": 1}` in the scorecard source's `reviews`
 array after checking that the retained verifier returned that reward. The
 exporter checks the raw result and the agent exit type. If a continuation
 scorecard already folded in documented retries, list each recovered key in
@@ -65,6 +68,22 @@ and changelog notes. The index lists the current revision of each study.
 Historical revisions are available through the supersedes links. Once the PR
 is reviewed and merged, tag the merged snapshot on the default branch and use
 that tag in release and citation links.
+
+## Regenerate the Qwen4 throughput table
+
+`make hard51-throughput` updates the root README from the pinned study's
+audited trials and [runner times](../benchmarks/swe-bench-pro-v2-hard51/runner_times.csv).
+Each interval runs from first dispatch to last completion, including gaps.
+The table sums the high and xhigh intervals before dividing the counts by
+wall hours. CI checks the generated table.
+
+To refresh the CSV from the private study manifest and `attempts.jsonl`
+journals, run the following from the checkout. Each selected launch must
+cover all 51 tasks once with no reused attempts.
+
+```sh
+python3 -m scripts.hard51_charts.throughput --manifest runs/publication/strata-revision-20261212.json
+```
 
 ## Regenerate the HARD-51 article charts
 

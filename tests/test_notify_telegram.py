@@ -97,6 +97,10 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertEqual(notify_telegram.identity(self.run, "HARD-51")[0], "HARD-51 · 2 workers")
 
     def test_applies_review_to_scorecard_when_observer_finishes(self):
+        (self.run / "result.json").write_text(json.dumps({
+            "exception_info": {"exception_type": "NonZeroAgentExitCodeError"},
+            "verifier_result": {"rewards": {"reward": 1}},
+        }))
         (self.run / "reviewed-verdicts.json").write_text(json.dumps([{
             **self.row, "result": str(self.run / "result.json"), "reward": 1,
         }]))
@@ -108,6 +112,19 @@ class NotifyTelegramTests(unittest.TestCase):
         notify_telegram.watch(self.run, self.run / "progress.json", "HARD-51", 1, deliver)
         self.assertEqual(json.loads(results.read_text())["summary"]["resolved_trials"], 1)
         self.assertIn("✅", deliver.call_args.args[0])
+
+    def test_review_cannot_override_verifier_or_process_failures(self):
+        reviews = {notify_telegram.attempt_key(self.row): {"reward": 1}}
+        for exception, reward, code in (("VerifierTimeoutError", 1, 0),
+                                        ("NonZeroAgentExitCodeError", 0, 0),
+                                        ("NonZeroAgentExitCodeError", 1, 1)):
+            with self.subTest(exception=exception, reward=reward, code=code):
+                (self.run / "result.json").write_text(json.dumps({
+                    "exception_info": {"exception_type": exception},
+                    "verifier_result": {"rewards": {"reward": reward}},
+                }))
+                row = dict(self.row, status="infra_error", reward=None, returncode=code)
+                self.assertEqual(notify_telegram.apply_review(self.run, row, reviews), row)
 
     def test_resumes_legacy_checkpoint_and_counts_reused_trials_without_sending_them(self):
         state = self.run / "progress.json"

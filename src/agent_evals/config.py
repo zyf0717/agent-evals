@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 
 
 class ConfigError(Exception):
@@ -68,8 +69,12 @@ def validate_model_config(cfg):
             continue
         if key not in SAMPLING_NUMERIC_KEYS:
             raise ConfigError(f"unknown sampling key {key!r}")
-        if isinstance(val, bool) or not isinstance(val, (int, float)):
-            raise ConfigError(f"sampling.{key} must be numeric")
+        if type(val) not in (int, float) or not math.isfinite(val):
+            raise ConfigError(f"sampling.{key} must be a finite number")
+        if key in ("top_k", "max_tokens") and type(val) is not int:
+            raise ConfigError(f"sampling.{key} must be an integer")
+        if key == "max_tokens" and val < 1:
+            raise ConfigError("sampling.max_tokens must be positive")
     return cfg
 
 

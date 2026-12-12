@@ -44,11 +44,33 @@ test. Those artifacts are in `runs/local-qwen4-gti13-20261206/` on GTi13.
 - Keep the generated manifest and its explicit seeds. Task and trial order is
   deterministic. Seeds identify trials for bookkeeping, while model sampling
   remains stochastic.
-- Review the generated Harbor commands before launch. Rendering verifies that
-  the sampling configuration matches the receipt and records its fingerprint.
+- The receipt's `sampling` and `sampling_fingerprint` describe the requested
+  configuration. Rendering checks that fingerprint. Review the generated Harbor
+  commands before launch. Mini-swe-agent receives the configured sampling
+  options through LiteLLM. The Codex wrapper forwards only reasoning effort.
+  Older mini-swe-agent runs explicitly set only effort and relied on defaults
+  for the remaining settings.
+- After a wave, inspect `trajectory_sampling` in `agent-evals metrics`.
+  Each setting counts completed trials where the recorded client value
+  matched, differed or was unobserved. Missing trajectories count as
+  unobserved. Confirming what the inference server actually applied requires
+  server evidence.
 - The Qwen4 configs use the model's thinking-mode defaults of temperature
   1.0, `top_p` 0.95, and `top_k` 20. Report the configured `reasoning_effort`
   and confidence intervals with the scores.
 
 Prior pilots, effort comparisons, and infrastructure recovery are documented
 in the [run records](../records/).
+
+## Verdicts and uncertainty
+
+Count a binary verifier reward from a clean trial. Only a
+`NonZeroAgentExitCodeError` can be adjudicated, and its reviewed reward must
+match the verifier. A failed Harbor process or a verifier exception leaves
+the trial unscored. Clean patch replays use the replay verifier's verdict.
+
+Group pass rates divide total passes by scored trials. Each bootstrap draw
+resamples scored tasks with replacement, including each sampled task's full
+set of scored trials, then recomputes that ratio. The paired effort comparison
+averages per-task differences over tasks scored at both efforts. Both use
+2,000 draws with seed 0 and report the middle 95%.

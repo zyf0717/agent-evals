@@ -50,7 +50,7 @@ def required_tests(task):
 
 def replay_verdict(result, required):
     grade = harbor.parse_trial_result(result)
-    if grade["exception"] or grade["reward"] not in (0, 1):
+    if harbor.accepted_reward(grade) is None:
         raise RuntimeError(f"verifier produced no clean grade: {grade}")
     report = json.loads((result.parent / "verifier/output.json").read_text())
     status = {test["name"]: test["status"] for test in report["tests"]}
@@ -103,7 +103,7 @@ def run_task(row, entry, output, model, bench, overlay):
         raise RuntimeError("the reference solution failed its control")
     event(f"NOP_START {task_id}")
     nop = run_trial([*common, "-a", "nop", *verify], output / "nop" / trial, verify_timeout)
-    if harbor.parse_trial_result(nop) != {"reward": 0, "exception": None}:
+    if harbor.accepted_reward(harbor.parse_trial_result(nop)) != 0:
         raise RuntimeError("the empty-patch control did not produce reward 0")
 
     attempt_dir = output / "attempts" / trial

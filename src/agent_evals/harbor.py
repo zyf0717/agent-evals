@@ -56,6 +56,17 @@ def _safe_path(value, what):
     return str(value)
 
 
+def mini_swe_kwargs(sampling):
+    """Pass non-OpenAI parameters through LiteLLM without drop_params filtering them."""
+    kwargs = {k: sampling[k] for k in ("temperature", "top_p", "presence_penalty") if k in sampling}
+    extra = {k: sampling[k] for k in ("top_k", "min_p", "repetition_penalty") if k in sampling}
+    if "preserve_thinking" in sampling:
+        extra["chat_template_kwargs"] = {"preserve_thinking": sampling["preserve_thinking"]}
+    if extra:
+        kwargs["extra_body"] = extra
+    return kwargs
+
+
 def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     """argv list for one (task, trial). The single harbor command path — the
     render CLI is the only caller that stringifies (join; whitespace-checked).
@@ -102,6 +113,13 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
             "--ak", f"reasoning_effort={effort}",
             "--ak", "cost_limit=0",
         ]
+        sampling = model_cfg["sampling"]
+        if "max_tokens" in sampling:
+            agent_args += ["--ak", f"max_tokens={sampling['max_tokens']}"]
+        if kwargs := mini_swe_kwargs(sampling):
+            # Harbor requires an explicit format to preserve base_url with a native config.
+            config = json.dumps({"model": {"model_kwargs": kwargs}}, separators=(",", ":"))
+            agent_args += ["--api-format", "openai_chat_completions", "--ak", f"config={config}"]
 
     task_id = _safe_component(entry["task_id"], "task_id")
     # task.toml agent clocks (e.g. 3000s) are sized for uncontended runs;
@@ -182,7 +200,10 @@ def read_run_commands(path):
 
 def parse_trial_result(path):
     """One harbor trial result.json -> {reward, exception}."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return verifier_result(json.loads(Path(path).read_bytes()))
+
+
+def verifier_result(data):
     vr = data.get("verifier_result") or {}
     rewards = vr.get("rewards") or {}
     exc = data.get("exception_info") or {}
@@ -190,6 +211,30 @@ def parse_trial_result(path):
         "reward": rewards.get("reward"),
         "exception": exc.get("exception_type"),
     }
+
+
+AGENT_EXIT = "NonZeroAgentExitCodeError"
+
+
+def accepted_reward(grade, *, reviewed_reward=None):
+    """Only a reviewed agent exit can retain an exceptional verifier result."""
+    reward = grade.get("reward")
+    if type(reward) not in (int, float) or reward not in (0, 1):
+        return None
+    if grade.get("exception") is None:
+        return reward
+    if (grade["exception"] == AGENT_EXIT and type(reviewed_reward) in (int, float)
+            and reviewed_reward == reward):
+        return reward
+    return None
+
+
+def recorded_reward(row):
+    """A scored status records prior adjudication. Legacy rows need a clean result."""
+    if row.get("status", "scored") != "scored" or row.get("error") or row.get("returncode"):
+        return None
+    reviewed = row["reward"] if row.get("status") == "scored" else None
+    return accepted_reward(row, reviewed_reward=reviewed)
 
 
 def find_result(jobs_dir):
@@ -229,9 +274,8 @@ def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_rewar
         outcome["result_path"] = str(path)
         parsed = parse_trial_result(result)
         outcome["exception"] = parsed["exception"]
-        reward = parsed["reward"]
-        if (returncode in (None, 0) and reward is not None
-                and (not parsed["exception"] or reviewed_reward == reward)):
+        reward = accepted_reward(parsed, reviewed_reward=reviewed_reward)
+        if returncode in (None, 0) and reward is not None:
             outcome.update(reward=reward, status="scored")
     except (OSError, ResultAmbiguousError, json.JSONDecodeError, UnicodeDecodeError) as error:
         outcome["error"] = str(error)
@@ -285,29 +329,20 @@ def scorecard(trials):
     """Aggregate harvest() results. Strict all-resolved vs pass@k are both
     reported because they answer different questions and the honest headline
     is usually between them."""
-    scored = [t for t in trials if t["reward"] is not None]
-    resolved = [t for t in scored if t["reward"] and t["reward"] >= 1.0]
     by_task = {}
-    for t in trials:
-        by_task.setdefault(t["task_id"], []).append(t)
-
-    all_resolved, any_resolved = [], []
-    for task_id in sorted(by_task):
-        ts = by_task[task_id]
-        t_scored = [t for t in ts if t["reward"] is not None]
-        if t_scored and len(t_scored) == len(ts) and all(
-            t["reward"] >= 1.0 for t in t_scored
-        ):
-            all_resolved.append(task_id)
-        if any(t["reward"] and t["reward"] >= 1.0 for t in t_scored):
-            any_resolved.append(task_id)
+    scored = resolved = 0
+    for trial in trials:
+        reward = recorded_reward(trial)
+        by_task.setdefault(trial["task_id"], []).append(reward)
+        scored += reward is not None
+        resolved += reward == 1
 
     return {
         "n_trials": len(trials),
-        "n_scored": len(scored),
-        "n_infra_errors": len(trials) - len(scored),
-        "resolved_trials": len(resolved),
-        "resolved_rate_scored": (len(resolved) / len(scored)) if scored else None,
-        "tasks_all_trials_resolved": all_resolved,
-        "tasks_any_trial_resolved": any_resolved,
+        "n_scored": scored,
+        "n_infra_errors": len(trials) - scored,
+        "resolved_trials": resolved,
+        "resolved_rate_scored": resolved / scored if scored else None,
+        "tasks_all_trials_resolved": sorted(task for task, values in by_task.items() if all(values)),
+        "tasks_any_trial_resolved": sorted(task for task, values in by_task.items() if any(values)),
     }

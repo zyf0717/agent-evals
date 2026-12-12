@@ -186,6 +186,7 @@ class TestOfflineRunFlow(unittest.TestCase):
         r = run_script("render_commands.py", *render_args, "--agent", "codex",
                        cwd=self.tmp)
         self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("ignores temperature", r.stderr)
         argv, = harbor.read_run_commands(out)
         self.assertEqual(argv[0], "env")
         self.assertTrue(argv[1].endswith("/v2/tooling"))

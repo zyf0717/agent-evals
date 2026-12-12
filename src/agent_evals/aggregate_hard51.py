@@ -22,6 +22,8 @@ from pathlib import Path
 from statistics import median
 from typing import NamedTuple
 
+from . import harbor
+
 
 RUNS = {
     "halogen-november": ("hard51-w1",),
@@ -119,7 +121,7 @@ def collected_results(runs, run_names, *, scored_only=False):
     for name in run_names:
         run = runs / name
         for row in collected_rows(run):
-            reward = row["reward"] if row.get("status", "scored") == "scored" else None
+            reward = harbor.recorded_reward(row)
             if scored_only and reward is None:
                 continue
             result = run / row["result_path"] if row.get("result_path") else None
@@ -135,9 +137,8 @@ def harbor_results(jobs, replay_rewards=None):
         result = read_json(path)
         task = result["task_name"].rsplit("/", 1)[-1]
         if replay_rewards is None:
-            verifier = result["verifier_result"] or {}
-            reward = (verifier.get("rewards") or {}).get("reward")
-            if reward != 1 and (reward != 0 or result["exception_info"]):
+            reward = harbor.accepted_reward(harbor.verifier_result(result))
+            if reward is None:
                 continue
         else:
             reward = replay_rewards[task]

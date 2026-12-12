@@ -15,8 +15,8 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from . import harbor
 from .aggregate_hard51 import rate, read_json, read_jsonl, time_window
-from .harbor import scorecard
 from .manifest import read_manifest
 from .metrics import response_records
 from .telemetry import latencies, match_strata_requests, optional_snapshot
@@ -27,8 +27,8 @@ def attempt_key(row):
 
 
 def outcome(row):
-    reward = row.get("reward")
-    if reward is None or row.get("status", "scored") != "scored":
+    reward = harbor.recorded_reward(row)
+    if reward is None:
         return "infra"
     return "passed" if reward >= 1 else "failed"
 
@@ -124,8 +124,15 @@ def reviewed_attempts(run):
 
 def apply_review(run, row, reviews):
     review = reviews.get(attempt_key(row))
-    if review and row.get("result_path") and (run / row["result_path"]).resolve() == Path(review["result"]).resolve():
-        return {**row, "status": "scored", "reward": review["reward"]}
+    if not review or not row.get("result_path") or row.get("returncode") or row.get("error"):
+        return row
+    path = run / row["result_path"]
+    if review.get("result") and path.resolve() != Path(review["result"]).resolve():
+        return row
+    grade = harbor.parse_trial_result(path)
+    reward = harbor.accepted_reward(grade, reviewed_reward=review["reward"])
+    if grade["exception"] == harbor.AGENT_EXIT and reward is not None:
+        return {**row, **grade, "status": "scored"}
     return row
 
 
@@ -136,7 +143,7 @@ def reconcile_results(run, results, reviews):
     trials = [apply_review(run, row, reviews) for row in data["trials"]]
     if trials == data["trials"]:
         return
-    data.update(trials=trials, summary=scorecard(trials))
+    data.update(trials=trials, summary=harbor.scorecard(trials))
     staging = results.with_suffix(".reviewed.tmp")
     staging.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     staging.chmod(results.stat().st_mode & 0o777)
