@@ -1,6 +1,7 @@
 """Render both articles' leaderboards against the same dated Scale snapshot."""
 
 import csv
+import json
 from collections import defaultdict
 from html import escape
 
@@ -42,7 +43,8 @@ def main():
     for slug, local in [("halogen", halogen), ("qwen4", halogen + qwen4)]:
         ranked = sorted(entries + local, key=lambda row: row[1], reverse=True)
         write_chart(f"{slug}-leaderboard.html", "leaderboard.html",
-                    rows="\n".join(chart_row(*row) for row in ranked))
+                    rows="\n".join(chart_row(*row) for row in ranked),
+                    entries=json.dumps(entries + local, indent=2).replace("<", "\\u003c"))
 
 
 if __name__ == "__main__":

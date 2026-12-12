@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>HARD-51 resolve rates</title>
+  <script defer src="plotly-cartesian.min.js"></script>
+  <script defer src="frame.js"></script>
   <style>
-    body { max-width: 48rem; margin: 0 auto; padding: .75rem; background: Canvas; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; }
-    h1 { font-size: 1.15rem; margin: 0 0 .75rem; }
+    body { margin: 0; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; }
     figure { margin: 0; }
     summary { display: grid; grid-template-columns: minmax(8em, 30%) 1fr 4.3em; gap: .45em; align-items: center; padding: .16rem 0; cursor: pointer; }
     summary::-webkit-details-marker { display: none; }
@@ -20,14 +21,14 @@
     .range::before, .range::after { position: absolute; content: ""; height: .65rem; width: 2px; top: 50%; transform: translateY(-50%); background: CanvasText; }
     .range::after { right: 0; }
     details p { margin: .15rem 0 .6rem; }
-    figcaption { margin-top: .8rem; font-size: .875rem; text-align: center; }
+    figcaption { margin-top: .75rem; font-size: .875rem; font-style: italic; text-align: center; }
   </style>
 </head>
 <body>
   <main>
-    <h1>HARD-51 resolve rates</h1>
     <figure>
-      <details class="published"><summary title="Claude Code · xhigh"><span>Claude Opus 5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 98.00000%"></span></span><strong>98.00%</strong></summary><p>Claude Code · xhigh</p></details>
+      <div id="leaderboard" role="img" aria-label="HARD-51 resolve rates"></div>
+      <div id="fallback"><details class="published"><summary title="Claude Code · xhigh"><span>Claude Opus 5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 98.00000%"></span></span><strong>98.00%</strong></summary><p>Claude Code · xhigh</p></details>
 <details class="published"><summary title="Claude Code · high"><span>Claude Fable 5.1</span><span class="track" aria-hidden="true"><span class="bar" style="width: 92.20000%"></span></span><strong>92.20%</strong></summary><p>Claude Code · high</p></details>
 <details class="published"><summary title="mini-swe-agent · high"><span>Gemini 4 Argon</span><span class="track" aria-hidden="true"><span class="bar" style="width: 92.16000%"></span></span><strong>92.16%</strong></summary><p>mini-swe-agent · high</p></details>
 <details class="published"><summary title="Codex · high"><span>GPT-6 Astra</span><span class="track" aria-hidden="true"><span class="bar" style="width: 90.20000%"></span></span><strong>90.20%</strong></summary><p>Codex · high</p></details>
@@ -43,11 +44,205 @@
 <details class="published"><summary title="mini-swe-agent · xhigh"><span>Muse Spark Open</span><span class="track" aria-hidden="true"><span class="bar" style="width: 82.35000%"></span></span><strong>82.35%</strong></summary><p>mini-swe-agent · xhigh</p></details>
 <details class="published"><summary title="mini-swe-agent · xhigh"><span>Claude Sonnet 5.5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 70.59000%"></span></span><strong>70.59%</strong></summary><p>mini-swe-agent · xhigh</p></details>
 <details class="published"><summary title="mini-swe-agent · high"><span>Gemini 3.8 Flash</span><span class="track" aria-hidden="true"><span class="bar" style="width: 58.80000%"></span></span><strong>58.80%</strong></summary><p>mini-swe-agent · high</p></details>
-<details class="published"><summary title="mini-swe-agent · xhigh"><span>Inkling</span><span class="track" aria-hidden="true"><span class="bar" style="width: 56.90000%"></span></span><strong>56.90%</strong></summary><p>mini-swe-agent · xhigh</p></details>
+<details class="published"><summary title="mini-swe-agent · xhigh"><span>Inkling</span><span class="track" aria-hidden="true"><span class="bar" style="width: 56.90000%"></span></span><strong>56.90%</strong></summary><p>mini-swe-agent · xhigh</p></details></div>
       <figcaption>Local bars show pooled scores. Whiskers span the lowest and highest run scores.<br>
         <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard" target="_blank" rel="noopener">Scale leaderboard</a> snapshot from <time datetime="2026-12-07">7 December 2026</time>.
       </figcaption>
     </figure>
   </main>
+  <script id="entries" type="application/json">[
+  [
+    "Claude Opus 5",
+    98.0,
+    "Claude Code \u00b7 xhigh",
+    null
+  ],
+  [
+    "Claude Fable 5.1",
+    92.2,
+    "Claude Code \u00b7 high",
+    null
+  ],
+  [
+    "Gemini 4 Argon",
+    92.16,
+    "mini-swe-agent \u00b7 high",
+    null
+  ],
+  [
+    "GPT-6 Astra",
+    90.2,
+    "Codex \u00b7 high",
+    null
+  ],
+  [
+    "Muse Wonder 1.0",
+    90.2,
+    "mini-swe-agent \u00b7 xhigh",
+    null
+  ],
+  [
+    "Claude Sonnet 5",
+    88.2,
+    "Claude Code \u00b7 xhigh",
+    null
+  ],
+  [
+    "Kimi K3",
+    88.2,
+    "mini-swe-agent \u00b7 max",
+    null
+  ],
+  [
+    "GPT-5.6 Terra",
+    86.3,
+    "Codex \u00b7 xhigh",
+    null
+  ],
+  [
+    "Inkling 2 Small",
+    86.27,
+    "mini-swe-agent \u00b7 xhigh",
+    null
+  ],
+  [
+    "MiniMax M3.1 Flash",
+    84.31,
+    "mini-swe-agent \u00b7 xhigh",
+    null
+  ],
+  [
+    "GLM 5.3",
+    84.3,
+    "mini-swe-agent \u00b7 max",
+    null
+  ],
+  [
+    "GPT-5.6 Sol",
+    82.4,
+    "Codex \u00b7 xhigh",
+    null
+  ],
+  [
+    "Muse Spark Open",
+    82.35,
+    "mini-swe-agent \u00b7 xhigh",
+    null
+  ],
+  [
+    "Claude Sonnet 5.5",
+    70.59,
+    "mini-swe-agent \u00b7 xhigh",
+    null
+  ],
+  [
+    "Gemini 3.8 Flash",
+    58.8,
+    "mini-swe-agent \u00b7 high",
+    null
+  ],
+  [
+    "Inkling",
+    56.9,
+    "mini-swe-agent \u00b7 xhigh",
+    null
+  ],
+  [
+    "Halogen Flash Next (xhigh)",
+    84.9673202614379,
+    "mini-swe-agent \u00b7 xhigh \u00b7 130/153 trials passed. Run scores 44/51, 42/51, 44/51. Observed range 82.35\u201386.27%.",
+    [
+      82.3529411764706,
+      86.27450980392157
+    ]
+  ]
+]</script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!window.Plotly) return;
+
+    const chart = document.getElementById('leaderboard');
+    const entries = JSON.parse(document.getElementById('entries').textContent);
+    const published = [];
+    const local = [];
+    for (const [model, score, setup, observed] of entries) {
+      if (observed) {
+        const [min, max] = observed;
+        local.push({model, score, setup, min, max});
+      } else {
+        published.push({model, score, setup});
+      }
+    }
+    const order = [...published, ...local].sort((a, b) => b.score - a.score).map(({model}) => model);
+
+    chart.setAttribute('aria-label', [
+      'HARD-51 resolve rates.',
+      ...local.map(({model, score, min, max}) => `${model} pooled ${score.toFixed(2)}%, with runs spanning ${min.toFixed(2)}–${max.toFixed(2)}%.`),
+    ].join(' '));
+
+    const bars = (results, color, anchor) => ({
+      type: 'bar',
+      orientation: 'h',
+      y: results.map(({model}) => model),
+      x: results.map(({score}) => score),
+      customdata: results.map(({setup}) => setup),
+      marker: {color},
+      texttemplate: '%{x:.2f}%',
+      textposition: 'inside',
+      constraintext: 'none',
+      insidetextanchor: anchor,
+      insidetextfont: {color: '#fff', size: 12},
+      hovertemplate: '<b>%{y}</b><br>%{x:.2f}%<br>%{customdata}<extra></extra>',
+    });
+
+    const chartColor = () => getComputedStyle(chart).color;
+    const localTrace = {
+      ...bars(local, '#0f766e', 'middle'),
+      error_x: {
+        symmetric: false, color: chartColor(), thickness: 2, width: 6,
+        array: local.map(({score, max}) => max - score),
+        arrayminus: local.map(({score, min}) => score - min),
+      },
+    };
+
+    const layout = {
+      height: 24 * order.length,
+      margin: {l: 0, r: 12, t: 6, b: 12},
+      barmode: 'overlay',
+      bargap: 0.22,
+      showlegend: false,
+      paper_bgcolor: 'transparent',
+      plot_bgcolor: 'transparent',
+      font: {
+        family: '"Avenir Next", "Segoe UI", system-ui, sans-serif',
+        size: 13,
+        color: chartColor(),
+      },
+      xaxis: {
+        range: [0, 100],
+        tickvals: [0, 50, 100],
+        showticklabels: false,
+        gridcolor: 'rgba(127, 127, 127, 0.25)',
+        fixedrange: true,
+        zeroline: false,
+      },
+      yaxis: {
+        categoryorder: 'array', categoryarray: order, autorange: 'reversed',
+        automargin: true, ticklabelstandoff: 6, fixedrange: true,
+      },
+    };
+
+    const plotReady = Plotly.newPlot(chart, [bars(published, '#596579', 'end'), localTrace], layout,
+      {responsive: true, displayModeBar: false}).then(() => {
+        document.getElementById('fallback').hidden = true;
+      });
+    document.addEventListener('chart-theme-change', () => {
+      plotReady.then(() => {
+        const color = chartColor();
+        return Plotly.update(chart, {'error_x.color': color}, {'font.color': color}, [1]);
+      });
+    });
+  });
+</script>
 </body>
 </html>

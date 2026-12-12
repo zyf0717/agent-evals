@@ -70,8 +70,10 @@ Run `make hard51-charts` from the repository root with Python 3.12 or later.
 The three [chart scripts](../scripts/hard51_charts/) read the two pinned
 public studies. They write five standalone HTML files and the blog's
 `hard51.csv` to the [charts directory](../benchmarks/swe-bench-pro-v2-hard51/charts/).
-Open the HTML directly in a browser. After validation passes on `main`,
-GitHub Pages publishes this folder at the [chart site](https://yifei.sg/agent-evals/qwen4-pooled-effort.html).
+Run `make hard51-chart-site` with npm installed to stage the HTML and the
+locked Plotly.js bundle in `build/hard51-chart-site/` for browser previews.
+After validation passes on `main`,
+GitHub Pages publishes the staged files at the [chart site](https://yifei.sg/agent-evals/qwen4-pooled-effort.html).
 The blog embeds these published files by URL.
 
 | Chart generator | Article outputs |

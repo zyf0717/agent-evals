@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "dependencies": {
+    "plotly.js-cartesian-dist-min": "4.1.1"
+  }
+}

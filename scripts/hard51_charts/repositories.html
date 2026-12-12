@@ -5,46 +5,161 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>$model · HARD-51 outcomes by repository</title>
+  <script defer src="plotly-cartesian.min.js"></script>
+  <script defer src="frame.js"></script>
   <style>
-    body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: CanvasText; background: Canvas; }
-    main {
-      --fail: #e32727; --partial: #a58b00; --pass: #2ea043; --unscored: #999;
-      max-width: 46rem; margin: 0 auto; padding: 14px 16px 10px; border: 1px solid GrayText; border-radius: 16px;
-    }
-    h1 { font: 600 1.15rem/1.3 system-ui, sans-serif; margin: 0 0 .6rem; }
-    fieldset { display: flex; gap: .8rem; margin: .5rem 0; padding: 0; border: 0; }
-    legend { float: left; margin-right: .7rem; }
-    input { margin: 0; }
-    main:has([value="high"]:checked) .xhigh, main:has([value="xhigh"]:checked) .high { display: none; }
-    table { width: 100%; border-collapse: collapse; }
-    th { font-weight: 500; text-align: left; }
-    td, th { padding: .3rem .2rem; }
-    th:first-child { width: 8em; }
-    td:last-child, th:last-child { width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
-    .tasks { display: grid; grid-template-columns: repeat($columns, minmax(0, 1fr)); gap: 2px; }
-    button { min-width: 0; height: 1.35rem; padding: 0; border: 0; border-radius: 4px; cursor: pointer; }
-    button:is(:hover, :focus-visible) { outline: 2px solid currentColor; }
-    output { display: block; min-height: 1.4em; margin-top: .5rem; }
-    @media (max-width: 25rem) { th:first-child { width: 6.5em; } main { padding-inline: 8px; } }
+  body { margin: 0; }
+  table { width: 100%; text-align: left; }
+  .hard51-repositories {
+    --fail: #e32727;
+    --partial-pass: #a58b00;
+    --pass: #2ea043;
+    margin: 0;
+    padding: 14px 16px 10px;
+    border: 1px solid #7777;
+    border-radius: 16px;
+    background: color-mix(in srgb, CanvasText 4%, Canvas);
+    color: CanvasText;
+    font: 14px/1.4 system-ui, sans-serif;
+  }
+
+  .hard51-repositories figcaption {
+    margin: 0 0 4px;
+    color: CanvasText;
+    font: inherit;
+  }
+
+  .hard51-repositories table {
+    margin: 8px 0 0;
+  }
+
+  :root[data-plotly] table,
+  :root[data-effort="high"] table[data-effort="xhigh"],
+  :root[data-effort="xhigh"] table[data-effort="high"] {
+    display: none;
+  }
+
+  .hard51-repositories .effort-toggle {
+    margin: 0.25rem 0 0.5rem;
+  }
+
+  .hard51-repositories .effort-toggle button {
+    padding: 2px 10px;
+    border: 1px solid #7777;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .hard51-repositories .effort-toggle button[aria-pressed="true"] {
+    border-color: currentColor;
+    background: Canvas;
+    font-weight: 600;
+  }
+  @media (max-width: 25rem) { .hard51-repositories { padding-inline: 8px; } }
   </style>
 </head>
 <body>
-  <main>
-    <h1>$model · HARD-51 outcomes by repository</h1>
+  <figure class="hard51-repositories">
+    <figcaption>HARD-51 outcomes by repository</figcaption>
 $controls
+    <div role="img" aria-hidden="true"></div>
     $tables
-    <output>Select a task to see its pass count.</output>
-  </main>
-  <script>
-    const info = document.querySelector('output');
-    const hint = info.textContent;
-    function showTask(event) {
-      if (event.target.matches('.tasks button')) info.textContent = event.target.getAttribute('aria-label');
+  </figure>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const root = document.documentElement;
+    const figure = document.querySelector('figure');
+    const chart = figure.querySelector('[role="img"]');
+    const style = getComputedStyle(figure);
+    const buttons = figure.querySelectorAll('.effort-toggle button');
+    const tables = new Map(Array.from(figure.querySelectorAll('table'), table => [table.dataset.effort, table]));
+    const colorscale = [
+      [0, style.getPropertyValue('--fail').trim()],
+      [0.5, style.getPropertyValue('--partial-pass').trim()],
+      [1, style.getPropertyValue('--pass').trim()],
+    ];
+
+    function render(effort) {
+      root.dataset.effort = effort;
+      buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.effort === effort)));
+      if (!window.Plotly) return;
+
+      const table = tables.get(effort);
+      const description = table.getAttribute('aria-label');
+      const results = Array.from(table.tBodies[0].rows, row => {
+        const name = row.cells[0].textContent;
+        const label = name === 'Proton Mail WebClients' ? 'Proton Mail' : name;
+        return {name, label, outcomes: JSON.parse(row.dataset.tasks), score: row.cells[1].textContent};
+      });
+      const tasks = results.flatMap(({name, outcomes}, row) =>
+        outcomes.map((task, index) => ({...task, row, index, name}))
+      );
+
+      const trace = {
+        type: 'bar',
+        orientation: 'h',
+        y: tasks.map(task => task.row),
+        x: tasks.map(() => 0.94),
+        base: tasks.map(task => task.index + 0.03),
+        width: 0.54,
+        marker: {
+          color: tasks.map(({passed, scored}) => scored ? passed / scored : '#999'),
+          colorscale,
+          cmin: 0,
+          cmax: 1,
+          showscale: false,
+          cornerradius: 4,
+        },
+        customdata: tasks.map(({name, id, passed, scored}) => [
+          name, id, scored ? passed + ' of ' + scored + ' runs passed' : 'Unscored',
+        ]),
+        hovertemplate: '<b>%{customdata[0]} %{customdata[1]}</b><br>%{customdata[2]}<extra></extra>',
+      };
+
+      const leftMargin = 114;
+      const rightMargin = 48;
+      const annotations = results.flatMap(({label, score}, y) => {
+        const position = {xref: 'paper', yref: 'y', y, showarrow: false, borderpad: 0};
+        return [
+          {...position, text: label, x: 0, xanchor: 'left', xshift: -leftMargin},
+          {...position, text: score, x: 1, xanchor: 'right', xshift: rightMargin},
+        ];
+      });
+      const layout = {
+        height: 32 * results.length,
+        margin: {l: leftMargin, r: rightMargin, t: 0, b: 0},
+        barmode: 'overlay',
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        font: {family: style.fontFamily, size: 13, color: style.color},
+        xaxis: {range: [0, Math.max(...results.map(result => result.outcomes.length))], visible: false, fixedrange: true},
+        yaxis: {range: [results.length - 0.5, -0.5], visible: false, fixedrange: true},
+        annotations,
+      };
+
+      return Plotly.react(chart, [trace], layout, {responsive: true, displayModeBar: false}).then(() => {
+        const summary = results.map(({name, score}) => `$${name} $${score.replace('/', ' of ')}`);
+        chart.setAttribute('aria-label', `$${description}. $${summary.join('. ')}.`);
+        chart.removeAttribute('aria-hidden');
+        root.dataset.plotly = '';
+      });
     }
-    document.addEventListener('pointerover', showTask);
-    document.addEventListener('focusin', showTask);
-    document.addEventListener('click', showTask);
-    document.addEventListener('change', () => { info.textContent = hint; });
-  </script>
+
+    let ready = Promise.resolve(render('$initial_effort'));
+    buttons.forEach(button => {
+      button.addEventListener('click', () => {
+        ready = ready.then(() => render(button.dataset.effort));
+      });
+    });
+    if (window.Plotly) {
+      document.addEventListener('chart-theme-change', () => {
+        ready.then(() => Plotly.relayout(chart, {'font.color': getComputedStyle(figure).color}));
+      });
+    }
+  });
+</script>
 </body>
 </html>
