@@ -70,8 +70,9 @@ Run `make hard51-charts` from the repository root with Python 3.12 or later.
 The three [chart scripts](../scripts/hard51_charts/) read the two pinned
 public studies. They write five standalone HTML files and the blog's
 `hard51.csv` to the [charts directory](../benchmarks/swe-bench-pro-v2-hard51/charts/).
-Open the HTML directly in a browser. To update a post, copy its artifacts
-from one commit and record that revision in the site repository.
+Open the HTML directly in a browser. After validation passes on `main`,
+GitHub Pages publishes this folder at the [chart site](https://yifei.sg/agent-evals/qwen4-pooled-effort.html).
+The blog embeds these published files by URL.
 
 | Chart generator | Article outputs |
 | --- | --- |
