@@ -58,7 +58,7 @@
       ...local.map(({model, score, min, max}) => `$${model} pooled $${score.toFixed(2)}%, with runs spanning $${min.toFixed(2)}–$${max.toFixed(2)}%.`),
     ].join(' '));
 
-    const bars = (results, color, anchor) => ({
+    const bars = (results, color) => ({
       type: 'bar',
       orientation: 'h',
       y: results.map(({model}) => model),
@@ -68,14 +68,14 @@
       texttemplate: '%{x:.2f}%',
       textposition: 'inside',
       constraintext: 'none',
-      insidetextanchor: anchor,
+      insidetextanchor: 'middle',
       insidetextfont: {color: '#fff', size: 12},
       hovertemplate: '<b>%{y}</b><br>%{x:.2f}%<br>%{customdata}<extra></extra>',
     });
 
     const chartColor = () => getComputedStyle(chart).color;
     const localTrace = {
-      ...bars(local, '#0f766e', 'middle'),
+      ...bars(local, '#0f766e'),
       error_x: {
         symmetric: false, color: chartColor(), thickness: 2, width: 6,
         array: local.map(({score, max}) => max - score),
@@ -110,7 +110,7 @@
       },
     };
 
-    const plotReady = Plotly.newPlot(chart, [bars(published, '#596579', 'end'), localTrace], layout,
+    const plotReady = Plotly.newPlot(chart, [bars(published, '#596579'), localTrace], layout,
       {responsive: true, displayModeBar: false}).then(() => {
         document.getElementById('fallback').hidden = true;
       });
