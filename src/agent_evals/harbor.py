@@ -96,8 +96,8 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     agent = protocol.get("agent", DEFAULT_AGENT)
     if agent == "codex":
         tooling = Path(tasks_root).resolve().parent / "tooling"
-        prefix = ["env", f"PYTHONPATH={tooling}"]
-        agent_class = "locked_codex:LockedCodex"
+        prefix = ["env", f"PYTHONPATH={PACKAGE_DIR.parent}:{tooling}"]
+        agent_class = "agent_evals.codex_agent:ArchiveCodex"
         agent_args = [
             "--ak", f"config={tooling / 'configs' / 'codex_config.toml'}",
             "--api-key-name", "MSWEA_API_KEY",

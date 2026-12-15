@@ -38,8 +38,9 @@ make render RUN="$RUN" AGENT=codex
 The CLI equivalent is `--agent codex` on `scripts/render_commands.py`. Use
 separate run IDs when comparing agents.
 
-The Codex option uses `locked_codex:LockedCodex` from the pinned Scale checkout.
-Harbor loads it from `tooling/` beside `protocol.tasks_root`. The wrapper
+Both agents use the same [Ubuntu package sources](runner-setup.md#ubuntu-package-sources)
+during installation. The Codex adapter inherits `locked_codex:LockedCodex`
+from `tooling/` beside `protocol.tasks_root` in the pinned Scale checkout. The wrapper
 installs the checksum-pinned Codex CLI (0.155.1 at the configured checkout) and
 uses the model config's `base_url` and `reasoning_effort`. The endpoint must
 serve the Responses API. Both agents use `MSWEA_API_KEY` from the configured

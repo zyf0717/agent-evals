@@ -12,7 +12,23 @@ from harbor.agents.options import AgentOptions
 _REPO = 'repo=$(git -C /app rev-parse --show-toplevel 2>/dev/null || git -C /testbed rev-parse --show-toplevel); cd "$repo"; '
 
 
-class PatchCapturingMiniSweAgent(MiniSweAgent):
+class UbuntuArchiveMixin:
+    """Use Ubuntu's public archive in task images pinned to the US West EC2 mirror."""
+
+    async def install(self, environment):
+        await self.exec_as_root(environment, command=r"""
+set -e
+for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [ -f "$source" ] || continue
+    if grep -Fq '://us-west-2.ec2.archive.ubuntu.com/' "$source"; then
+        sed -i 's|://us-west-2\.ec2\.archive\.ubuntu\.com/|://archive.ubuntu.com/|g' "$source"
+    fi
+done
+""")
+        await super().install(environment)
+
+
+class PatchCapturingMiniSweAgent(UbuntuArchiveMixin, MiniSweAgent):
     async def run(self, instruction, environment, context):
         base = None
         try:

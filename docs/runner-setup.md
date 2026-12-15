@@ -25,6 +25,14 @@ directory before editing them.
 Use your host's config paths when following the [quick start](../README.md#quick-start).
 The commands that use each config are listed under [run options](running.md#select-tasks-and-configs).
 
+## Ubuntu package sources
+
+Some task images point to `us-west-2.ec2.archive.ubuntu.com`, which can time
+out during setup outside AWS US West. Before installing mini-swe-agent or
+Codex, the runner replaces that host with `archive.ubuntu.com` in the trial
+container's APT sources. Other mirrors, the host's APT configuration and
+the original Docker image stay unchanged. No Harbor patch is needed for this.
+
 ## Local Docker runner on GTi13
 
 The GTi13 setup also uses `socat`. The machine-specific bench config in
