@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 
 import _bootstrap  # noqa: F401
 from scripts.hard51_charts import worker_timeline as chart
-from scripts.hard51_charts.timeline_output import PALETTE
+from scripts.hard51_charts.timeline_output import PHASE_COLORS
 
 
 def iso(seconds):
@@ -35,9 +35,12 @@ class WorkerTimelineTests(unittest.TestCase):
             self.assertNotIn("</title><script>", page)
             self.assertIn("hard51Theme", page)
             self.assertNotIn("<script src=", page)
-            self.assertIn("--setup: light-dark(", page)
+            self.assertIn("--paper: light-dark(", page)
             svg = ET.fromstring(page[page.index("<svg "):page.index("</svg>") + 6])
-            bars = svg.findall(".//{*}rect[@fill='var(--setup)'][{*}title]")
+            fills = {rect.get("fill") for rect in svg.findall(".//{*}rect")}
+            for key in ("inference", "queue", "other", "verifier", "idle", "retry"):
+                self.assertIn(PHASE_COLORS[key], fills)
+            bars = svg.findall(f".//{{*}}rect[@fill='{PHASE_COLORS['setup']}'][{{*}}title]")
             self.assertEqual(len(bars), 3)  # Agent setup and both runner gaps
 
     def test_slots_use_runner_clock_and_reject_excess_overlap(self):
@@ -85,7 +88,7 @@ class WorkerTimelineTests(unittest.TestCase):
             first = labels.index("Worker 1")
             self.assertEqual(labels[first + 1:first + 6], ["40.0%", "—", "—", "—", "0.0%"])
             self.assertEqual(labels.count("—"), 6)  # Both agent phases lack request timings
-            bars = svg.findall(f".//{{*}}rect[@fill='{PALETTE['unknown'][0]}'][{{*}}title]")
+            bars = svg.findall(f".//{{*}}rect[@fill='{PHASE_COLORS['unknown']}'][{{*}}title]")
             self.assertEqual(len(bars), 2)
             self.assertEqual(bars[0].get("width"), bars[1].get("width"))
             self.assertAlmostEqual(float(bars[0].get("x")) - float(bars[1].get("x")),
