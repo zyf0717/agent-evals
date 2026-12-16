@@ -19,19 +19,17 @@ from agent_evals.metrics import Trial, read_trials, runner_windows
 from scripts.hard51_charts.timeline_requests import Request, read_requests
 
 PHASES = {
-    "environment_setup": ("Environment", "#98d9cd"),
-    "agent_setup": ("Agent setup", "#15968e"),
-    "queue": ("LLM queue", "#afa0d7"),
-    "inference": ("LLM running", "#093b5b"),
-    "other": ("Other agent", "#57b8c1"),
-    "agent_execution": ("Unsplit agent", "#596d95"),
+    "setup": ("Setup", "#15968e"),
+    "queue": ("Queue", "#afa0d7"),
+    "inference": ("Inference", "#093b5b"),
+    "other": ("Tools", "#92dace"),
     "verifier": ("Verification", "#e2a54a"),
-    "runner": ("Runner", "#8199ae"),
     "idle": ("Idle", "#e9eff2"),
     "unknown": ("Unmeasured", "#d8c5b1"),
 }
+SETUP = {"environment_setup": "Environment", "agent_setup": "Agent setup", "runner": "Runner overhead"}
 INK, MUTED, TEAL, RETRY = "#102e42", "#435f6d", "#10737a", "#ce692a"
-WIDTH, LEFT, RIGHT = 1560, 142, 966
+WIDTH, LEFT, RIGHT = 1560, 142, 1060
 
 
 class Attempt(NamedTuple):
@@ -173,26 +171,20 @@ def render(waves, label):
     text(34, 34, label, 14, TEAL, 700)
     text(34, 75, title, 30, INK, 700)
     text(34, 105, "Elapsed time from first dispatch · Percentages show each phase’s share of wall time", 15, MUTED)
-    x = 34
-    for name, color in PHASES.values():
-        rect(x, 131, 18, 13, color)
-        text(x + 26, 143, name, 14)
-        x += 57 + 8 * len(name)
-    rect(x, 139, 21, 4, RETRY)
-    text(x + 29, 143, "Retry", 14, RETRY, 700)
-
     longest = max(w.wall for w in waves)
     scale = (RIGHT - LEFT) / longest
     marks = [(LEFT + s * scale, tick) for s, tick in ticks(longest)]
     text(34, 185, "Worker", weight=700)
     for x, tick in marks:
         text(x, 185, tick, 13, MUTED, anchor="middle")
-    columns = (("Setup", 1050), ("Queue", 1128), ("LLM", 1205), ("Other", 1283),
-               ("Verify", 1360), ("Runner", 1445), ("Idle", 1525))
-    for name, x in columns:
+    columns = (("setup", 1150), ("queue", 1240), ("inference", 1355), ("other", 1440), ("verifier", 1525))
+    for key, x in columns:
+        name = "Verify" if key == "verifier" else PHASES[key][0]
         text(x, 185, name, weight=700, anchor="end")
 
     y = 200
+    unmeasured = False
+    has_estimates = False
     for wave in waves:
         attempts = [a for lane in wave.lanes for a in lane]
         retries = sum(a.number > 1 for a in attempts)
@@ -203,6 +195,7 @@ def render(waves, label):
         if any(not a.trial.completed for a in attempts):
             details += " · In progress"
         estimated = any(rows[0].queued is None for rows in wave.requests.values())
+        has_estimates |= estimated
         text(34, y + 19, f"C{len(wave.lanes)}" + (" *" if estimated else ""), 17, TEAL, 700)
         text(80, y + 19, duration(wave.wall), 15, INK, 700)
         text(220, y + 19, details, 14, MUTED)
@@ -217,8 +210,10 @@ def render(waves, label):
                 start, end = trial.window
                 task = f"{trial.key} · attempt {number}"
                 for phase, lo, hi in phases(trial, wave.requests.get(trial)):
-                    name, color = PHASES[phase]
-                    totals[phase] += hi - lo
+                    key = "setup" if phase in SETUP else phase
+                    totals[key] += hi - lo
+                    name, color = PHASES["unknown" if key == "agent_execution" else key]
+                    name = SETUP.get(phase, name)
                     tip = f"{task} · {name} · +{duration(lo - wave.start)} · {hi - lo:.2f}s"
                     rect(LEFT + (lo - wave.start) * scale, y, (hi - lo) * scale, 26, color, tip)
                 if number > 1:
@@ -228,26 +223,37 @@ def render(waves, label):
             for x, _ in marks[1:]:
                 if x < LEFT + wave.wall * scale:
                     rect(x, y, 1, 26, "white")
-            times = (totals["environment_setup"] + totals["agent_setup"], totals["queue"],
-                     totals["inference"], totals["other"], totals["verifier"], totals["runner"],
-                     max(0, wave.wall - totals.total()))
-            for (name, x), seconds in zip(columns, times, strict=True):
-                value = f"{100 * seconds / wave.wall:.1f}%"
-                if (totals["unknown"] and name != "Idle" or estimated and name == "Queue"
-                        or totals["agent_execution"] and name in ("Queue", "LLM", "Other")):
+            if totals["unknown"] or totals["agent_execution"]:
+                unmeasured = True
+            for key, x in columns:
+                value = f"{100 * totals[key] / wave.wall:.1f}%"
+                if (totals["unknown"] or estimated and key == "queue"
+                        or totals["agent_execution"] and key in ("queue", "inference", "other")):
                     value = "—"
-                text(x, y + 18, value, 14, INK if name == "LLM" else MUTED,
-                     700 if name == "LLM" else 400, "end")
+                text(x, y + 18, value, 14, INK if key == "inference" else MUTED,
+                     700 if key == "inference" else 400, "end")
             y += 37
         y += 24
 
+    x = 34
+    for key, (name, color) in PHASES.items():
+        if key == "unknown" and not unmeasured:
+            continue
+        rect(x, 131, 18, 13, color)
+        text(x + 26, 143, name, 14)
+        x += 68 + 8 * len(name)
+    rect(x, 139, 21, 4, RETRY)
+    text(x + 29, 143, "Retry", 14, RETRY, 700)
+
     text(34, y, "Worker slots are inferred from dispatch and finish times. "
-         "Setup includes environment and agent setup.", 13, MUTED)
-    text(34, y + 21, "Queue runs from submission to admission. LLM runs from admission to completion. "
-         "Other covers tools and time between requests.", 13, MUTED)
-    if any(rows[0].queued is None for wave in waves for rows in wave.requests.values()):
-        text(34, y + 42, "* Trajectory timings estimate inference only. Queue time stays in Other. "
-             "A dash means the split is unavailable.", 13, MUTED)
+         "Setup includes environment setup, agent setup and runner overhead. Pale gaps show idle time.", 13, MUTED)
+    text(34, y + 21, "Queue runs from submission to admission. Inference runs from admission to completion. "
+         "Tools covers tool calls, client processing and gaps between requests.", 13, MUTED)
+    if has_estimates or unmeasured:
+        note = "A dash marks an unavailable percentage."
+        if has_estimates:
+            note += "  * Inference is estimated from trajectories. Queue time cannot be separated from Tools."
+        text(34, y + 42, note, 13, MUTED)
     ET.indent(svg)
     return ET.tostring(svg, encoding="unicode") + "\n"
 

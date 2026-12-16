@@ -55,7 +55,7 @@ class WorkerTimelineTests(unittest.TestCase):
     def test_comparison_retains_failed_setup_retry_and_idle_gap_on_same_scale(self):
         with TemporaryDirectory() as tmp:
             base, retry, other, out = [Path(tmp) / name for name in ("base", "retry", "other", "chart.svg")]
-            attempt(base, 0, 3, agent_setup=(1, 3))
+            attempt(base, 0, 3, environment_setup=(0, 1), agent_setup=(1, 3))
             attempt(retry, 5, 10, agent_execution=(5, 9))
             attempt(other, 100, 120, agent_execution=(100, 104))
             chart.main(["--run", "1", str(base), str(retry), "--run", "2", str(other),
@@ -64,9 +64,12 @@ class WorkerTimelineTests(unittest.TestCase):
             labels = [t.text for t in svg.findall(".//{*}text")]
             self.assertIn("A & B", labels)
             self.assertTrue(any("2 attempts · 1 retry" in label for label in labels))
+            self.assertEqual(labels.count("Unmeasured"), 1)
+            self.assertEqual(labels.count("Idle"), 1)  # Legend only
+            first = labels.index("Worker 1")
+            self.assertEqual(labels[first + 1:first + 6], ["40.0%", "—", "—", "—", "0.0%"])
             self.assertEqual(labels.count("—"), 6)  # Both agent phases lack request timings
-            self.assertIn("100.0%", labels)  # Unused second slot
-            bars = svg.findall(f".//{{*}}rect[@fill='{chart.PHASES['agent_execution'][1]}'][{{*}}title]")
+            bars = svg.findall(f".//{{*}}rect[@fill='{chart.PHASES['unknown'][1]}'][{{*}}title]")
             self.assertEqual(len(bars), 2)
             self.assertEqual(bars[0].get("width"), bars[1].get("width"))
             self.assertAlmostEqual(float(bars[0].get("x")) - float(bars[1].get("x")),
@@ -82,7 +85,9 @@ class WorkerTimelineTests(unittest.TestCase):
                 chart.read_wave(1, [run])
             wave = chart.read_wave(1, [run], as_of=11)
             self.assertEqual(list(chart.phases(wave.lanes[0][0].trial)), [("unknown", 1, 11)])
-            self.assertIn("In progress", chart.render([wave], "test"))
+            svg = chart.render([wave], "test")
+            self.assertIn("In progress", svg)
+            self.assertEqual(svg.count("—"), 5)
 
     def test_queue_and_execution_match_individual_workers_across_retry_recorders(self):
         with TemporaryDirectory() as tmp:
@@ -113,6 +118,13 @@ class WorkerTimelineTests(unittest.TestCase):
                 ("runner", 0, 1), ("other", 1, 4), ("queue", 4, 9), ("inference", 9, 11),
                 ("other", 11, 19), ("runner", 19, 20),
             ])
+            svg = ET.fromstring(chart.render([wave], "test"))
+            labels = [t.text for t in svg.findall(".//{*}text")]
+            self.assertNotIn("Unmeasured", labels)
+            header = labels.index("Setup")
+            self.assertEqual(labels[header:header + 5], ["Setup", "Queue", "Inference", "Tools", "Verify"])
+            second = labels.index("Worker 2")
+            self.assertEqual(labels[second + 1:second + 6], ["10.0%", "25.0%", "10.0%", "55.0%", "0.0%"])
             (retry / "native-events.jsonl").write_text("")
             (base / "native-events.jsonl").write_text("")
             with self.assertRaisesRegex(ValueError, "incomplete Strata"):
