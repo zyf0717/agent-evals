@@ -84,6 +84,8 @@ def main(argv=None):
             old, new = previous[0], commands[0]
             if old[old.index("-a") + 1] != new[new.index("-a") + 1]:
                 raise harbor.BuilderError("use a new run ID to switch agents after trials exist")
+            if any(arg.startswith("MINI_SWE_LOCK_SHA256=") for arg in set(old) ^ set(new)):
+                raise harbor.BuilderError("use a new run ID to change the agent bundle after trials exist")
         for e, argv in zip(entries, commands, strict=True):
             jobs_dir = f"{jobs_root.rstrip('/')}/{e['output_dir']}"
             image = ""

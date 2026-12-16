@@ -2,6 +2,7 @@
 -> synthetic harbor trial results -> collect. Everything under a tmpdir,
 subprocesses only, zero network."""
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -168,6 +169,44 @@ class TestOfflineRunFlow(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
                 self.assertIn(message, r.stderr)
                 self.assertEqual(out.read_text(), "# reviewed commands\n")
+
+    def test_render_keeps_one_bundle_lock_per_run(self):
+        self.run_dir.mkdir(parents=True)
+        path = self.run_dir / "manifest.jsonl"
+        manifest.write_manifest(manifest.build_manifest(["task"], 1, self.run_id), path)
+        out = self.run_dir / "run_commands.sh"
+        args = ("render_commands.py", "--model-config", self.model_cfg, "--bench-config",
+                self.bench_cfg, "--manifest", path, "--receipt", self.receipt, "--out", out)
+        bench = json.loads(self.bench_cfg.read_text())
+        bundle = self.tmp / "bundle"
+        bench["protocol"].update(mini_swe_bundle=str(bundle), extra_docker_compose="relay.json")
+        self.bench_cfg.write_text(json.dumps(bench))
+        for libc in ("glibc", "musl"):
+            launcher = bundle / libc / "venv/bin/mini-swe-agent"
+            launcher.parent.mkdir(parents=True)
+            launcher.touch()
+        (bundle / "setup.sh").touch()
+        lock = bundle / "requirements.txt"
+        lock.write_text("mini-swe-agent==2.4.6\n")
+        first = run_script(*args, cwd=self.tmp)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        argv, = harbor.read_run_commands(out)
+        self.assertIn("skip_install=true", argv)
+        self.assertIn(f"MINI_SWE_LOCK_SHA256={hashlib.sha256(lock.read_bytes()).hexdigest()}", argv)
+        self.assertIn("LITELLM_LOCAL_MODEL_COST_MAP=True", argv)
+        self.assertFalse(any(arg.startswith("UV_CONSTRAINT=") for arg in argv))
+        self.assertIn("relay.json", argv)
+        self.assertEqual(json.loads(argv[argv.index("--mounts") + 1]), [
+            {"type": "bind", "source": str(bundle), "target": "/opt/mini-swe", "read_only": True},
+        ])
+
+        original = out.read_bytes()
+        (self.run_dir / "jobs").mkdir()
+        lock.write_text("mini-swe-agent==2.4.6\nother==1.0\n")
+        changed = run_script(*args, cwd=self.tmp)
+        self.assertEqual(changed.returncode, 2)
+        self.assertIn("change the agent bundle", changed.stderr)
+        self.assertEqual(out.read_bytes(), original)
 
     def test_codex_render_and_agent_change_after_trials_exist(self):
         m = run_script("build_manifest.py",

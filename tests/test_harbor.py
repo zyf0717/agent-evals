@@ -77,6 +77,22 @@ class TestBuildRunCommand(unittest.TestCase):
         self.assertEqual(argv[argv.index("--extra-docker-compose") + 1], "runs/relay.json")
         self.assertEqual(argv[argv.index("--allow-agent-host") + 1], "192.0.2.1")
 
+    def test_invalid_bundle_never_falls_back_to_an_online_install(self):
+        cfg = bench_cfg()
+        protocol = cfg["protocol"]
+        protocol["uv_constraint"] = {"host_path": "/pin", "container_path": "/etc/pin"}
+        online = harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
+        self.assertIn("UV_CONSTRAINT=/etc/pin", online)
+        self.assertNotIn("skip_install=true", online)
+        with tempfile.TemporaryDirectory() as directory:
+            protocol["mini_swe_bundle"] = directory
+            with self.assertRaisesRegex(harbor.BuilderError, "incomplete"):
+                harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
+            protocol["agent"] = "codex"
+            codex = harbor.build_run_command(ENTRY, model_cfg(), cfg, JOBS_ROOT)
+            self.assertNotIn("--mounts", codex)
+            self.assertNotIn("skip_install=true", codex)
+
     def test_memory_override_applies_to_the_configured_task_only(self):
         cfg = bench_cfg()
         cfg["protocol"]["task_memory_mb"] = {ENTRY["task_id"]: 8192}

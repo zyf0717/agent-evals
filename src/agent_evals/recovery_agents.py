@@ -10,6 +10,7 @@ from harbor.agents.options import AgentOptions
 
 
 _REPO = 'repo=$(git -C /app rev-parse --show-toplevel 2>/dev/null || git -C /testbed rev-parse --show-toplevel); cd "$repo"; '
+_BUNDLE_PYTHON = '"$HOME/.local/mini-swe-venv/bin/python" -I -c '
 
 
 class UbuntuArchiveMixin:
@@ -29,6 +30,21 @@ done
 
 
 class PatchCapturingMiniSweAgent(UbuntuArchiveMixin, MiniSweAgent):
+    def get_version_command(self):
+        if self.options.skip_install:
+            # Harbor normally queries the uv tool registry. The bundle uses a venv.
+            return _BUNDLE_PYTHON + shlex.quote(
+                "from importlib.metadata import version; print(version('mini-swe-agent'))"
+            )
+        return super().get_version_command()
+
+    async def setup(self, environment):
+        if self.options.skip_install:
+            await self.exec_as_agent(environment, command="bash /opt/mini-swe/setup.sh")
+        await super().setup(environment)
+        if self.options.skip_install and self.version() != self.options.version:
+            raise RuntimeError(f"Expected mini-swe-agent {self.options.version}, found {self.version()}")
+
     async def run(self, instruction, environment, context):
         base = None
         try:
@@ -83,12 +99,15 @@ class CaptureMiniSweAgent(PatchCapturingMiniSweAgent):
 
     async def setup(self, environment):
         await super().setup(environment)
-        await self.exec_as_agent(
-            environment,
-            command="curl -fsS --retry 3 --retry-connrefused --max-time 4 "
-                    "http://127.0.0.1:1234/health >/dev/null",
-            timeout_sec=30,
-        )
+        # Some task images only acquire curl during Harbor's online install.
+        if self.options.skip_install:
+            command = _BUNDLE_PYTHON + shlex.quote(
+                "import urllib.request; urllib.request.urlopen('http://127.0.0.1:1234/health', timeout=4)"
+            )
+        else:
+            command = ("curl -fsS --retry 3 --retry-connrefused --max-time 4 "
+                       "http://127.0.0.1:1234/health >/dev/null")
+        await self.exec_as_agent(environment, command=command, timeout_sec=30)
 
     async def exec_as_agent(self, environment, command, **kwargs):
         if "mini-swe-agent --yolo" in command:

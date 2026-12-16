@@ -29,7 +29,9 @@ def inspect_receipt(model, original):
     return live
 
 
-def write_overlay(output, relay_image, socket):
+def write_overlay(output, relay_image, socket, *, offline=False):
+    if offline:
+        return model_relay.write_overlay(output / "model-compose.json", relay_image, socket)
     constraints = output / "constraints.txt"
     constraints.write_text("litellm==1.108.18\n")
     target = "/etc/harbor-recovery/constraints.txt"
@@ -109,6 +111,7 @@ def run_task(row, entry, output, model, bench, overlay):
     attempt_dir = output / "attempts" / trial
     attempt_protocol = {**protocol, "agent": config.DEFAULT_AGENT,
                         "allow_agent_host": model_relay.LOOPBACK,
+                        "extra_docker_compose": str(overlay),
                         "task_memory_mb": {task_id: memory},
                         "agent_timeout_multiplier": (budget + 90) / spec["agent"]["timeout_sec"]}
     args = harbor.build_run_command(entry, {**model, "base_url": model_relay.BASE_URL},
@@ -116,9 +119,9 @@ def run_task(row, entry, output, model, bench, overlay):
     args[args.index("-a") + 1] = "recovery_agents:CaptureMiniSweAgent"
     jobs_index = args.index("--jobs-dir")
     del args[jobs_index:jobs_index + 2]
-    args += ["--disable-verification", "--extra-docker-compose", str(overlay),
-             "--ak", f"agent_budget={budget}", "--artifact",
-             "/root/.local/share/uv/tools/mini-swe-agent/uv-receipt.toml"]
+    receipt = (f"{harbor.MINI_SWE_ROOT}/requirements.txt" if "mini_swe_bundle" in protocol
+               else "/root/.local/share/uv/tools/mini-swe-agent/uv-receipt.toml")
+    args += ["--disable-verification", "--ak", f"agent_budget={budget}", "--artifact", receipt]
     if row.get("serial_go"):
         flags = spec["agent"].get("env", {}).get("GOFLAGS", "")
         args += ["--ae", "GOFLAGS=" + f"{flags} -p=1".strip()]
@@ -183,7 +186,7 @@ def main(argv=None, *, workspace=None):
     save(output / "plan.json", tasks)
     save(output / "receipt.json", receipt)
     with model_relay.listen(model_relay.BASE_URL) as socket:
-        overlay = write_overlay(output, args.relay_image, socket)
+        overlay = write_overlay(output, args.relay_image, socket, offline="mini_swe_bundle" in bench["protocol"])
         run_serial(tasks, entries, output, model, bench, overlay)
 
 

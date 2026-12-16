@@ -15,7 +15,8 @@ directory before editing them.
    the [benchmark config](../configs/swe-bench-pro-v2.json).
 2. Set `protocol.env_file` to an env file with `MSWEA_API_KEY` for the endpoint.
    The GTi13 endpoint uses `MSWEA_API_KEY=dummy` in `runs/mini-swe.env`.
-3. Put `litellm==1.108.18` in `~/pins/litellm.txt` and point
+3. Use the [offline agent bundle](#offline-mini-swe-agent) or put
+   `litellm==1.108.18` in `~/pins/litellm.txt` and point
    `protocol.uv_constraint.host_path` at it. Harbor mounts that file into each
    trial to pin mini-swe-agent's LiteLLM install.
 4. Set the model config's `base_url` to the endpoint. For a direct connection,
@@ -32,6 +33,43 @@ out during setup outside AWS US West. Before installing mini-swe-agent or
 Codex, the runner replaces that host with `archive.ubuntu.com` in the trial
 container's APT sources. Other mirrors, the host's APT configuration and
 the original Docker image stay unchanged. No Harbor patch is needed for this.
+
+## Offline mini-swe-agent
+
+Build once on a Linux x86-64 Docker host with internet access, `curl` and
+`unzip`. The builder needs a new output path. It installs standalone CPython
+3.12.16, mini-swe-agent 2.4.6 and LiteLLM 1.108.18 for both glibc and Alpine
+Linux (musl). Both runtimes use the same [locked package versions](../configs/mini-swe-agent-linux-x86_64.txt)
+with separate hashes for platform-specific wheels.
+
+Set `LOCAL_TASK_IMAGE` to an already pulled task image. The check runs the
+same setup script as Harbor and imports the agent dependencies with Docker
+networking disabled. It does not contact the model or run the verifier.
+
+```sh
+bundle="$HOME/.local/share/agent-evals/mini-swe-2.4.6-linux-x86_64"
+scripts/build_mini_swe_bundle.sh "$bundle"
+scripts/check_mini_swe_bundle.sh "$bundle" "$LOCAL_TASK_IMAGE"
+```
+
+Use the same directory for every worker count. In the benchmark config for
+`make render`, add the absolute path to the existing `protocol` object.
+
+```json
+"mini_swe_bundle": "/home/yifei/.local/share/agent-evals/mini-swe-2.4.6-linux-x86_64"
+```
+
+The bundle takes precedence over `uv_constraint` for mini-swe-agent. Harbor
+mounts it read-only at `/opt/mini-swe` and uses `skip_install=true`. Setup
+checks the agent version and the rendered SHA-256 of `requirements.txt`,
+then links only the agent CLI into `~/.local/bin`. LiteLLM uses its local
+cost map. A missing or incompatible bundle fails without an online fallback.
+Omit the field for Harbor's usual installation. Codex ignores it.
+
+Use a new run ID for each wave and record the bundle lock digest when
+reporting results. Skipping installation also skips Harbor's system package
+installs, so tools such as `curl` may differ from online runs. Task image
+pulls, the model relay and verification are separate from agent setup.
 
 ## Local Docker runner on GTi13
 
