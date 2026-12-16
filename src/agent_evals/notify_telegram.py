@@ -44,6 +44,45 @@ def task_name(task_id):
     return f"{match[1]} {match[2]}" if match else name
 
 
+def is_replay(run):
+    return optional_snapshot(run, "run.json").get("agent") == "recovery_agents:ExactReplayAgent"
+
+
+def replay_message(run, label, total):
+    inputs = read_json(run / "inputs.json")
+    reviews = reviewed_attempts(run)
+    rows = [apply_review(run, row, reviews) for row in read_jsonl(run / "attempts.jsonl")]
+    if (len(rows) != total or len({row["task_id"] for row in rows}) != total
+            or {attempt_key(row) for row in rows} != inputs.keys()):
+        raise ValueError("expected one complete replay set matching inputs.json")
+
+    original, replay = Counter(), Counter()
+    lost, gained, unscored = [], [], []
+    for row in rows:
+        before = inputs[attempt_key(row)]["source_reward"]
+        after = harbor.recorded_reward(row)
+        original[before] += 1
+        replay[after] += 1
+        if before is None or after is None:
+            unscored.append(task_name(row["task_id"]))
+        elif before != after:
+            changes = lost if before else gained
+            changes.append(task_name(row["task_id"]))
+
+    lines = [label]
+    for title, counts in (("In-run", original), ("Replay", replay)):
+        line = f"{title} · {counts[1]}/{total} passed · {counts[0]} failed"
+        if counts[None]:
+            line += f" · {counts[None]} unscored"
+        lines.append(line)
+    if not lost and not gained:
+        lines.append("No flips")
+    for direction, tasks in (("Pass → fail", lost), ("Fail → pass", gained), ("Unscored", unscored)):
+        if tasks:
+            lines.append(f"{direction} ({len(tasks)}) · {', '.join(sorted(tasks))}")
+    return "\n".join(lines)
+
+
 def task_metrics(run, row):
     if not row.get("result_path"):
         return None, None, []
@@ -284,10 +323,13 @@ def checkpoint(path, offset, *, early_exit=False):
 def watch(run, state, label, total, deliver, active=None):
     journal = run / "attempts.jsonl"
     results = run / "results.json"
+    replay = is_replay(run)
     saved = read_json(state) if state.is_file() else {"offset": 0}
     offset = saved["offset"]
 
     def early_exit(count):
+        if replay:
+            return
         if not saved.get("early_exit") or offset != saved["offset"]:
             deliver(f"{label} · RUN ENDED EARLY\n{count}/{total} attempts recorded.")
             checkpoint(state, offset, early_exit=True)
@@ -312,8 +354,13 @@ def watch(run, state, label, total, deliver, active=None):
             while (line := stream.readline()).endswith(b"\n"):
                 row = apply_review(run, json.loads(line), reviews)
                 counts[outcome(row)] += 1
-                if not row.get("reused"):
-                    delivery = deliver(message(run, label, total, row, counts))
+                text = None
+                if replay and counts.total() == total:
+                    text = replay_message(run, label, total)
+                elif not replay and not row.get("reused"):
+                    text = message(run, label, total, row, counts)
+                if text:
+                    delivery = deliver(text)
                     print(f"Attempt {counts.total()}: Telegram acknowledged ({delivery}).", flush=True)
                 offset = stream.tell()
                 checkpoint(state, offset)
@@ -327,6 +374,8 @@ def watch(run, state, label, total, deliver, active=None):
 
 
 def preview(run, label, total):
+    if is_replay(run):
+        return replay_message(run, label, total)
     reviews = reviewed_attempts(run)
     counts = Counter()
     latest = None
@@ -349,7 +398,7 @@ def main(argv=None):
     parser.add_argument("--unit", help="watch the runner's user systemd unit (default from run.json)")
     parser.add_argument("--parent-pid", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--label", help="override the run label in alerts")
-    parser.add_argument("--preview", action="store_true", help="print the latest trial alert locally")
+    parser.add_argument("--preview", action="store_true", help="print the latest trial alert or replay summary locally")
     args = parser.parse_args(argv)
     if not args.preview and not args.settings:
         parser.error("--settings is required for Telegram delivery")

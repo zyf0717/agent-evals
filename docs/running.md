@@ -292,7 +292,8 @@ timeouts, rate limits and server errors with backoff from 5 to 60 seconds.
 Other HTTP 4xx responses, including credential or permission failures,
 stop the observer. The benchmark continues in either case.
 
-A local preview uses the most recent newly executed trial and needs no credentials.
+A local preview shows the latest trial alert or completed replay summary
+and needs no credentials.
 
 ```bash
 uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
@@ -302,6 +303,13 @@ Alerts show the verdict, wall time, generated tokens, active decode speed, and
 running score. Concurrent alerts show the worker count. They include queue
 time and p95 when Strata telemetry matches every recorded request for the
 trial.
+
+For independent verification, run one source set at a time in separate run
+directories. A wave with `"agent": "recovery_agents:ExactReplayAgent"` in
+`run.json` sends one comparison when the last manifest task finishes.
+`inputs.json` maps each `<task_id>/t<n>` to its in-run `source_reward`.
+The summary shows both scores and lists pass → fail and fail → pass tasks.
+Unscored tasks appear separately and never count as flips.
 
 After fixing credentials, restart delivery with the same settings file and
 checkpoint. Stop any existing observer first.

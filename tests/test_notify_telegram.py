@@ -155,6 +155,35 @@ class NotifyTelegramTests(unittest.TestCase):
             notify_telegram.watch(self.run, state, "HARD-51", 3, deliver, active=lambda: False)
         deliver.assert_called_once_with("HARD-51 · RUN ENDED EARLY\n0/3 attempts recorded.")
 
+    def test_replay_sends_one_comparison_after_all_tasks_and_resumes_without_duplicates(self):
+        (self.run / "run.json").write_text('{"agent":"recovery_agents:ExactReplayAgent"}')
+        rows = [
+            {"task_id": "lost", "trial": 4, "reward": 0},
+            {"task_id": "gained", "trial": 4, "reward": 1},
+            {"task_id": "timeout", "trial": 4, "reward": 0, "status": "infra_error"},
+            {"task_id": "same", "trial": 4, "reward": 1},
+        ]
+        inputs = {notify_telegram.attempt_key(row): {"source_reward": before}
+                  for row, before in zip(rows, (1, 0, 1, 1), strict=True)}
+        (self.run / "inputs.json").write_text(json.dumps(inputs))
+        journal = self.run / "attempts.jsonl"
+        write_rows(journal, rows[:-1])
+        state = self.run / "progress.json"
+        deliver = Mock(return_value=77)
+
+        notify_telegram.watch(self.run, state, "C4", 4, deliver, active=lambda: False)
+        deliver.assert_not_called()
+        write_rows(journal, rows)
+        (self.run / "results.json").touch()
+        notify_telegram.watch(self.run, state, "C4", 4, deliver)
+        notify_telegram.watch(self.run, state, "C4", 4, deliver)
+        expected = "\n".join((
+            "C4", "In-run · 3/4 passed · 1 failed", "Replay · 2/4 passed · 1 failed · 1 unscored",
+            "Pass → fail (1) · lost", "Fail → pass (1) · gained", "Unscored (1) · timeout",
+        ))
+        deliver.assert_called_once_with(expected)
+        self.assertEqual(notify_telegram.preview(self.run, "C4", 4), expected)
+
     def test_automatic_observer_requires_local_settings_only(self):
         settings = self.run / ".local/state/agent-evals/telegram/default.json"
         settings.parent.mkdir(parents=True)
