@@ -191,6 +191,9 @@ alongside the chart using PyGObject and GdkPixbuf's SVG loader.
 
 Each wave starts at its first dispatch and shares the same time scale. Hover
 over a segment to see the task, attempt, phase, offset and duration.
+The worker legend runs from highest to lowest contrast in both themes,
+starting with Inference, then Queue, Tools, Setup, Verification and Idle.
+Each shade identifies a phase. Segment width shows elapsed time.
 
 The journal omits thread IDs, so each dispatch takes the earliest free
 worker slot. Orange underlines mark retries of the same task and trial.

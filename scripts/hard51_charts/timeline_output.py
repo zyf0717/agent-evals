@@ -16,18 +16,15 @@ PALETTE = {
     "grid": ("#e3ebef", "#314454"),
     "tick": ("#a0b8bc", "#829baa"),
     "rule": ("#d9e5e8", "#385063"),
-}
-
-# Worker phases keep their identity across themes and exports.
-PHASE_COLORS = {
-    "setup": "#9eb1c4",
-    "queue": "#f1a326",
-    "inference": "#106fff",
-    "other": "#3eb495",
-    "verifier": "#b39acf",
-    "idle": "#cfd8df",
-    "unknown": "#b7a898",
-    "retry": "#d35b16",
+    # Discrete steps from strongest to weakest contrast against the page.
+    "inference": ("#151854", "#deffca"),
+    "queue": ("#3065d9", "#45d1ba"),
+    "other": ("#18a5a1", "#198bc0"),
+    "setup": ("#8fd4be", "#415c9b"),
+    "verifier": ("#c8e8da", "#37436b"),
+    "idle": ("#edf2f5", "#233141"),
+    "unknown": ("#cbbba7", "#917f6b"),
+    "retry": ("#b75210", "#ff9853"),
 }
 
 
@@ -61,8 +58,6 @@ class Canvas:
             if isinstance(fill, tuple):  # Continuous heatmap
                 light, dark = fill
                 color = f"light-dark({light}, {dark})" if inline else light
-            elif fill in PHASE_COLORS:
-                color = PHASE_COLORS[fill]
             else:
                 color = f"var(--{fill})" if inline else PALETTE[fill][0]
             node.set("fill", color)

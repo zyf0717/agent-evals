@@ -19,10 +19,10 @@ from scripts.hard51_charts.timeline_output import Canvas, output_path
 from scripts.hard51_charts.timeline_requests import Request, read_requests
 
 PHASES = {
-    "setup": "Setup",
-    "queue": "Queue",
     "inference": "Inference",
+    "queue": "Queue",
     "other": "Tools",
+    "setup": "Setup",
     "verifier": "Verification",
     "idle": "Idle",
     "unknown": "Unmeasured",
@@ -157,7 +157,7 @@ def render(waves, label):
     text(34, 185, "Worker", weight=700)
     for x, tick in marks:
         text(x, 185, tick, 13, "muted", anchor="middle")
-    columns = (("setup", 1150), ("queue", 1240), ("inference", 1355), ("other", 1440), ("verifier", 1525))
+    columns = (("inference", 1190), ("queue", 1280), ("other", 1360), ("setup", 1440), ("verifier", 1525))
     for key, x in columns:
         name = "Verify" if key == "verifier" else PHASES[key]
         text(x, 185, name, color="inference" if key == "inference" else "ink", weight=700, anchor="end")

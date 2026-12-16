@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 
 import _bootstrap  # noqa: F401
 from scripts.hard51_charts import worker_timeline as chart
-from scripts.hard51_charts.timeline_output import PHASE_COLORS
+from scripts.hard51_charts.timeline_output import PALETTE
 
 
 def iso(seconds):
@@ -37,11 +37,20 @@ class WorkerTimelineTests(unittest.TestCase):
             self.assertNotIn("<script src=", page)
             self.assertIn("--paper: light-dark(", page)
             svg = ET.fromstring(page[page.index("<svg "):page.index("</svg>") + 6])
-            fills = {rect.get("fill") for rect in svg.findall(".//{*}rect")}
-            for key in ("inference", "queue", "other", "verifier", "idle", "retry"):
-                self.assertIn(PHASE_COLORS[key], fills)
-            bars = svg.findall(f".//{{*}}rect[@fill='{PHASE_COLORS['setup']}'][{{*}}title]")
+            bars = svg.findall(".//{*}rect[@fill='var(--setup)'][{*}title]")
             self.assertEqual(len(bars), 3)  # Agent setup and both runner gaps
+
+    def test_phase_contrast_decreases_from_inference_to_idle_in_both_themes(self):
+        def luminance(color):
+            rgb = (v / 255 for v in bytes.fromhex(color[1:]))
+            linear = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb)
+            return sum(w * v for w, v in zip((0.2126, 0.7152, 0.0722), linear))
+
+        order = ("inference", "queue", "other", "setup", "verifier", "idle")
+        light, dark = zip(*(PALETTE[key] for key in order))
+        for steps in (light, reversed(dark)):
+            values = list(map(luminance, steps))
+            self.assertTrue(all(a < b for a, b in zip(values, values[1:])), values)
 
     def test_slots_use_runner_clock_and_reject_excess_overlap(self):
         def trial(key, start, end):
@@ -86,9 +95,9 @@ class WorkerTimelineTests(unittest.TestCase):
             self.assertEqual(labels.count("Unmeasured"), 1)
             self.assertEqual(labels.count("Idle"), 1)  # Legend only
             first = labels.index("Worker 1")
-            self.assertEqual(labels[first + 1:first + 6], ["40.0%", "—", "—", "—", "0.0%"])
+            self.assertEqual(labels[first + 1:first + 6], ["—", "—", "—", "40.0%", "0.0%"])
             self.assertEqual(labels.count("—"), 6)  # Both agent phases lack request timings
-            bars = svg.findall(f".//{{*}}rect[@fill='{PHASE_COLORS['unknown']}'][{{*}}title]")
+            bars = svg.findall(f".//{{*}}rect[@fill='{PALETTE['unknown'][0]}'][{{*}}title]")
             self.assertEqual(len(bars), 2)
             self.assertEqual(bars[0].get("width"), bars[1].get("width"))
             self.assertAlmostEqual(float(bars[0].get("x")) - float(bars[1].get("x")),
@@ -140,10 +149,10 @@ class WorkerTimelineTests(unittest.TestCase):
             svg = ET.fromstring(chart.render([wave], "test").svg())
             labels = [t.text for t in svg.findall(".//{*}text")]
             self.assertNotIn("Unmeasured", labels)
-            header = labels.index("Setup")
-            self.assertEqual(labels[header:header + 5], ["Setup", "Queue", "Inference", "Tools", "Verify"])
+            header = labels.index("Inference")
+            self.assertEqual(labels[header:header + 5], ["Inference", "Queue", "Tools", "Setup", "Verify"])
             second = labels.index("Worker 2")
-            self.assertEqual(labels[second + 1:second + 6], ["10.0%", "25.0%", "10.0%", "55.0%", "0.0%"])
+            self.assertEqual(labels[second + 1:second + 6], ["10.0%", "25.0%", "55.0%", "10.0%", "0.0%"])
             (retry / "native-events.jsonl").write_text("")
             (base / "native-events.jsonl").write_text("")
             with self.assertRaisesRegex(ValueError, "incomplete Strata"):
