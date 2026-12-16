@@ -160,7 +160,7 @@ def render(waves, label):
     columns = (("setup", 1150), ("queue", 1240), ("inference", 1355), ("other", 1440), ("verifier", 1525))
     for key, x in columns:
         name = "Verify" if key == "verifier" else PHASES[key]
-        text(x, 185, name, weight=700, anchor="end")
+        text(x, 185, name, color="inference" if key == "inference" else "ink", weight=700, anchor="end")
 
     y = 200
     unmeasured = False
@@ -210,7 +210,7 @@ def render(waves, label):
                 if (totals["unknown"] or estimated and key == "queue"
                         or totals["agent_execution"] and key in ("queue", "inference", "other")):
                     value = "—"
-                text(x, y + 18, value, 14, "ink" if key == "inference" else "muted",
+                text(x, y + 18, value, 14, "inference" if key == "inference" else "muted",
                      700 if key == "inference" else 400, "end")
             y += 37
         y += 24
@@ -220,7 +220,7 @@ def render(waves, label):
         if key == "unknown" and not unmeasured:
             continue
         rect(x, 131, 18, 13, key)
-        text(x + 26, 143, name, 14)
+        text(x + 26, 143, name, 14, "inference" if key == "inference" else "ink")
         x += 68 + 8 * len(name)
     rect(x, 139, 21, 4, "retry")
     text(x + 29, 143, "Retry", 14, "retry", 700)
