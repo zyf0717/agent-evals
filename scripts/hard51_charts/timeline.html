@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>$title</title>
+  <style>
+    :root {
+      $palette
+    }
+    body { margin: 0; background: var(--paper); }
+    main { overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 1200px; height: auto; margin: auto; }
+    @media print {
+      :root { color-scheme: light !important; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main tabindex="0" aria-label="Scrollable timeline">
+    $svg
+  </main>
+  <script>
+$frame
+  </script>
+</body>
+</html>

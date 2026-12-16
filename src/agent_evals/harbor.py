@@ -6,6 +6,7 @@ Harbor verifier.
 Pure stdlib; nothing here executes anything.
 """
 
+import hashlib
 import json
 import shlex
 from pathlib import Path
@@ -34,6 +35,8 @@ _SAFE_ID_CHARS = set(
 DEFAULT_TASK_MEMORY_MB = {
     "instance_element-hq__element-web-66d0b318bc6fee0d17b54c1781d6ab5d5d323135-vnan": 8192,
 }
+
+MINI_SWE_ROOT = "/opt/mini-swe"
 
 
 def task_memory_mb(protocol, task_id):
@@ -65,6 +68,34 @@ def mini_swe_kwargs(sampling):
     if extra:
         kwargs["extra_body"] = extra
     return kwargs
+
+
+def mini_swe_setup(protocol):
+    """Choose one read-only mount for the offline runtime or online constraints."""
+    if "mini_swe_bundle" in protocol:
+        source = protocol["mini_swe_bundle"]
+        if not isinstance(source, str) or not Path(source).is_absolute():
+            raise BuilderError("protocol.mini_swe_bundle must be an absolute directory")
+        bundle = Path(source)
+        lock = bundle / "requirements.txt"
+        if not all((bundle / name).is_file() for name in (
+            "requirements.txt", "setup.sh", "glibc/venv/bin/mini-swe-agent", "musl/venv/bin/mini-swe-agent",
+        )):
+            raise BuilderError(f"incomplete mini-swe-agent bundle: {source}")
+        digest = hashlib.sha256(lock.read_bytes()).hexdigest()
+        target = MINI_SWE_ROOT
+        args = ["--ak", "skip_install=true", "--ae", f"MINI_SWE_LOCK_SHA256={digest}",
+                "--ae", "LITELLM_LOCAL_MODEL_COST_MAP=True"]
+    elif constraint := protocol.get("uv_constraint"):
+        source = constraint.get("host_path")
+        target = constraint.get("container_path")
+        if not source or not target:
+            raise BuilderError("protocol.uv_constraint requires host_path and container_path")
+        args = ["--ae", f"UV_CONSTRAINT={target}"]
+    else:
+        return []
+    mount = {"type": "bind", "source": source, "target": target, "read_only": True}
+    return ["--mounts", json.dumps([mount], separators=(",", ":")), *args]
 
 
 def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
@@ -148,21 +179,8 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         argv += ["--override-memory-mb", str(memory_mb)]
     if compose := protocol.get("extra_docker_compose"):
         argv += ["--extra-docker-compose", compose]
-    # uv dependency pin: mount a constraints file into the trial env and export
-    # UV_CONSTRAINT into the agent env (reaches the agent's `uv tool install`,
-    # which pulls litellm unpinned: 1.111.0 crashed the Nov fleet and Dec builds
-    # misclassify connection errors as auth failures; 1.108.18 is Nov-proven).
-    uv_c = protocol.get("uv_constraint")
-    if agent == DEFAULT_AGENT and uv_c:
-        host_path = uv_c.get("host_path")
-        cont_path = uv_c.get("container_path")
-        if not host_path or not cont_path:
-            raise BuilderError(
-                "protocol.uv_constraint requires host_path and container_path")
-        mount = json.dumps(
-            [{"type": "bind", "source": host_path, "target": cont_path,
-              "read_only": True}], separators=(",", ":"))
-        argv += ["--mounts", mount, "--ae", f"UV_CONSTRAINT={cont_path}"]
+    if agent == DEFAULT_AGENT:
+        argv += mini_swe_setup(protocol)
     for tok in argv:
         if " " in tok or "\t" in tok:
             raise BuilderError(f"token contains whitespace: {tok!r}")

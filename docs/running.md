@@ -166,6 +166,83 @@ coverage before comparing the rates. A gap in the native event sequence makes
 occupancy unavailable. Inference phase occupancy uses completed request
 durations and ends before the first request still missing phase timings.
 
+### Plot worker timelines
+
+Pass one `--run` per wave, followed by its worker count, primary directory and
+any retry directories. For example, with `C1` through `C4` set to run IDs and
+retries for the last two waves, run
+
+```bash
+python3 scripts/hard51_charts/worker_timeline.py \
+  --run 1 "runs/$C1" --run 2 "runs/$C2" \
+  --run 3 "runs/$C3" "runs/$C3"-retry* \
+  --run 4 "runs/$C4" "runs/$C4"-retry* \
+  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/worker-timeline.html
+```
+
+Both timeline scripts produce self-contained HTML with inline SVG. Open the
+file offline or embed it in an iframe. The chart follows the browser's light
+or dark theme and includes the article charts' `frame.js` for theme overrides
+and automatic iframe height. Scroll horizontally on narrow screens.
+
+Use a `.svg` output path for a standalone light SVG. Both formats use the
+Python standard library. Add `--png` to either command for a light PNG
+alongside the chart using PyGObject and GdkPixbuf's SVG loader.
+
+Each wave starts at its first dispatch and shares the same time scale. Hover
+over a segment to see the task, attempt, phase, offset and duration.
+The worker legend runs from highest to lowest contrast in both themes,
+starting with Inference, then Queue, Tools, Setup, Verification and Idle.
+Each shade identifies a phase. Segment width shows elapsed time.
+
+The journal omits thread IDs, so each dispatch takes the earliest free
+worker slot. Orange underlines mark retries of the same task and trial.
+Every attempt contributes time, including failed setup. Each percentage
+uses the whole wave as its denominator. Gray gaps show idle time. Dates are UTC.
+
+Setup combines environment setup, agent setup and runner overhead outside
+Harbor's timed phases. Queue spans request submission to admission.
+Inference spans admission through completion, including server overhead.
+Tools covers the remaining agent time, including tool calls, client processing
+and gaps between requests. Verify covers Harbor's verifier phase.
+
+For a Strata wave, include all retry directories from the same server
+instance. The chart deduplicates overlapping recordings and matches request
+timings and token counts to each attempt's trajectory. One worker can queue
+while another runs inference. A completed capture with missing events or
+ambiguous request attribution raises an error.
+
+Without native telemetry, the chart estimates inference from response
+timestamps and prefill plus decode durations. An asterisk marks these waves.
+Queue time cannot be isolated and stays in Tools. Agent execution without
+usable response timings appears as Unmeasured. The chart also uses this
+color for attempts without phase data, including open attempts in a
+`--live` snapshot. Dashes mark unavailable percentages.
+
+### Plot LLM utilization
+
+Use the same `--run` groups with `llm_timeline.py` for completed waves on a
+single inference slot. For example, compare two runs and their retries.
+
+```bash
+python3 scripts/hard51_charts/llm_timeline.py \
+  --run 3 "runs/$C3" "runs/$C3"-retry* \
+  --run 4 "runs/$C4" "runs/$C4"-retry* \
+  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/llm-timeline.html
+```
+
+Omit retry globs for runs without retries. Each row shows the fraction of
+each 30-second interval spent in prefill and decode. This excludes admission
+overhead and queue waits. Higher utilization appears darker in light mode
+and brighter in dark mode. The adjacent CSV records the actual duration of
+each interval, including the final partial interval. The mean uses total
+busy seconds divided by wall time from first dispatch to last completion.
+Tasks/h counts each task and trial pair with a verifier verdict once, including
+failures. All attempts contribute elapsed time. The same trajectory estimate
+applies to older waves without native logs. Add `--png` for PNG output.
+
+### Capture inference telemetry
+
 Capture Strata telemetry by wrapping the existing wave command. Run preparation
 must already have created the run directory.
 
