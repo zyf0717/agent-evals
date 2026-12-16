@@ -207,6 +207,27 @@ timestamps and prefill plus decode durations. An asterisk marks these waves.
 Queue time cannot be isolated and stays in Other. Attempts without usable
 response timings appear as unsplit agent time.
 
+### Plot LLM utilization
+
+Use the same `--run` groups with `llm_timeline.py` for completed waves on a
+single inference slot. For example, compare two runs and their retries.
+
+```bash
+python3 scripts/hard51_charts/llm_timeline.py \
+  --run 3 "runs/$C3" "runs/$C3"-retry* \
+  --run 4 "runs/$C4" "runs/$C4"-retry* \
+  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/llm-timeline.svg
+```
+
+Omit retry globs for runs without retries. Each row shows the fraction of
+each 30-second interval spent in prefill and decode. This excludes admission
+overhead and queue waits. The adjacent CSV records the actual duration of
+each interval, including the final partial interval. The mean uses total
+busy seconds divided by wall time from first dispatch to last completion.
+Tasks/h counts each task and trial pair with a verifier verdict once, including
+failures. All attempts contribute elapsed time. The same trajectory estimate
+applies to older waves without native logs. Add `--png` for PNG output.
+
 ### Capture inference telemetry
 
 Capture Strata telemetry by wrapping the existing wave command. Run preparation

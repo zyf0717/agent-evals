@@ -146,13 +146,11 @@ def ticks(wall):
             yield seconds, f"+{seconds}s"
 
 
-def render(waves, label):
-    height = 267 + sum(56 + 37 * len(w.lanes) for w in waves)
-    svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg", width=str(WIDTH),
-                     height=str(height), viewBox=f"0 0 {WIDTH} {height}",
+def canvas(width, height, title):
+    svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg", width=str(width),
+                     height=str(height), viewBox=f"0 0 {width} {height}",
                      attrib={"font-family": "DejaVu Sans, sans-serif"})
-    title = "Worker timelines by evaluation phase"
-    ET.SubElement(svg, "title").text = f"{label} · {title}"
+    ET.SubElement(svg, "title").text = title
 
     def text(x, y, value, size=14, color=INK, weight=400, anchor="start"):
         attrs = {"font-size": str(size), "font-weight": str(weight), "text-anchor": anchor}
@@ -164,7 +162,14 @@ def render(waves, label):
         if tip:
             ET.SubElement(bar, "title").text = tip
 
-    rect(0, 0, WIDTH, height, "white")
+    rect(0, 0, width, height, "white")
+    return svg, text, rect
+
+
+def render(waves, label):
+    height = 267 + sum(56 + 37 * len(w.lanes) for w in waves)
+    title = "Worker timelines by evaluation phase"
+    svg, text, rect = canvas(WIDTH, height, f"{label} · {title}")
     text(34, 34, label, 14, TEAL, 700)
     text(34, 75, title, 30, INK, 700)
     text(34, 105, "Elapsed time from first dispatch · Percentages show each phase’s share of wall time", 15, MUTED)
@@ -261,13 +266,18 @@ def save_png(path):
         raise ValueError(f"PNG export failed for {path}: {error}") from error
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def chart_parser(description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--run", action="append", nargs="+", required=True, metavar="ARG",
                         help="WORKERS RUN_DIR [RETRY_DIR ...] (repeat for each wave)")
     parser.add_argument("--label", default="HARD-51", help="heading above the chart title")
     parser.add_argument("--out", type=Path, required=True, help="output SVG path")
     parser.add_argument("--png", action="store_true", help="also export PNG with GdkPixbuf")
+    return parser
+
+
+def main(argv=None):
+    parser = chart_parser(__doc__)
     parser.add_argument("--live", action="store_true", help="show running attempts as unmeasured through now")
     args = parser.parse_args(argv)
     if args.out.suffix.lower() != ".svg":
