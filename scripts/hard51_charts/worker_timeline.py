@@ -11,22 +11,27 @@ import time
 from typing import NamedTuple
 from xml.etree import ElementTree as ET
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 
 from agent_evals.aggregate_hard51 import read_json, time_window
 from agent_evals.metrics import Trial, read_trials, runner_windows
+from scripts.hard51_charts.timeline_requests import Request, read_requests
 
 PHASES = {
     "environment_setup": ("Environment", "#98d9cd"),
     "agent_setup": ("Agent setup", "#15968e"),
-    "agent_execution": ("Agent execution", "#093b5b"),
+    "queue": ("LLM queue", "#afa0d7"),
+    "inference": ("LLM running", "#093b5b"),
+    "other": ("Other agent", "#57b8c1"),
+    "agent_execution": ("Unsplit agent", "#596d95"),
     "verifier": ("Verification", "#e2a54a"),
     "runner": ("Runner", "#8199ae"),
     "idle": ("Idle", "#e9eff2"),
-    "unknown": ("Unmeasured", "#bca8d6"),
+    "unknown": ("Unmeasured", "#d8c5b1"),
 }
 INK, MUTED, TEAL, RETRY = "#102e42", "#435f6d", "#10737a", "#ce692a"
-WIDTH, LEFT, RIGHT = 1380, 142, 966
+WIDTH, LEFT, RIGHT = 1560, 142, 966
 
 
 class Attempt(NamedTuple):
@@ -38,6 +43,7 @@ class Wave(NamedTuple):
     start: float
     wall: float
     lanes: list[list[Attempt]]
+    requests: dict[Trial, list[Request]]
 
 
 def assign_lanes(trials, workers):
@@ -58,10 +64,11 @@ def assign_lanes(trials, workers):
         counts[trial.key] += 1
         lanes[lane].append(Attempt(trial._replace(window=(lo, hi)), counts[trial.key]))
         free[lane] = hi
-    return Wave(start, max(free) - start, lanes)
+    return Wave(start, max(free) - start, lanes, {})
 
 
 def read_wave(workers, paths, *, as_of=None):
+    paths = list(paths)
     trials = []
     cutoff = time.time() if as_of is None else as_of
     for path in paths:
@@ -71,10 +78,29 @@ def read_wave(workers, paths, *, as_of=None):
         if not rows:
             raise ValueError(f"{path}: no timed attempts")
         trials.extend(rows)
-    return assign_lanes(trials, workers)
+    wave = assign_lanes(trials, workers)
+    attempts = (a.trial for lane in wave.lanes for a in lane)
+    requests = read_requests(paths, attempts, live=as_of is not None)
+    return wave._replace(requests=requests)
 
 
-def phases(trial):
+def agent_phases(window, requests):
+    cursor, end = window
+    for queued, admitted, finished, _ in requests:
+        start = admitted if queued is None else queued
+        if not cursor <= start <= admitted <= finished <= end:
+            raise ValueError("invalid or overlapping requests during agent execution")
+        if cursor < start:
+            yield "other", cursor, start
+        if start < admitted:
+            yield "queue", start, admitted
+        yield "inference", admitted, finished
+        cursor = finished
+    if cursor < end:
+        yield "other", cursor, end
+
+
+def phases(trial, requests=()):
     """Partition the whole runner interval, preserving gaps between Harbor phases."""
     cursor, end = trial.window
     result = read_json(trial.result) if trial.result else {}
@@ -89,7 +115,10 @@ def phases(trial):
         lo, hi = window
         if cursor < lo:
             yield "runner", cursor, lo
-        yield key, lo, hi
+        if key == "agent_execution" and requests:
+            yield from agent_phases(window, requests)
+        else:
+            yield key, lo, hi
         cursor = hi
         measured = True
     if cursor < end:
@@ -118,7 +147,7 @@ def ticks(wall):
 
 
 def render(waves, label):
-    height = 244 + sum(56 + 37 * len(w.lanes) for w in waves)
+    height = 267 + sum(56 + 37 * len(w.lanes) for w in waves)
     svg = ET.Element("svg", xmlns="http://www.w3.org/2000/svg", width=str(WIDTH),
                      height=str(height), viewBox=f"0 0 {WIDTH} {height}",
                      attrib={"font-family": "DejaVu Sans, sans-serif"})
@@ -153,7 +182,8 @@ def render(waves, label):
     text(34, 185, "Worker", weight=700)
     for x, tick in marks:
         text(x, 185, tick, 13, MUTED, anchor="middle")
-    columns = (("Setup", 1047), ("Agent", 1120), ("Verify", 1195), ("Runner", 1275), ("Idle", 1346))
+    columns = (("Setup", 1050), ("Queue", 1128), ("LLM", 1205), ("Other", 1283),
+               ("Verify", 1360), ("Runner", 1445), ("Idle", 1525))
     for name, x in columns:
         text(x, 185, name, weight=700, anchor="end")
 
@@ -167,7 +197,8 @@ def render(waves, label):
             details += " · 1 retry" if retries == 1 else f" · {retries} retries"
         if any(not a.trial.completed for a in attempts):
             details += " · In progress"
-        text(34, y + 19, f"C{len(wave.lanes)}", 17, TEAL, 700)
+        estimated = any(rows[0].queued is None for rows in wave.requests.values())
+        text(34, y + 19, f"C{len(wave.lanes)}" + (" *" if estimated else ""), 17, TEAL, 700)
         text(80, y + 19, duration(wave.wall), 15, INK, 700)
         text(220, y + 19, details, 14, MUTED)
         y += 32
@@ -180,7 +211,7 @@ def render(waves, label):
             for trial, number in lane:
                 start, end = trial.window
                 task = f"{trial.key} · attempt {number}"
-                for phase, lo, hi in phases(trial):
+                for phase, lo, hi in phases(trial, wave.requests.get(trial)):
                     name, color = PHASES[phase]
                     totals[phase] += hi - lo
                     tip = f"{task} · {name} · +{duration(lo - wave.start)} · {hi - lo:.2f}s"
@@ -192,21 +223,26 @@ def render(waves, label):
             for x, _ in marks[1:]:
                 if x < LEFT + wave.wall * scale:
                     rect(x, y, 1, 26, "white")
-            times = (totals["environment_setup"] + totals["agent_setup"], totals["agent_execution"],
-                     totals["verifier"], totals["runner"], max(0, wave.wall - totals.total()))
+            times = (totals["environment_setup"] + totals["agent_setup"], totals["queue"],
+                     totals["inference"], totals["other"], totals["verifier"], totals["runner"],
+                     max(0, wave.wall - totals.total()))
             for (name, x), seconds in zip(columns, times, strict=True):
                 value = f"{100 * seconds / wave.wall:.1f}%"
-                if totals["unknown"] and name != "Idle":
+                if (totals["unknown"] and name != "Idle" or estimated and name == "Queue"
+                        or totals["agent_execution"] and name in ("Queue", "LLM", "Other")):
                     value = "—"
-                text(x, y + 18, value, 14, INK if name == "Agent" else MUTED,
-                     700 if name == "Agent" else 400, "end")
+                text(x, y + 18, value, 14, INK if name == "LLM" else MUTED,
+                     700 if name == "LLM" else 400, "end")
             y += 37
         y += 24
 
     text(34, y, "Worker slots are inferred from dispatch and finish times. "
          "Setup includes environment and agent setup.", 13, MUTED)
-    text(34, y + 21, "Runner includes launch, transitions and cleanup. "
-         "Agent includes model requests, queue waits and tools.", 13, MUTED)
+    text(34, y + 21, "Queue runs from submission to admission. LLM runs from admission to completion. "
+         "Other covers tools and time between requests.", 13, MUTED)
+    if any(rows[0].queued is None for wave in waves for rows in wave.requests.values()):
+        text(34, y + 42, "* Trajectory timings estimate inference only. Queue time stays in Other. "
+             "A dash means the split is unavailable.", 13, MUTED)
     ET.indent(svg)
     return ET.tostring(svg, encoding="unicode") + "\n"
 

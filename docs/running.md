@@ -193,6 +193,20 @@ the runner. Use `--live` for an active wave. Open attempts and those without
 phase data appear as unmeasured, with only idle percentages shown for
 affected slots. Dates are UTC.
 
+For a Strata wave, include all retry directories from the same server
+instance. The chart deduplicates overlapping recordings and matches request
+timings and token counts to each attempt's trajectory. Queue spans submission
+to admission. LLM spans admission through completion, including server overhead.
+Other covers tools, client processing and gaps between requests. Each column
+uses the whole wave as its denominator, so queue time can overlap another
+worker's LLM time. A completed capture with missing events or ambiguous
+request attribution raises an error.
+
+Without native telemetry, the chart estimates inference from response
+timestamps and prefill plus decode durations. An asterisk marks these waves.
+Queue time cannot be isolated and stays in Other. Attempts without usable
+response timings appear as unsplit agent time.
+
 ### Capture inference telemetry
 
 Capture Strata telemetry by wrapping the existing wave command. Run preparation

@@ -47,7 +47,8 @@ def request_key(reused, fresh, generated, prompt_ms, decode_ms):
     return reused, fresh, generated, round(prompt_ms, 1), round(decode_ms, 1)
 
 
-def match_strata_requests(responses, records, events):
+def matched_request_ids(responses, records, events):
+    """Match each uniquely attributable Strata request to its attempt."""
     candidates = defaultdict(list)
     for row in records:
         key = request_key(row["reused"], row["prompt_read"], row["engine_generated"],
@@ -74,8 +75,13 @@ def match_strata_requests(responses, records, events):
     for request_id, claims in matches.items():
         if len(claims) == 1:
             trial, tool_seconds = claims[0]
-            event = events[request_id]
-            yield trial, tool_seconds, event["admitted"] - event["queued"]
+            yield trial, tool_seconds, request_id
+
+
+def match_strata_requests(responses, records, events):
+    for trial, tool_seconds, request_id in matched_request_ids(responses, records, events):
+        event = events[request_id]
+        yield trial, tool_seconds, event["admitted"] - event["queued"]
 
 
 def short_tool_waits(responses, records, events):

@@ -64,7 +64,7 @@ class WorkerTimelineTests(unittest.TestCase):
             labels = [t.text for t in svg.findall(".//{*}text")]
             self.assertIn("A & B", labels)
             self.assertTrue(any("2 attempts · 1 retry" in label for label in labels))
-            self.assertIn("40.0%", labels)
+            self.assertEqual(labels.count("—"), 6)  # Both agent phases lack request timings
             self.assertIn("100.0%", labels)  # Unused second slot
             bars = svg.findall(f".//{{*}}rect[@fill='{chart.PHASES['agent_execution'][1]}'][{{*}}title]")
             self.assertEqual(len(bars), 2)
@@ -83,3 +83,37 @@ class WorkerTimelineTests(unittest.TestCase):
             wave = chart.read_wave(1, [run], as_of=11)
             self.assertEqual(list(chart.phases(wave.lanes[0][0].trial)), [("unknown", 1, 11)])
             self.assertIn("In progress", chart.render([wave], "test"))
+
+    def test_queue_and_execution_match_individual_workers_across_retry_recorders(self):
+        with TemporaryDirectory() as tmp:
+            base, retry = (Path(tmp) / name for name in ("base", "retry"))
+            for path, tokens in [(base, 10), (retry, 20)]:
+                attempt(path, 0, 20, agent_execution=(1, 19))
+                timings = dict(cache_n=0, prompt_n=tokens, predicted_n=5,
+                               prompt_ms=500, predicted_ms=1500)
+                (path / "agent").mkdir()
+                msg = {"role": "assistant", "extra": {"timestamp": 19, "response": {"timings": timings}}}
+                (path / "agent/mini-swe-agent.trajectory.json").write_text(json.dumps({"messages": [msg]}))
+                for stage, seq in (("before", 0), ("after", 6)):
+                    snapshot = {"instance": {"id": "strata"}, "activity": {"last_seq": seq}}
+                    (path / f"telemetry-{stage}.json").write_text(json.dumps(snapshot))
+                # Both recorders saw both requests. The second spent five seconds queued.
+                events = [(10, "queued", 2), (10, "admitted", 3), (20, "queued", 4),
+                          (10, "finished", 5), (20, "admitted", 9), (20, "finished", 11)]
+                (path / "native-events.jsonl").write_text("".join(
+                    json.dumps(dict(seq=i, request_id=k, event=kind, at=t)) + "\n"
+                    for i, (k, kind, t) in enumerate(events, 1)))
+                (path / "native-requests.jsonl").write_text("".join(
+                    json.dumps(dict(id=k, reused=0, prompt_read=k, engine_generated=5,
+                                    prompt_ms=500, decode_ms=1500)) + "\n" for k in (10, 20)))
+            wave = chart.read_wave(2, [base, retry])
+            self.assertEqual(sum(map(len, wave.requests.values())), 2)
+            trial = wave.lanes[1][0].trial
+            self.assertEqual(list(chart.phases(trial, wave.requests[trial])), [
+                ("runner", 0, 1), ("other", 1, 4), ("queue", 4, 9), ("inference", 9, 11),
+                ("other", 11, 19), ("runner", 19, 20),
+            ])
+            (retry / "native-events.jsonl").write_text("")
+            (base / "native-events.jsonl").write_text("")
+            with self.assertRaisesRegex(ValueError, "incomplete Strata"):
+                chart.read_wave(2, [base, retry])
