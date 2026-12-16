@@ -7,6 +7,7 @@ from xml.etree import ElementTree as ET
 
 import _bootstrap  # noqa: F401
 from scripts.hard51_charts import worker_timeline as chart
+from scripts.hard51_charts.timeline_output import PALETTE
 
 
 def iso(seconds):
@@ -24,6 +25,21 @@ def attempt(run, start, end, **phases):
 
 
 class WorkerTimelineTests(unittest.TestCase):
+    def test_html_embeds_themed_svg_and_escapes_run_label(self):
+        with TemporaryDirectory() as tmp:
+            run, out = Path(tmp) / "run", Path(tmp) / "chart.html"
+            attempt(run, 0, 5, agent_setup=(1, 4))
+            chart.main(["--run", "1", str(run), "--label", "A & B </title><script>", "--out", str(out)])
+            page = out.read_text()
+            self.assertIn("<title>A &amp; B &lt;/title&gt;&lt;script&gt;", page)
+            self.assertNotIn("</title><script>", page)
+            self.assertIn("hard51Theme", page)
+            self.assertNotIn("<script src=", page)
+            self.assertIn("--setup: light-dark(", page)
+            svg = ET.fromstring(page[page.index("<svg "):page.index("</svg>") + 6])
+            bars = svg.findall(".//{*}rect[@fill='var(--setup)'][{*}title]")
+            self.assertEqual(len(bars), 3)  # Agent setup and both runner gaps
+
     def test_slots_use_runner_clock_and_reject_excess_overlap(self):
         def trial(key, start, end):
             return chart.Trial(key, (start, end), None, None, True)
@@ -69,7 +85,7 @@ class WorkerTimelineTests(unittest.TestCase):
             first = labels.index("Worker 1")
             self.assertEqual(labels[first + 1:first + 6], ["40.0%", "—", "—", "—", "0.0%"])
             self.assertEqual(labels.count("—"), 6)  # Both agent phases lack request timings
-            bars = svg.findall(f".//{{*}}rect[@fill='{chart.PHASES['unknown'][1]}'][{{*}}title]")
+            bars = svg.findall(f".//{{*}}rect[@fill='{PALETTE['unknown'][0]}'][{{*}}title]")
             self.assertEqual(len(bars), 2)
             self.assertEqual(bars[0].get("width"), bars[1].get("width"))
             self.assertAlmostEqual(float(bars[0].get("x")) - float(bars[1].get("x")),
@@ -85,7 +101,7 @@ class WorkerTimelineTests(unittest.TestCase):
                 chart.read_wave(1, [run])
             wave = chart.read_wave(1, [run], as_of=11)
             self.assertEqual(list(chart.phases(wave.lanes[0][0].trial)), [("unknown", 1, 11)])
-            svg = chart.render([wave], "test")
+            svg = chart.render([wave], "test").svg()
             self.assertIn("In progress", svg)
             self.assertEqual(svg.count("—"), 5)
 
@@ -118,7 +134,7 @@ class WorkerTimelineTests(unittest.TestCase):
                 ("runner", 0, 1), ("other", 1, 4), ("queue", 4, 9), ("inference", 9, 11),
                 ("other", 11, 19), ("runner", 19, 20),
             ])
-            svg = ET.fromstring(chart.render([wave], "test"))
+            svg = ET.fromstring(chart.render([wave], "test").svg())
             labels = [t.text for t in svg.findall(".//{*}text")]
             self.assertNotIn("Unmeasured", labels)
             header = labels.index("Setup")

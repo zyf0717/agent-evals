@@ -6,13 +6,11 @@ from io import StringIO
 from math import ceil
 from pathlib import Path
 import sys
-from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from scripts.hard51_charts.worker_timeline import (
-    INK, MUTED, TEAL, canvas, chart_parser, duration, read_wave, save_png, ticks,
-)
+from scripts.hard51_charts.timeline_output import Canvas
+from scripts.hard51_charts.worker_timeline import chart_parser, duration, read_wave, ticks
 from agent_evals.aggregate_hard51 import read_json
 from agent_evals.harbor import verifier_result
 
@@ -54,28 +52,35 @@ def completed_tasks(wave):
 
 
 def color(value):
-    stops = [(234, 241, 244), (178, 224, 219), (80, 186, 174), (17, 128, 139), (9, 59, 91)]
+    """Map busy fraction to increasing contrast against each background."""
+    light = [(234, 241, 244), (178, 224, 219), (80, 186, 174), (17, 128, 139), (9, 59, 91)]
+    dark = [(37, 55, 71), (27, 94, 110), (19, 144, 150), (71, 197, 181), (167, 244, 220)]
     i = min(int(4 * value), 3)
-    return "#" + "".join(f"{round(a + (b - a) * (4 * value - i)):02x}"
-                         for a, b in zip(stops[i], stops[i + 1]))
+
+    def interpolate(stops):
+        return "#" + "".join(f"{round(a + (b - a) * (4 * value - i)):02x}"
+                             for a, b in zip(stops[i], stops[i + 1]))
+
+    return interpolate(light), interpolate(dark)
 
 
 def render(waves, label, writer):
     footer = 186 + len(waves) * 65
     title = "LLM utilization by worker count"
-    svg, text, rect = canvas(1596, footer + 102, f"{label} · {title}")
-    text(36, 35, label, 15, TEAL, 700)
-    text(36, 79, title, 33, INK, 700)
-    text(36, 111, "One inference slot  ·  Elapsed time includes setup, verification and retries", 17, MUTED)
-    text(36, 162, "Run", 16, INK, 700)
+    chart = Canvas(1596, footer + 102, f"{label} · {title}")
+    text, rect = chart.text, chart.rect
+    text(36, 35, label, 15, "teal", 700)
+    text(36, 79, title, 33, "ink", 700)
+    text(36, 111, "One inference slot  ·  Elapsed time includes setup, verification and retries", 17, "muted")
+    text(36, 162, "Run", 16, "ink", 700)
     longest = max(w.wall for w in waves)
     axis = ceil(longest / 3600) * 3600 if longest >= 3600 else longest
     scale = (RIGHT - LEFT) / axis
     marks = list(ticks(axis))
     for seconds, tick in marks:
-        text(LEFT + seconds * scale, 162, tick, 14, MUTED, anchor="middle")
+        text(LEFT + seconds * scale, 162, tick, 14, "muted", anchor="middle")
     for x, name in [(1334, "Mean"), (1460, "Idle"), (1560, "Tasks/h")]:
-        text(x, 162, name, 15, INK, 700, "end")
+        text(x, 162, name, 15, "ink", 700, "end")
 
     writer.writerow(["run", "elapsed_s", "interval_s", "busy_s", "utilization_pct"])
     for index, wave in enumerate(waves):
@@ -84,8 +89,8 @@ def render(waves, label, writer):
         run = f"C{len(wave.lanes)}"
         estimated = any(rows[0].queued is None for rows in wave.requests.values())
         y = 183 + 65 * index
-        text(36, y + 16, run + (" *" if estimated else ""), 18, TEAL, 700)
-        text(36, y + 38, duration(wave.wall), 14, MUTED)
+        text(36, y + 16, run + (" *" if estimated else ""), 18, "teal", 700)
+        text(36, y + 38, duration(wave.wall), 14, "muted")
         for i, busy in enumerate(bins):
             start = i * STEP
             interval = min(STEP, wave.wall - start)
@@ -95,38 +100,31 @@ def render(waves, label, writer):
                  f"{run} · +{duration(start)} · {share:.1%} busy")
         for seconds, _ in marks[1:]:
             if seconds < wave.wall:
-                rect(LEFT + seconds * scale, y - 5, 1, 5, "#a0b8bc")
-        text(1334, y + 27, f"{sum(bins) / wave.wall:.1%}", 18, INK, 700, "end")
-        text(1460, y + 27, duration(wave.wall - sum(bins)), 15, MUTED, anchor="end")
-        text(1560, y + 27, f"{tasks * 3600 / wave.wall:.2f}", 18, INK, 700, "end")
+                rect(LEFT + seconds * scale, y - 5, 1, 5, "tick")
+        text(1334, y + 27, f"{sum(bins) / wave.wall:.1%}", 18, "ink", 700, "end")
+        text(1460, y + 27, duration(wave.wall - sum(bins)), 15, "muted", anchor="end")
+        text(1560, y + 27, f"{tasks * 3600 / wave.wall:.2f}", 18, "ink", 700, "end")
 
-    rect(36, footer, 1524, 1, "#d9e5e8")
-    text(36, footer + 31, "Each cell covers up to 30 seconds. Darker shades show more time in prefill "
-         "and decode. White space follows the end of each run.", 14, MUTED)
+    rect(36, footer, 1524, 1, "rule")
+    text(36, footer + 31, "Each cell shows the share of up to 30 seconds spent in prefill and decode. "
+         "Blank space follows the end of each run.", 14, "muted")
     text(36, footer + 61, "* Estimated from trajectory response timings. Other rows use Strata request logs.",
-         14, MUTED)
+         14, "muted")
     for i in range(400):
         rect(1156 + i, footer + 20, 1, 16, color(i / 399))
     for i in range(5):
-        text(1156 + i * 100, footer + 59, f"{25 * i}%", 13, MUTED, anchor="middle")
-    ET.indent(svg)
-    return ET.tostring(svg, encoding="unicode") + "\n"
+        text(1156 + i * 100, footer + 59, f"{25 * i}%", 13, "muted", anchor="middle")
+    return chart
 
 
 def main(argv=None):
     parser = chart_parser(__doc__)
     args = parser.parse_args(argv)
-    if args.out.suffix.lower() != ".svg":
-        parser.error("--out must end in .svg")
     try:
         waves = [read_wave(int(n), map(Path, paths)) for n, *paths in args.run]
         samples = StringIO()
-        chart = render(waves, args.label, csv.writer(samples))
-        args.out.parent.mkdir(parents=True, exist_ok=True)
+        render(waves, args.label, csv.writer(samples)).write(args.out, png=args.png)
         args.out.with_suffix(".csv").write_text(samples.getvalue(), encoding="utf-8", newline="")
-        args.out.write_text(chart, encoding="utf-8")
-        if args.png:
-            save_png(args.out)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

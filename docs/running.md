@@ -177,18 +177,25 @@ python3 scripts/hard51_charts/worker_timeline.py \
   --run 1 "runs/$C1" --run 2 "runs/$C2" \
   --run 3 "runs/$C3" "runs/$C3"-retry* \
   --run 4 "runs/$C4" "runs/$C4"-retry* \
-  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/worker-timeline.svg
+  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/worker-timeline.html
 ```
 
-SVG output uses the Python standard library. Each wave starts at its first
-dispatch and shares the same time scale. Hover over a segment in a browser
-to see the task, attempt, phase, offset and duration. Add `--png` to export
-a PNG alongside it with PyGObject and GdkPixbuf's SVG loader.
+Both timeline scripts produce self-contained HTML with inline SVG. Open the
+file offline or embed it in an iframe. The chart follows the browser's light
+or dark theme and includes the article charts' `frame.js` for theme overrides
+and automatic iframe height. Scroll horizontally on narrow screens.
+
+Use a `.svg` output path for a standalone light SVG. Both formats use the
+Python standard library. Add `--png` to either command for a light PNG
+alongside the chart using PyGObject and GdkPixbuf's SVG loader.
+
+Each wave starts at its first dispatch and shares the same time scale. Hover
+over a segment to see the task, attempt, phase, offset and duration.
 
 The journal omits thread IDs, so each dispatch takes the earliest free
 worker slot. Orange underlines mark retries of the same task and trial.
 Every attempt contributes time, including failed setup. Each percentage
-uses the whole wave as its denominator. Pale gaps show idle time. Dates are UTC.
+uses the whole wave as its denominator. Gray gaps show idle time. Dates are UTC.
 
 Setup combines environment setup, agent setup and runner overhead outside
 Harbor's timed phases. Queue spans request submission to admission.
@@ -218,12 +225,13 @@ single inference slot. For example, compare two runs and their retries.
 python3 scripts/hard51_charts/llm_timeline.py \
   --run 3 "runs/$C3" "runs/$C3"-retry* \
   --run 4 "runs/$C4" "runs/$C4"-retry* \
-  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/llm-timeline.svg
+  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/llm-timeline.html
 ```
 
 Omit retry globs for runs without retries. Each row shows the fraction of
 each 30-second interval spent in prefill and decode. This excludes admission
-overhead and queue waits. The adjacent CSV records the actual duration of
+overhead and queue waits. Higher utilization appears darker in light mode
+and brighter in dark mode. The adjacent CSV records the actual duration of
 each interval, including the final partial interval. The mean uses total
 busy seconds divided by wall time from first dispatch to last completion.
 Tasks/h counts each task and trial pair with a verifier verdict once, including
