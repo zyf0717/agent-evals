@@ -166,6 +166,35 @@ coverage before comparing the rates. A gap in the native event sequence makes
 occupancy unavailable. Inference phase occupancy uses completed request
 durations and ends before the first request still missing phase timings.
 
+### Plot worker timelines
+
+Pass one `--run` per wave, followed by its worker count, primary directory and
+any retry directories. For example, with `C1` through `C4` set to run IDs and
+retries for the last two waves, run
+
+```bash
+python3 scripts/hard51_charts/worker_timeline.py \
+  --run 1 "runs/$C1" --run 2 "runs/$C2" \
+  --run 3 "runs/$C3" "runs/$C3"-retry* \
+  --run 4 "runs/$C4" "runs/$C4"-retry* \
+  --label "HARD-51 / STRATA · QWEN4 HIGH · DFLASH2" --out build/worker-timeline.svg
+```
+
+SVG output uses the Python standard library. Each wave starts at its first
+dispatch and shares the same time scale. Hover over a segment in a browser
+to see the task, attempt, phase, offset and duration. Add `--png` to export
+a PNG alongside it with PyGObject and GdkPixbuf's SVG loader.
+
+The journal omits thread IDs, so each dispatch takes the earliest free
+worker slot. Repeated task and trial IDs within a wave count as retries.
+Every attempt contributes time, including failed setup. The chart uses
+Harbor's phase timestamps and assigns the rest of each timed attempt to
+the runner. Use `--live` for an active wave. Open attempts and those without
+phase data appear as unmeasured, with only idle percentages shown for
+affected slots. Dates are UTC.
+
+### Capture inference telemetry
+
 Capture Strata telemetry by wrapping the existing wave command. Run preparation
 must already have created the run directory.
 
