@@ -186,6 +186,54 @@ def bot_token(settings_path, settings):
     return os.environ["TELEGRAM_BOT_TOKEN"]
 
 
+def delivery_settings(path):
+    settings = read_json(path)
+    chat_id = settings["chat_id"]
+    if type(chat_id) not in (int, str) or not chat_id or not str(chat_id).strip():
+        raise ValueError("Telegram requires a chat ID")
+    token = bot_token(path, settings)
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("Telegram requires a bot token")
+    return settings, token.strip()
+
+
+def start_observer(run):
+    """Start one independent observer after the runner reserves its journal."""
+    override = os.environ.get("TELEGRAM_SETTINGS")
+    try:
+        path = Path(override or "~/.local/state/agent-evals/telegram/default.json").expanduser()
+        if not override and not path.is_file():
+            return
+        settings, _ = delivery_settings(path)
+        unit = optional_snapshot(run, "run.json").get("unit")
+    except (OSError, KeyError, TypeError, ValueError, RuntimeError) as error:
+        print(f"Warning: check Telegram settings and credentials ({type(error).__name__}). "
+              "Continuing without alerts.", file=sys.stderr, flush=True)
+        return
+
+    src = str(Path(__file__).resolve().parents[1])
+    command = [sys.executable, "-B", "-m", "agent_evals", "notify-telegram",
+               str(run), "--settings", str(path.absolute())]
+    try:
+        if unit:
+            # Restart on a crash, never on a rejected token or chat.
+            name = unit.removesuffix(".service") + "-tg"
+            launcher = ["systemd-run", "--user", f"--unit={name}", "--property=Restart=on-abnormal",
+                        "--property=RestartSec=30s", f"--setenv=PYTHONPATH={src}"]
+            if not settings.get("telegram_config"):
+                launcher.append("--setenv=TELEGRAM_BOT_TOKEN")
+            subprocess.run([*launcher, *command], check=True, timeout=10)
+        else:
+            with (run / "telegram.log").open("a") as log:
+                subprocess.Popen([*command, "--parent-pid", str(os.getpid())],
+                                 env={**os.environ, "PYTHONPATH": src}, start_new_session=True,
+                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+            print(f"Telegram observer started. See {run / 'telegram.log'}", flush=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"Warning: could not start Telegram observer ({type(error).__name__}).",
+              file=sys.stderr, flush=True)
+
+
 def send_message(token, chat_id, text):
     request = Request(
         f"https://api.telegram.org/bot{token}/sendMessage",
@@ -199,13 +247,17 @@ def send_message(token, chat_id, text):
                 reply = json.load(response)
             if reply.get("ok") and reply.get("result", {}).get("message_id"):
                 return reply["result"]["message_id"]
-            print("Telegram acknowledgment missing. Retrying.", flush=True)
+            reason = reply.get("error_code", "missing acknowledgment")
         except HTTPError as error:
-            if error.code != 429 and not 500 <= error.code < 600:
-                raise RuntimeError(f"Telegram rejected the message (HTTP {error.code})") from None
-            print(f"Telegram HTTP {error.code}. Retrying.", flush=True)
+            reason = error.code
         except (ValueError, HTTPException, OSError) as error:
-            print(f"Telegram delivery failed ({type(error).__name__}). Retrying.", flush=True)
+            reason = type(error).__name__
+        if isinstance(reason, int):
+            if 400 <= reason < 500 and reason not in (408, 429):
+                raise RuntimeError(f"Telegram rejected the message (HTTP {reason}). Stopping observer.")
+            reason = f"HTTP {reason}"
+        print(f"Warning: Telegram delivery failed ({reason}). Retrying in {delay}s.",
+              file=sys.stderr, flush=True)
         time.sleep(delay)
         delay = min(delay * 2, 60)
 
@@ -295,6 +347,7 @@ def main(argv=None):
     parser.add_argument("--settings", type=Path, help="delivery settings JSON with chat_id")
     parser.add_argument("--state", type=Path, help="checkpoint file (default RUN_DIR/telegram-progress.json)")
     parser.add_argument("--unit", help="watch the runner's user systemd unit (default from run.json)")
+    parser.add_argument("--parent-pid", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--label", help="override the run label in alerts")
     parser.add_argument("--preview", action="store_true", help="print the latest trial alert locally")
     args = parser.parse_args(argv)
@@ -307,15 +360,18 @@ def main(argv=None):
         if args.preview:
             print(preview(run, label, total))
             return 0
-        settings = read_json(args.settings)
-        token = bot_token(args.settings, settings)
+        settings, token = delivery_settings(args.settings)
         chat_id = settings["chat_id"]
         unit = args.unit or recorded_unit
         invocation = settings.get("invocation_id")
         state = args.state or run / "telegram-progress.json"
+        active = None
+        if unit:
+            active = lambda: unit_active(unit, invocation)
+        elif args.parent_pid:
+            active = lambda: os.getppid() == args.parent_pid
         with lock_checkpoint(state):
-            watch(run, state, label, total, lambda text: send_message(token, chat_id, text),
-                  (lambda: unit_active(unit, invocation)) if unit else None)
+            watch(run, state, label, total, lambda text: send_message(token, chat_id, text), active)
     except KeyError as error:
         parser.error(f"missing required field or environment variable {error}")
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:

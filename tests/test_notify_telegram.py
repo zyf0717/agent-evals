@@ -1,11 +1,14 @@
 from collections import Counter
 from datetime import datetime, timezone
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
+import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 import _bootstrap  # noqa: F401
 import benchlib  # noqa: F401  (make test also runs without an editable install)
@@ -152,9 +155,77 @@ class NotifyTelegramTests(unittest.TestCase):
             notify_telegram.watch(self.run, state, "HARD-51", 3, deliver, active=lambda: False)
         deliver.assert_called_once_with("HARD-51 · RUN ENDED EARLY\n0/3 attempts recorded.")
 
-    def test_acknowledgement_uses_telegram_response_id(self):
+    def test_automatic_observer_requires_local_settings_only(self):
+        settings = self.run / ".local/state/agent-evals/telegram/default.json"
+        settings.parent.mkdir(parents=True)
+        with (
+            patch.dict(os.environ, {"HOME": str(self.run)}, clear=True),
+            patch.object(notify_telegram, "urlopen") as request,
+            patch.object(subprocess, "Popen") as launch,
+            patch("sys.stderr", new_callable=StringIO) as warnings,
+        ):
+            notify_telegram.start_observer(self.run)
+            self.assertEqual(warnings.getvalue(), "")
+            settings.write_text('{"chat_id": 123}')
+            notify_telegram.start_observer(self.run)
+            os.environ["TELEGRAM_BOT_TOKEN"] = "private-token"
+            settings.write_text('{"chat_id": " "}')
+            notify_telegram.start_observer(self.run)
+            self.assertIn("Warning", warnings.getvalue())
+            launch.assert_not_called()
+
+            settings.write_text('{"chat_id": 123}')
+            notify_telegram.start_observer(self.run)
+            command, = launch.call_args.args
+            self.assertIn(str(settings), command)
+            self.assertIn("--parent-pid", command)
+            self.assertNotIn("private-token", str(command))
+            request.assert_not_called()
+
+    def test_unit_observer_uses_external_config_and_does_not_restart_on_rejection(self):
+        (self.run / "run.json").write_text('{"unit": "wave.service"}')
+        settings = self.run / "settings.json"
+        settings.write_text('{"chat_id": 123, "telegram_config": "bot.json"}')
+        (self.run / "bot.json").write_text('{"channels":{"telegram":{"botToken":"private-token"}}}')
+        with (
+            patch.dict(os.environ, {"TELEGRAM_SETTINGS": str(settings)}, clear=True),
+            patch.object(subprocess, "run") as launch,
+        ):
+            notify_telegram.start_observer(self.run)
+            command, = launch.call_args.args
+            self.assertIn("--unit=wave-tg", command)
+            self.assertIn("--property=Restart=on-abnormal", command)
+            self.assertNotIn("private-token", str(command))
+            self.assertIn(str(settings), command)
+
+    def test_credential_rejection_stops_without_checkpoint_or_token_in_logs(self):
+        write_rows(self.run / "attempts.jsonl", [self.row])
+        (self.run / "results.json").touch()
+        state = self.run / "progress.json"
+        for error in (HTTPError("private-token", 401, "denied", {}, None),
+                      BytesIO(b'{"ok":false,"error_code":403}')):
+            with (
+                patch.object(notify_telegram, "urlopen", side_effect=[error]),
+                patch.object(notify_telegram.time, "sleep") as sleep,
+                self.assertRaisesRegex(RuntimeError, "Stopping observer") as raised,
+            ):
+                notify_telegram.watch(self.run, state, "wave", 1,
+                                      lambda text: notify_telegram.send_message("private-token", 123, text))
+            sleep.assert_not_called()
+            self.assertNotIn("private-token", str(raised.exception))
+            self.assertFalse(state.exists())
+
+    def test_transient_errors_retry_until_telegram_acknowledges(self):
         response = BytesIO(b'{"ok":true,"result":{"message_id":42}}')
-        with patch.object(notify_telegram, "urlopen", return_value=response) as request:
+        errors = [OSError("private-token"), HTTPError("", 429, "", {}, None), HTTPError("", 503, "", {}, None)]
+        with (
+            patch.object(notify_telegram, "urlopen", side_effect=[*errors, response]) as request,
+            patch.object(notify_telegram.time, "sleep") as sleep,
+            patch("sys.stderr", new_callable=StringIO) as warnings,
+        ):
             self.assertEqual(notify_telegram.send_message("test-token", "test-chat", "example"), 42)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [5, 10, 20])
+        self.assertEqual(warnings.getvalue().count("Warning"), 3)
+        self.assertNotIn("private-token", warnings.getvalue())
         body = json.loads(request.call_args.args[0].data)
         self.assertEqual(body, {"chat_id": "test-chat", "text": "example"})

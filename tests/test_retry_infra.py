@@ -1,5 +1,7 @@
 from contextlib import nullcontext
+from io import StringIO
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -138,6 +140,21 @@ class InfraRetryTests(unittest.TestCase):
         self.assertEqual(len((self.output / "attempts.jsonl").read_text().splitlines()), 2)
         with self.assertRaises(FileExistsError):
             retry_infra.run(self.output, plan, self.receipt)
+
+    def test_cli_observer_launch_failure_only_warns(self):
+        self.output.mkdir()
+        (self.output / "plan.json").write_text('{"trials": []}')
+        settings = self.output / "settings.json"
+        settings.write_text('{"chat_id": 123}')
+        with (
+            patch.dict(os.environ, TELEGRAM_SETTINGS=str(settings), TELEGRAM_BOT_TOKEN="private-token"),
+            patch.object(retry_infra, "preflight", return_value=self.receipt),
+            patch.object(subprocess, "Popen", side_effect=OSError("private-token")),
+            patch("sys.stderr", new_callable=StringIO) as warnings,
+        ):
+            self.assertEqual(retry_infra.main(["run", "--run-dir", str(self.output)]), 0)
+        self.assertIn("Warning: could not start Telegram observer", warnings.getvalue())
+        self.assertNotIn("private-token", warnings.getvalue())
 
     def test_preflight_refuses_original_model_when_it_is_no_longer_served(self):
         self.output.mkdir()

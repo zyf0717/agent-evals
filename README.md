@@ -53,6 +53,9 @@ After reviewing the generated commands, launch from the repo root.
 uv run --locked agent-evals run-wave "runs/$RUN"
 ```
 
+If [Telegram alerts](docs/running.md#telegram-trial-alerts) are configured,
+the runner starts them automatically. Pass `--no-telegram` to skip them for one run.
+
 Use `python -m agent_evals --help` from an environment with the package installed.
 Existing `python3 scripts/...` commands and imports still work from the checkout.
 

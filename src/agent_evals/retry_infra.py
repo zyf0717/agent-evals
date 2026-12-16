@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-from . import harbor, manifest, model_relay, receipts
+from . import harbor, manifest, model_relay, notify_telegram, receipts
 
 
 def read_json(path):
@@ -130,21 +130,23 @@ def preflight(output, *, relay_image=None):
     return live
 
 
-def run(output, plan, live, *, relay_image=None, workspace=None):
+def run(output, plan, live, *, relay_image=None, workspace=None, telegram=False):
     # Reserve the output once, including after a partial or interrupted run.
     (output / "jobs").mkdir()
     relay = model_relay.listen(live["base_url"]) if relay_image else nullcontext()
     with relay as socket:
         if relay_image:
             model_relay.write_overlay(output / "model-compose.json", relay_image, socket)
-        return run_trials(output, plan, live, workspace=workspace)
+        return run_trials(output, plan, live, workspace=workspace, telegram=telegram)
 
 
-def run_trials(output, plan, live, *, workspace=None):
+def run_trials(output, plan, live, *, workspace=None, telegram=False):
     (output / "logs").mkdir()
     receipts.write_receipt(live, output / "receipt.json")
     outcomes = []
     with (output / "attempts.jsonl").open("x", encoding="utf-8", buffering=1) as journal:
+        if telegram:
+            notify_telegram.start_observer(output)
         for row in plan:
             entry = row["entry"]
             argv = harbor.docker_command(row["argv"])
@@ -187,6 +189,7 @@ def main(argv=None, *, workspace=None):
     setup.add_argument("--relay-image", help="route model traffic through a local Docker Python relay image")
     check = sub.add_parser("check", help="check the endpoint and Harbor egress capability")
     launch = sub.add_parser("run", help="execute the reviewed plan serially")
+    launch.add_argument("--no-telegram", action="store_true", help="skip configured Telegram trial alerts")
     for command in (setup, check, launch):
         command.add_argument("--run-dir", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -202,7 +205,8 @@ def main(argv=None, *, workspace=None):
         plan, relay_image = settings["trials"], settings.get("relay_image")
         live = preflight(output, relay_image=relay_image)
         if args.command == "run":
-            return run(output, plan, live, relay_image=relay_image, workspace=workspace)
+            return run(output, plan, live, relay_image=relay_image, workspace=workspace,
+                       telegram=not args.no_telegram)
         print("Endpoint matches the original receipt.")
         return 0
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, harbor.ResultAmbiguousError) as error:

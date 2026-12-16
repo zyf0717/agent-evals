@@ -44,6 +44,24 @@ def recorded_tasks(root):
 
 
 class DockerWaveTests(unittest.TestCase):
+    def test_cli_starts_one_observer_by_default_after_reserving_journal(self):
+        for args in ([], ["--no-telegram"]):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                stage_wave(root, {"old": "registry/suite:old"})
+                write_result(root / "jobs/old/t1", "old")
+
+                def start(run):
+                    self.assertTrue((run / "attempts.jsonl").is_file())
+                    self.assertFalse((run / "results.json").exists())
+
+                with patch.object(run_wave.notify_telegram, "start_observer", side_effect=start) as observer:
+                    self.assertEqual(run_wave.main([str(root), *args]), 0)
+                if args:
+                    observer.assert_not_called()
+                else:
+                    observer.assert_called_once_with(root.resolve())
+
     def test_prefetches_next_pending_trial_and_cleans_up_even_on_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

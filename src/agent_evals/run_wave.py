@@ -14,7 +14,7 @@ from threading import Lock
 import time
 import tomllib
 
-from . import harbor, manifest
+from . import harbor, manifest, notify_telegram
 
 
 PULL_WITH_RETRIES = r"""
@@ -178,7 +178,7 @@ def run_parallel(run_dir, plan, images, image_registry, concurrency, record, *, 
         raise recording_error
 
 
-def run(run_dir, image_registry=None, *, concurrency=1, workspace=None):
+def run(run_dir, image_registry=None, *, concurrency=1, workspace=None, telegram=False):
     if concurrency < 1:
         raise ValueError("concurrency must be at least 1")
     workspace = workspace or Path.cwd()
@@ -216,6 +216,9 @@ def run(run_dir, image_registry=None, *, concurrency=1, workspace=None):
     outcomes_by_index = {}
     images = Counter(image for *_, image in plan if image is not None)
     with (run_dir / "attempts.jsonl").open("x", buffering=1) as journal:
+        if telegram:
+            notify_telegram.start_observer(run_dir)
+
         def record(index, image, attempt):
             journal.write(json.dumps(attempt) + "\n")
             outcomes_by_index[index] = attempt
@@ -246,10 +249,11 @@ def main(argv=None, *, workspace=None):
     parser.add_argument("--concurrency", type=int, default=1,
                         help="maximum simultaneous Harbor trials (default: 1)")
     parser.add_argument("--image-registry", help="optional registry cache in host:port form")
+    parser.add_argument("--no-telegram", action="store_true", help="skip configured Telegram trial alerts")
     args = parser.parse_args(argv)
     try:
         return run(args.run_dir.resolve(), image_registry=args.image_registry,
-                   concurrency=args.concurrency, workspace=workspace)
+                   concurrency=args.concurrency, workspace=workspace, telegram=not args.no_telegram)
     except (OSError, ValueError, RuntimeError, harbor.ResultAmbiguousError) as error:
         print(f"run_wave: {error}", file=sys.stderr)
         return 2

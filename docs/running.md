@@ -273,8 +273,26 @@ aggregate, even when its score comparison is restricted to a shared task set.
 
 ## Telegram trial alerts
 
-Use the same notifier for serial and concurrent waves. A local preview uses
-the most recent newly executed trial and needs no Telegram credentials.
+`run-wave` and `retry-infra run` start a Telegram observer when a chat ID
+and bot token are configured. Pass `--no-telegram` to skip it for one run.
+The runner checks only local settings. It never contacts Telegram at startup.
+
+Put `{"chat_id": 123456789}` with your chat ID in
+`~/.local/state/agent-evals/telegram/default.json`, or set
+`TELEGRAM_SETTINGS` to another JSON file outside the checkout. Supply the
+token through `TELEGRAM_BOT_TOKEN` or add a `telegram_config` path to the
+settings. The referenced file supplies `channels.telegram.botToken`.
+An absent default file skips alerts silently. Incomplete settings produce
+a warning and the benchmark continues.
+
+For runs with a systemd `unit` in `run.json`, follow the separate observer
+with `journalctl --user -fu "${unit%.service}-tg"`. Other runs log to
+`runs/$RUN/telegram.log`. The observer warns and retries network failures,
+timeouts, rate limits and server errors with backoff from 5 to 60 seconds.
+Other HTTP 4xx responses, including credential or permission failures,
+stop the observer. The benchmark continues in either case.
+
+A local preview uses the most recent newly executed trial and needs no credentials.
 
 ```bash
 uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
@@ -285,26 +303,23 @@ running score. Concurrent alerts show the worker count. They include queue
 time and p95 when Strata telemetry matches every recorded request for the
 trial.
 
-For delivery, supply a JSON settings file outside the checkout with
-`chat_id`. Provide `TELEGRAM_BOT_TOKEN` in the observer's environment, or use
-the existing settings format with a `telegram_config` path to the Telegram bot
-configuration.
+After fixing credentials, restart delivery with the same settings file and
+checkpoint. Stop any existing observer first.
 
 ```bash
 uv run --locked agent-evals notify-telegram "runs/$RUN" \
-  --settings "$TELEGRAM_SETTINGS"
+  --settings "${TELEGRAM_SETTINGS:-$HOME/.local/state/agent-evals/telegram/default.json}"
 ```
 
-The notifier watches `attempts.jsonl`. By default it saves progress in
-`runs/$RUN/telegram-progress.json` after Telegram acknowledges a message. To
-replace an existing observer, stop it first and pass its existing
-`progress.json` via `--state` to resume at the saved byte offset. Without a
-checkpoint the notifier starts from the first attempt.
+The notifier watches `attempts.jsonl`. It saves the byte offset in
+`runs/$RUN/telegram-progress.json` after Telegram acknowledges each alert.
+Pass `--state` to resume from a different checkpoint. Without a checkpoint
+the notifier starts from the first attempt.
 
 A `unit` in `run.json`, or an explicit `--unit`, lets the notifier report an
 early runner exit. An `invocation_id` in the settings pins that launch of the
-unit. For a foreground or detached shell run, the notifier finishes when
-`results.json` appears.
+unit. The automatic foreground observer follows its parent process. A manual
+observer without a unit finishes when `results.json` appears.
 
 ## Develop locally
 
