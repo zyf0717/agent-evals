@@ -15,7 +15,7 @@ from agent_evals.aggregate_hard51 import read_json
 from agent_evals.harbor import verifier_result
 
 STEP = 30
-LEFT, RIGHT = 165, 1125
+LEFT, RIGHT = 165, 1245
 
 
 def busy_bins(wave):
@@ -82,7 +82,7 @@ def render(waves, label, writer):
     marks = list(ticks(axis))
     for seconds, tick in marks:
         text(LEFT + seconds * scale, 162, tick, 14, "muted", anchor="middle")
-    for x, name in [(1240, "Occupied"), (1334, "Busy"), (1460, "Idle"), (1560, "Tasks/h")]:
+    for x, name in [(1334, "Busy"), (1460, "Idle"), (1560, "Tasks/h")]:
         text(x, 162, name, 15, "ink", 700, "end")
 
     writer.writerow(["run", "elapsed_s", "interval_s", "busy_s", "utilization_pct"])
@@ -106,20 +106,17 @@ def render(waves, label, writer):
         for seconds, _ in marks[1:]:
             if seconds < wave.wall:
                 rect(LEFT + seconds * scale, y - 5, 1, 5, "tick")
-        occupied = sum(r.finished - r.admitted for rows in wave.requests.values() for r in rows)
-        text(1240, y + 27, "—" if estimated else f"{occupied / wave.wall:.1%}", 16, "muted", anchor="end")
-        text(1334, y + 27, f"{sum(bins) / wave.wall:.1%}", 18, "ink", 700, "end")
-        text(1460, y + 27, duration(wave.wall - sum(bins)), 15, "muted", anchor="end")
+        busy_seconds = sum(bins)
+        text(1334, y + 27, f"{busy_seconds / wave.wall:.1%}", 18, "ink", 700, "end")
+        text(1460, y + 27, duration(wave.wall - busy_seconds), 15, "muted", anchor="end")
         text(1560, y + 27, f"{tasks * 3600 / wave.wall:.2f}", 18, "ink", 700, "end")
 
     rect(36, footer, 1524, 1, "rule")
-    text(36, footer + 31, "Each cell shows the share of up to 30 seconds spent in prefill and decode. "
-         "Busy is the average over the full run.", 14, "muted")
-    text(36, footer + 57, "Occupied covers admission to completion, including server overhead. "
-         "Idle is the time outside prefill and decode.", 14, "muted")
+    text(36, footer + 31, "Busy is the share of wall time spent on prefill and decoding. "
+         "Idle is the remaining time.", 14, "muted")
+    text(36, footer + 57, "Each cell shows the busy percentage for up to 30 seconds.", 14, "muted")
     if has_estimates:
-        text(36, footer + 83, "* Estimated from trajectory timings. Slot occupancy is unavailable for these runs.",
-             14, "muted")
+        text(36, footer + 83, "* Estimated from trajectory timings.", 14, "muted")
     for i in range(400):
         rect(1156 + i, footer + 20, 1, 16, color(i / 399))
     for i in range(5):

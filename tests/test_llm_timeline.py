@@ -20,8 +20,9 @@ class LlmTimelineTests(unittest.TestCase):
         self.assertEqual(chart.busy_bins(wave), [25, 15, 5])
         svg = chart.render([wave], "example", csv.writer(StringIO())).svg()
         labels = [node.text for node in ET.fromstring(svg).findall(".//{*}text")]
-        self.assertIn("93.8%", labels)  # Occupied for 61 seconds
+        self.assertNotIn("Occupied", labels)
         self.assertIn("69.2%", labels)  # Prefill and decode for 45 seconds
+        self.assertIn("0m 20s", labels)  # Remaining wall time
         requests.append(Request(105, 164, 165, 1))
         with self.assertRaisesRegex(ValueError, "single inference slot"):
             chart.busy_bins(wave)
@@ -52,7 +53,7 @@ class LlmTimelineTests(unittest.TestCase):
             self.assertEqual(float(last["utilization_pct"]), 50)
             labels = [t.text for t in ET.parse(out).findall(".//{*}text")]
             self.assertIn("C1 *", labels)
-            self.assertIn("—", labels)
+            self.assertIn("* Estimated from trajectory timings.", labels)
             self.assertIn("25.0%", labels)
             self.assertIn("90.00", labels)
 
