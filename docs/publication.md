@@ -112,3 +112,12 @@ in manifest order. The CSV retains the original `qwen4` column for the
 Leaderboard whiskers span observed run rates. The comparison models come
 from the articles' [7 December 2026 Scale snapshot](../scripts/hard51_charts/scale-hard-2026-12-07.csv).
 The publication workflow regenerates the files and checks them against the committed snapshots.
+
+### Qwen4 concurrency timelines
+
+The [LLM utilization](https://yifei.sg/agent-evals/qwen4-llm-timeline.html)
+and [worker timelines](https://yifei.sg/agent-evals/qwen4-worker-timeline.html)
+require the local C1–C4 run logs. Generate both with the
+[timeline scripts](running.md#plot-worker-timelines) using the same four
+`--run` groups. Commit the two HTML files in the charts directory.
+`make hard51-chart-site` copies them unchanged.
