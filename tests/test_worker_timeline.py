@@ -24,6 +24,15 @@ def attempt(run, start, end, **phases):
     (run / "attempts.jsonl").write_text(json.dumps(row) + "\n")
 
 
+def native_events(run, events):
+    for stage, seq in (("before", 0), ("after", len(events))):
+        snapshot = {"instance": {"id": "strata"}, "activity": {"last_seq": seq}}
+        (run / f"telemetry-{stage}.json").write_text(json.dumps(snapshot))
+    (run / "native-events.jsonl").write_text("".join(
+        json.dumps(dict(seq=i, request_id=k, event=kind, at=t)) + "\n"
+        for i, (k, kind, t) in enumerate(events, 1)))
+
+
 class WorkerTimelineTests(unittest.TestCase):
     def test_html_embeds_themed_svg_and_escapes_run_label(self):
         with TemporaryDirectory() as tmp:
@@ -117,6 +126,38 @@ class WorkerTimelineTests(unittest.TestCase):
             self.assertIn("In progress", svg)
             self.assertEqual(svg.count("—"), 5)
 
+    def test_interrupted_final_step_requires_console_and_cache_continuity(self):
+        with TemporaryDirectory() as tmp:
+            run = Path(tmp) / "run"
+            attempt(run, 0, 20, agent_execution=(1, 18))
+            result = run / "result.json"
+            data = json.loads(result.read_text())
+            data["exception_info"] = {"exception_type": "NonZeroAgentExitCodeError"}
+            result.write_text(json.dumps(data))
+            native_events(run, [(1, "queued", 2), (1, "admitted", 3), (1, "finished", 5),
+                                (2, "queued", 9), (2, "admitted", 10), (2, "finished", 13)])
+            records = run / "native-requests.jsonl"
+            first = dict(id=1, reused=0, prompt_read=10, engine_generated=5, prompt_ms=500, decode_ms=1500)
+            last = dict(id=2, reused=14, prompt_read=2, engine_generated=8, prompt_ms=500, decode_ms=2400)
+            records.write_text(json.dumps(first) + "\n" + json.dumps(last) + "\n")
+            agent = run / "agent"
+            agent.mkdir()
+            timings = dict(cache_n=0, prompt_n=10, predicted_n=5, prompt_ms=500, predicted_ms=1500)
+            messages = [{"role": "assistant", "extra": {"timestamp": 6, "response": {"timings": timings}}},
+                        {"role": "tool", "extra": {"timestamp": 8}}]
+            (agent / "mini-swe-agent.trajectory.json").write_text(json.dumps(
+                {"info": {"model_stats": {"api_calls": 1}}, "messages": messages}))
+            with self.assertRaisesRegex(ValueError, "uniquely attribute"):
+                chart.read_wave(1, [run])
+            (agent / "mini-swe-agent.txt").write_text("mini-swe-agent (step 2, $0.00):\n")
+            wave = chart.read_wave(1, [run])
+            self.assertEqual(wave.requests[wave.lanes[0][0].trial], [
+                chart.Request(2, 3, 5, 2), chart.Request(9, 10, 13, 2.9)])
+            last["reused"] = 12
+            records.write_text(json.dumps(first) + "\n" + json.dumps(last) + "\n")
+            with self.assertRaisesRegex(ValueError, "uniquely attribute"):
+                chart.read_wave(1, [run])
+
     def test_queue_and_execution_match_individual_workers_across_retry_recorders(self):
         with TemporaryDirectory() as tmp:
             base, retry = (Path(tmp) / name for name in ("base", "retry"))
@@ -127,15 +168,9 @@ class WorkerTimelineTests(unittest.TestCase):
                 (path / "agent").mkdir()
                 msg = {"role": "assistant", "extra": {"timestamp": 19, "response": {"timings": timings}}}
                 (path / "agent/mini-swe-agent.trajectory.json").write_text(json.dumps({"messages": [msg]}))
-                for stage, seq in (("before", 0), ("after", 6)):
-                    snapshot = {"instance": {"id": "strata"}, "activity": {"last_seq": seq}}
-                    (path / f"telemetry-{stage}.json").write_text(json.dumps(snapshot))
                 # Both recorders saw both requests. The second spent five seconds queued.
-                events = [(10, "queued", 2), (10, "admitted", 3), (20, "queued", 4),
-                          (10, "finished", 5), (20, "admitted", 9), (20, "finished", 11)]
-                (path / "native-events.jsonl").write_text("".join(
-                    json.dumps(dict(seq=i, request_id=k, event=kind, at=t)) + "\n"
-                    for i, (k, kind, t) in enumerate(events, 1)))
+                native_events(path, [(10, "queued", 2), (10, "admitted", 3), (20, "queued", 4),
+                                     (10, "finished", 5), (20, "admitted", 9), (20, "finished", 11)])
                 (path / "native-requests.jsonl").write_text("".join(
                     json.dumps(dict(id=k, reused=0, prompt_read=k, engine_generated=5,
                                     prompt_ms=500, decode_ms=1500)) + "\n" for k in (10, 20)))

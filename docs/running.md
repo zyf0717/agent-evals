@@ -212,6 +212,12 @@ timings and token counts to each attempt's trajectory. One worker can queue
 while another runs inference. A completed capture with missing events or
 ambiguous request attribution raises an error.
 
+If mini-swe-agent exits during a tool call, its console can show a final
+step missing from the trajectory. The charts can attribute one extra native
+request when all saved responses match and exactly one interrupted trial
+matches the console step, last tool timestamp, execution window and cached
+token count. All timings still come from Strata.
+
 Without native telemetry, the chart estimates inference from response
 timestamps and prefill plus decode durations. An asterisk marks these waves.
 Queue time cannot be isolated and stays in Tools. Agent execution without
