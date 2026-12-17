@@ -15,7 +15,7 @@ from agent_evals.aggregate_hard51 import read_json
 from agent_evals.harbor import verifier_result
 
 STEP = 30
-LEFT, RIGHT = 165, 1245
+LEFT, RIGHT = 165, 1125
 
 
 def busy_bins(wave):
@@ -71,23 +71,28 @@ def render(waves, label, writer):
     text, rect = chart.text, chart.rect
     text(36, 35, label, 15, "teal", 700)
     text(36, 79, title, 33, "ink", 700)
-    text(36, 111, "One inference slot  ·  Elapsed time includes setup, verification and retries", 17, "muted")
+    text(36, 111, "One inference slot  ·  Elapsed time from first dispatch to last completion", 17, "muted")
     text(36, 162, "Run", 16, "ink", 700)
     longest = max(w.wall for w in waves)
     axis = ceil(longest / 3600) * 3600 if longest >= 3600 else longest
     scale = (RIGHT - LEFT) / axis
+    if STEP * scale >= 1:
+        # Avoid pale seams between adjacent cells without hiding subpixel intervals.
+        chart.root.set("shape-rendering", "crispEdges")
     marks = list(ticks(axis))
     for seconds, tick in marks:
         text(LEFT + seconds * scale, 162, tick, 14, "muted", anchor="middle")
-    for x, name in [(1334, "Mean"), (1460, "Idle"), (1560, "Tasks/h")]:
+    for x, name in [(1240, "Occupied"), (1334, "Busy"), (1460, "Idle"), (1560, "Tasks/h")]:
         text(x, 162, name, 15, "ink", 700, "end")
 
     writer.writerow(["run", "elapsed_s", "interval_s", "busy_s", "utilization_pct"])
+    has_estimates = False
     for index, wave in enumerate(waves):
         tasks = completed_tasks(wave)
         bins = busy_bins(wave)
         run = f"C{len(wave.lanes)}"
         estimated = any(rows[0].queued is None for rows in wave.requests.values())
+        has_estimates |= estimated
         y = 183 + 65 * index
         text(36, y + 16, run + (" *" if estimated else ""), 18, "teal", 700)
         text(36, y + 38, duration(wave.wall), 14, "muted")
@@ -101,15 +106,20 @@ def render(waves, label, writer):
         for seconds, _ in marks[1:]:
             if seconds < wave.wall:
                 rect(LEFT + seconds * scale, y - 5, 1, 5, "tick")
+        occupied = sum(r.finished - r.admitted for rows in wave.requests.values() for r in rows)
+        text(1240, y + 27, "—" if estimated else f"{occupied / wave.wall:.1%}", 16, "muted", anchor="end")
         text(1334, y + 27, f"{sum(bins) / wave.wall:.1%}", 18, "ink", 700, "end")
         text(1460, y + 27, duration(wave.wall - sum(bins)), 15, "muted", anchor="end")
         text(1560, y + 27, f"{tasks * 3600 / wave.wall:.2f}", 18, "ink", 700, "end")
 
     rect(36, footer, 1524, 1, "rule")
     text(36, footer + 31, "Each cell shows the share of up to 30 seconds spent in prefill and decode. "
-         "Blank space follows the end of each run.", 14, "muted")
-    text(36, footer + 61, "* Estimated from trajectory response timings. Other rows use Strata request logs.",
-         14, "muted")
+         "Busy is the average over the full run.", 14, "muted")
+    text(36, footer + 57, "Occupied covers admission to completion, including server overhead. "
+         "Idle is the time outside prefill and decode.", 14, "muted")
+    if has_estimates:
+        text(36, footer + 83, "* Estimated from trajectory timings. Slot occupancy is unavailable for these runs.",
+             14, "muted")
     for i in range(400):
         rect(1156 + i, footer + 20, 1, 16, color(i / 399))
     for i in range(5):

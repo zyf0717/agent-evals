@@ -165,12 +165,14 @@ def render(waves, label):
     y = 200
     unmeasured = False
     has_estimates = False
+    has_retries = False
     for wave in waves:
         attempts = [a for lane in wave.lanes for a in lane]
         retries = sum(a.number > 1 for a in attempts)
         date = datetime.fromtimestamp(wave.start, timezone.utc).strftime("%d %b %Y")
         details = f"{date} · {len(attempts)} attempts" if len(attempts) != 1 else f"{date} · 1 attempt"
         if retries:
+            has_retries = True
             details += " · 1 retry" if retries == 1 else f" · {retries} retries"
         if any(not a.trial.completed for a in attempts):
             details += " · In progress"
@@ -222,8 +224,9 @@ def render(waves, label):
         rect(x, 131, 18, 13, key)
         text(x + 26, 143, name, 14, "inference" if key == "inference" else "ink")
         x += 68 + 8 * len(name)
-    rect(x, 139, 21, 4, "retry")
-    text(x + 29, 143, "Retry", 14, "retry", 700)
+    if has_retries:
+        rect(x, 139, 21, 4, "retry")
+        text(x + 29, 143, "Retry", 14, "retry", 700)
 
     text(34, y, "Worker slots are inferred from dispatch and finish times. "
          "Setup includes environment setup, agent setup and runner overhead. Gaps between attempts show idle time.", 13, "muted")

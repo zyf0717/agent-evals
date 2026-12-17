@@ -241,8 +241,10 @@ Omit retry globs for runs without retries. Each row shows the fraction of
 each 30-second interval spent in prefill and decode. This excludes admission
 overhead and queue waits. Higher utilization appears darker in light mode
 and brighter in dark mode. The adjacent CSV records the actual duration of
-each interval, including the final partial interval. The mean uses total
-busy seconds divided by wall time from first dispatch to last completion.
+each interval, including the final partial interval. Busy divides total prefill
+and decode time by wall time from first dispatch to last completion. Idle is
+the remaining wall time. Occupied measures admission through completion on
+the same clock, including server overhead. It requires native telemetry.
 Tasks/h counts each task and trial pair with a verifier verdict once, including
 failures. All attempts contribute elapsed time. The same trajectory estimate
 applies to older waves without native logs. Add `--png` for PNG output.
