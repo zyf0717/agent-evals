@@ -121,3 +121,11 @@ require the local C1–C4 run logs. Generate both with the
 [timeline scripts](running.md#plot-worker-timelines) using the same four
 `--run` groups. Commit the two HTML files in the charts directory.
 `make hard51-chart-site` copies them unchanged.
+
+### C4 output throughput
+
+The [C4 output timeline](https://yifei.sg/agent-evals/c4-output-timeline.html)
+compares Strata and Halogen in windows of 0.5% of each run’s elapsed time.
+Each row uses its own peak rate. [Regenerate the chart](running.md#compare-total-output-tokens-per-second)
+from the local run logs and copy only the HTML to
+`charts/c4-output-timeline.html`.

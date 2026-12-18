@@ -248,6 +248,61 @@ Tasks/h counts each task and trial pair with a verifier verdict once, including
 failures. All attempts contribute elapsed time. The same trajectory estimate
 applies to older waves without native logs. Add `--png` for PNG output.
 
+### Compare inference slot occupancy and saturation
+
+For completed runs with the same tasks and worker count, pass a label and
+one run directory per row. Each row spans 0–100% of its own elapsed time.
+
+```bash
+python3 scripts/hard51_charts/slot_timeline.py \
+  --run "GTi13 · Strata" "$STRATA_RUN_DIR" \
+  --run "Evo-X2 · Halogen" "$HALOGEN_RUN_DIR" \
+  --window 0.5% --out build/concurrency/c4-slot-timeline.html --png
+```
+
+The default `0.5%` window aligns 200 cells across runs of different lengths.
+Use `--window 0.1%` for 1,000 cells or `--window 30` or `60` for fixed
+seconds. The final partial window uses its actual duration.
+
+By default, color shows occupancy, the fraction of available slot-seconds
+used. The numbers below each row average the same measure over successive
+10% intervals of elapsed time. Use `--metric saturation` for the fraction of
+time all slots were occupied together. The CSV includes both measures.
+Hover for elapsed time, the selected measure, mean occupied slots and
+completed task count. The orange line splits the run when fewer tasks
+remain than workers. The before and after summaries use that exact
+completion time, even within a window.
+
+Use native Strata captures or Halogen runs with paired admissions and
+releases in `halogen-slot-events.jsonl` and request counts in `metrics.json`.
+The Halogen completion journal alone cannot establish slot occupancy.
+
+### Compare total output tokens per second
+
+Use the same run directories and add a progress file to each `--run`.
+For single-slot Strata, export the full progress journal on the inference
+host for the run's time range. Keep the intermediate counts as well as the
+completion lines. Halogen uses the server-wide `llamacpp:tokens_predicted_total`
+counter from the run's metrics samples. Plain or gzipped JSON Lines work
+for the Halogen samples.
+
+```bash
+journalctl --user -u strata.service --since "$START" --until "$END" \
+  --no-pager -o json --output-fields=MESSAGE > strata-progress.jsonl
+python3 scripts/hard51_charts/output_timeline.py \
+  --run "GTi13 · Strata" "$STRATA_RUN_DIR" strata-progress.jsonl \
+  --run "Evo-X2 · Halogen" "$HALOGEN_RUN_DIR" "$HALOGEN_RUN_DIR/halogen-samples.jsonl" \
+  --out build/concurrency/c4-output.html --png
+```
+
+Each cell divides the change in cumulative output tokens across all slots
+by wall seconds, including idle time. Counts at window boundaries use
+linear interpolation. The script checks the totals against Strata's
+telemetry snapshots and Halogen's trajectory totals. The default scale
+sets each row's fastest 0.5% window to 100%. Use `--shared-peak` to compare
+absolute rates on one scale. Changing to `--window 0.1%` also changes the
+duration over which the peak is measured.
+
 ### Capture inference telemetry
 
 Capture Strata telemetry by wrapping the existing wave command. Run preparation
