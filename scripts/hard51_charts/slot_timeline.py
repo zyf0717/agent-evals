@@ -135,8 +135,8 @@ def label_run(chart, run, y, width):
 def gradient_legend(chart, right, footer):
     for i in range(320):
         chart.rect(right + i, footer + 45, 1, 16, color(i / 319))
-    for i in range(5):
-        chart.text(right + i * 80, footer + 84, f"{25 * i}%", 13, "muted", anchor="middle")
+    chart.text(right, footer + 84, "0%", 13, "muted")
+    chart.text(right + 320, footer + 84, "100%", 13, "muted", anchor="end")
 
 
 def render(runs, window, metric, writer):
