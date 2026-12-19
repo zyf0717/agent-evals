@@ -1,0 +1,209 @@
+{
+  "article": "https://yifei.sg/jekyll/update/2026/12/18/one-slot-concurrent-agents.html",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-19-qwen4-strata-offline",
+  "model": {
+    "artifact": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+    "context_tokens": 262144,
+    "hardware": "Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "UD-IQ4_XS"
+  },
+  "notes": [
+    "Workers shared one Strata inference slot. The model revision was `3260a77d6f04ad2a5b227b1915b6a1d148140fad`. The artifact link identifies the base model.",
+    "Docker ran mini-swe-agent from an offline bundle. Its dependency lock SHA-256 was `b8fdd936cf268987b34bdd34cd0af987d7396776c5f92cfe2285b94e7e4fa962`.",
+    "The article uses C1 and C2 from December 17 and C3 and C4 from December 16. The pooled score also includes the other two runs. Dates follow the UTC run identifiers.",
+    "Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "All eight requested sampling settings matched the recorded client configuration on every trial. Server-side application of each setting was not independently verified.",
+    "The independent verifier graded each saved patch in a fresh container. Its reward determines the score. The required-test audit is a separate diagnostic.",
+    "Patch hashes identify the actual replay inputs. The Recovered column includes every scored replay. Trial timing and result hashes come from the original agent run. Verdict hashes identify the individual replay results.",
+    "[Original and replay outcomes, audit status and evidence hashes](../../replays/2026-12-19-qwen4-strata-offline.csv) \u00b7 SHA-256 `30c8e24fe0f25bb400e7c0fbdf5334f4e4d404e708ef8a0c721ffea6869d33cb`."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-16-high-offline-c2",
+      "concurrency": 2,
+      "date": "2026-12-16",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "2783ffdc4aa60cd9672e20e775c3691cdfa38f07",
+      "id": "2026-12-16-high-offline-c2",
+      "notes": [
+        "First complete two-worker run.",
+        "Runner time from first dispatch to last completion was 19,720.0 seconds, excluding independent verification.",
+        "The original run passed 35/51. The independent replay agreed on 51 tasks. The separate required-test audit was inconclusive on 5 scored replays."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (b248cd233133543e5054c622a8b5ef596a33ff74)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-16-high-offline-c3",
+      "concurrency": 3,
+      "date": "2026-12-16",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "2783ffdc4aa60cd9672e20e775c3691cdfa38f07",
+      "id": "2026-12-16-high-offline-c3",
+      "notes": [
+        "Three workers ran the same task order as the other offline runs.",
+        "Runner time from first dispatch to last completion was 16,315.8 seconds, excluding independent verification.",
+        "The original run passed 35/51. The independent replay agreed on 51 tasks. The separate required-test audit was inconclusive on 6 scored replays."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (ab478707d7fcf6e72d67d4bb10036d6ad81a01a3)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-16-high-offline-c4",
+      "concurrency": 4,
+      "date": "2026-12-16",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "2783ffdc4aa60cd9672e20e775c3691cdfa38f07",
+      "id": "2026-12-16-high-offline-c4",
+      "notes": [
+        "Navidrome `874b17b8` changed from pass to fail. The replay verifier returned zero. The required-test report omitted `TestPersistence`.",
+        "Runner time from first dispatch to last completion was 14,375.1 seconds, excluding independent verification.",
+        "The original run passed 36/51. The independent replay agreed on 50 tasks. The separate required-test audit was inconclusive on 4 scored replays."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (ab478707d7fcf6e72d67d4bb10036d6ad81a01a3)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-17-high-offline-c1",
+      "concurrency": 1,
+      "date": "2026-12-17",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "ab478707d7fcf6e72d67d4bb10036d6ad81a01a3",
+      "id": "2026-12-17-high-offline-c1",
+      "notes": [
+        "Element `772df302` changed from fail to pass. On OpenLibrary `630221ab`, Harbor redacted a word in an unchanged comment. Restoring the context from the pinned image reproduced every Git blob ID in the captured diff. The independent retry failed one of nine required tests (`test_bestbook_add_raises_on_duplicate_topic`). A redaction in a qutebrowser comment did not affect patch application.",
+        "Runner time from first dispatch to last completion was 28,231.5 seconds, excluding independent verification.",
+        "The original run passed 29/51. The independent replay agreed on 50 tasks. The separate required-test audit was inconclusive on 6 scored replays."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (b248cd233133543e5054c622a8b5ef596a33ff74)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-17-high-offline-c2",
+      "concurrency": 2,
+      "date": "2026-12-17",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "ab478707d7fcf6e72d67d4bb10036d6ad81a01a3",
+      "id": "2026-12-17-high-offline-c2",
+      "notes": [
+        "The original scorecard included a reviewed agent exit on Element `66d0b318`. Both verifiers recorded a failure.",
+        "Runner time from first dispatch to last completion was 21,037.9 seconds, excluding independent verification.",
+        "The original run passed 37/51. The independent replay agreed on 51 tasks. The separate required-test audit was inconclusive on 4 scored replays."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (b248cd233133543e5054c622a8b5ef596a33ff74)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-19-high-offline-c4",
+      "concurrency": 4,
+      "date": "2026-12-19",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "2783ffdc4aa60cd9672e20e775c3691cdfa38f07",
+      "id": "2026-12-19-high-offline-c4",
+      "notes": [
+        "Second complete four-worker run.",
+        "Runner time from first dispatch to last completion was 14,212.8 seconds, excluding independent verification.",
+        "The original run passed 35/51. The independent replay agreed on 51 tasks. The separate required-test audit was inconclusive on 4 scored replays."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (ab478707d7fcf6e72d67d4bb10036d6ad81a01a3)"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Qwen4-35B-A3B on Strata with one to four workers"
+}

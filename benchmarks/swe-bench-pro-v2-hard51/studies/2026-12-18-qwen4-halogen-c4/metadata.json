@@ -1,0 +1,54 @@
+{
+  "article": "https://yifei.sg/jekyll/update/2026/12/18/one-slot-concurrent-agents.html",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-18-qwen4-halogen-c4",
+  "model": {
+    "artifact": "https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/blob/468cccda73aef5d8e57e3a16a2c45835c516b93c/qwen4-35b-a3b-ht4.hgn",
+    "context_tokens": 262144,
+    "hardware": "AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "HT4"
+  },
+  "notes": [
+    "Docker ran mini-swe-agent from an offline bundle. Its dependency lock SHA-256 was `b8fdd936cf268987b34bdd34cd0af987d7396776c5f92cfe2285b94e7e4fa962`.",
+    "Four workers used four inference slots. The server profile used the v2 drafter and a default output budget of 32,768 tokens.",
+    "Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "All eight requested sampling settings matched the recorded client configuration on every trial. Server-side application of each setting was not independently verified."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "prompt cache mode 2",
+      "cohort": "2026-12-18-high-offline-c4",
+      "concurrency": 4,
+      "date": "2026-12-18",
+      "engine": "Halogen 0.23.5",
+      "group": "high",
+      "harness_sha": "ab478707d7fcf6e72d67d4bb10036d6ad81a01a3",
+      "id": "2026-12-18-high-offline-c4",
+      "notes": [
+        "The pinned task verifier graded the final agent container. No independent replay was available for this run.",
+        "Runner time from first dispatch to last completion was 13,549.1 seconds."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "HT4 drafter v2",
+      "verifier": "Pinned upstream task verifier"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Qwen4-35B-A3B on Halogen with four workers"
+}

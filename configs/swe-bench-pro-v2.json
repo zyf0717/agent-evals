@@ -29,7 +29,7 @@
   },
   "notes": [
     "Harbor commands are built ONLY by benchlib.harbor.build_run_command (no command template string); every flag input lives in protocol.",
-    "protocol.env_file points at runs/mini-swe.env containing MSWEA_API_KEY=dummy. Both agents use that key for the local endpoint. The file stays out of git.",
+    "protocol.env_file points at runs/mini-swe.env with MSWEA_API_KEY. Use a unique placeholder for keyless endpoints to avoid redacting source text in saved patches. The file stays out of git.",
     "The wave score comes from the task's Harbor verifier. Both agents save agent/model.patch for review and clean replay.",
     "Seeds are trial bookkeeping, not LLM determinism: Scale's own gate does not seed sampling either -- 3 trials per task and report per-trial rates.",
     "task_image is annotation only (the task's environment/Dockerfile is authoritative for harbor).",
