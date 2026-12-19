@@ -9,6 +9,10 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 
 - [Halogen Qwen3.8-Flash-Next on HARD-51](studies/2026-11-28-qwen3.8-flash-next/)
 - [Qwen4-35B-A3B on Strata on HARD-51](studies/2026-12-12-qwen4-35b-a3b-strata/)
+- [Qwen4-35B-A3B on Strata with setup retries](studies/2026-12-16-qwen4-strata-retries/)
+- [Qwen3.8-Flash-Next on Halogen with four workers](studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
+- [Qwen4-35B-A3B on Halogen with four workers](studies/2026-12-18-qwen4-halogen-c4/)
+- [Qwen4-35B-A3B on Strata with one to four workers](studies/2026-12-19-qwen4-strata-offline/)
 
 ## Cohort results
 
@@ -26,3 +30,13 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-12-qwen4-35b-a3b-strata](studies/2026-12-12-qwen4-35b-a3b-strata/) | 2026-12-10-xhigh-dflash2 | 42/51 | 0 | 0 | 82.35% |
 | [2026-12-12-qwen4-35b-a3b-strata](studies/2026-12-12-qwen4-35b-a3b-strata/) | 2026-12-11-xhigh-dflash2-c2 | 42/51 | 0 | 0 | 82.35% |
 | [2026-12-12-qwen4-35b-a3b-strata](studies/2026-12-12-qwen4-35b-a3b-strata/) | 2026-12-12-high-dflash2-c2 | 36/51 | 0 | 0 | 70.59% |
+| [2026-12-16-qwen4-strata-retries](studies/2026-12-16-qwen4-strata-retries/) | 2026-12-13-high-c3 | 37/51 | 0 | 2 | 72.55% |
+| [2026-12-16-qwen4-strata-retries](studies/2026-12-16-qwen4-strata-retries/) | 2026-12-16-high-c4 | 37/51 | 0 | 7 | 72.55% |
+| [2026-12-17-qwen3.8-flash-next-halogen-c4](studies/2026-12-17-qwen3.8-flash-next-halogen-c4/) | 2026-12-17-xhigh-offline-c4 | 39/51 | 0 | 51 | 76.47% |
+| [2026-12-18-qwen4-halogen-c4](studies/2026-12-18-qwen4-halogen-c4/) | 2026-12-18-high-offline-c4 | 31/51 | 0 | 0 | 60.78% |
+| [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-16-high-offline-c2 | 35/51 | 0 | 51 | 68.63% |
+| [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-16-high-offline-c3 | 35/51 | 0 | 51 | 68.63% |
+| [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-16-high-offline-c4 | 35/51 | 0 | 51 | 68.63% |
+| [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-17-high-offline-c1 | 30/51 | 0 | 51 | 58.82% |
+| [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-17-high-offline-c2 | 37/51 | 0 | 51 | 72.55% |
+| [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-19-high-offline-c4 | 35/51 | 0 | 51 | 68.63% |

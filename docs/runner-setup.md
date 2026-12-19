@@ -14,7 +14,10 @@ directory before editing them.
    `protocol.tasks_root` at `v2/tasks` in that checkout. Both settings are in
    the [benchmark config](../configs/swe-bench-pro-v2.json).
 2. Set `protocol.env_file` to an env file with `MSWEA_API_KEY` for the endpoint.
-   The GTi13 endpoint uses `MSWEA_API_KEY=dummy` in `runs/mini-swe.env`.
+   For a keyless endpoint, use a distinctive placeholder such as
+   `MSWEA_API_KEY=agent-evals-keyless-7c2e91a4` in `runs/mini-swe.env`.
+   Harbor redacts every occurrence of the key in saved artifacts. Common
+   words such as `dummy` can corrupt patch context and prevent replay.
 3. Use the [offline agent bundle](#offline-mini-swe-agent) or put
    `litellm==1.108.18` in `~/pins/litellm.txt` and point
    `protocol.uv_constraint.host_path` at it. Harbor mounts that file into each

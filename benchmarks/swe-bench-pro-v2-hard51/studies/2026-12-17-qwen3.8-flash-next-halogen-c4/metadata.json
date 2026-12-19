@@ -1,0 +1,58 @@
+{
+  "article": "https://yifei.sg/jekyll/update/2026/11/28/qwen3.8-flash-next-hard51.html",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-17-qwen3.8-flash-next-halogen-c4",
+  "model": {
+    "artifact": "https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next/blob/05ec74b75cd68c4d6486d15825f2fc73b2ffe304/qwen38-flash-next-v2.hgn",
+    "context_tokens": 262144,
+    "hardware": "AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",
+    "kv_cache": "INT8",
+    "name": "Qwen3.8-Flash-Next",
+    "quantization": "Peonist Halogen v2 checkpoint"
+  },
+  "notes": [
+    "Docker ran mini-swe-agent from an offline bundle. Its dependency lock SHA-256 was `b8fdd936cf268987b34bdd34cd0af987d7396776c5f92cfe2285b94e7e4fa962`.",
+    "Four workers used four inference slots. This run extends the earlier three-worker measurements in the linked article.",
+    "Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "All eight requested sampling settings matched the recorded client configuration on every trial. Server-side application of each setting was not independently verified.",
+    "The independent verifier graded each saved patch in a fresh container. Its reward determines the score. The required-test audit is a separate diagnostic.",
+    "Patch hashes identify the actual replay inputs. The Recovered column includes every scored replay. Trial timing and result hashes come from the original agent run. Verdict hashes identify the individual replay results.",
+    "[Original and replay outcomes, audit status and evidence hashes](../../replays/2026-12-17-qwen3.8-flash-next-halogen-c4.csv) \u00b7 SHA-256 `bc0e7ac2034e1fa30942ed7ce2182b704b1fa5f7b4c0965a111769dbd2318998`."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "prompt cache mode 2",
+      "cohort": "2026-12-17-xhigh-offline-c4",
+      "concurrency": 4,
+      "date": "2026-12-17",
+      "engine": "Halogen 0.23.5",
+      "group": "xhigh",
+      "harness_sha": "ab478707d7fcf6e72d67d4bb10036d6ad81a01a3",
+      "id": "2026-12-17-xhigh-offline-c4",
+      "notes": [
+        "Teleport `2b15263e` changed from fail to pass on replay. The OpenLibrary `630221ab` replay retained redactions in added comments.",
+        "Runner time from first dispatch to last completion was 40,235.6 seconds, excluding independent verification.",
+        "The original run passed 38/51. The independent replay agreed on 50 tasks. The separate required-test audit was inconclusive on 4 scored replays."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "HT4 MTP drafter",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (b248cd233133543e5054c622a8b5ef596a33ff74)"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Qwen3.8-Flash-Next on Halogen with four workers"
+}

@@ -1,17 +1,23 @@
 # agent-evals
 
 Independent coding-agent evaluations on self-hosted model endpoints. The
-published studies cover twelve reruns of the 51-task HARD subset of SWE-bench Pro v2.
+published studies cover 22 runs of the 51-task HARD subset of SWE-bench Pro v2.
 
 | Study | Passed / scored | Pass rate |
 | --- | ---: | ---: |
-| [Qwen3.8-Flash-Next on Halogen](benchmarks/swe-bench-pro-v2-hard51/studies/2026-11-28-qwen3.8-flash-next/) | 130/153 | 84.97% |
-| [Qwen4-35B-A3B on Strata, high](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 175/255 | 68.63% |
-| [Qwen4-35B-A3B on Strata, xhigh](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 171/204 | 83.82% |
+| [Qwen3.8-Flash-Next on Halogen, xhigh, three workers](benchmarks/swe-bench-pro-v2-hard51/studies/2026-11-28-qwen3.8-flash-next/) | 130/153 | 84.97% |
+| [Qwen4-35B-A3B on Strata, high, one or two workers](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 175/255 | 68.63% |
+| [Qwen4-35B-A3B on Strata, xhigh, one or two workers](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 171/204 | 83.82% |
+| [Qwen4-35B-A3B on Strata, high, three or four workers with setup retries](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-16-qwen4-strata-retries/) | 74/102 | 72.55% |
+| [Qwen3.8-Flash-Next on Halogen, xhigh, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-17-qwen3.8-flash-next-halogen-c4/) | 39/51 | 76.47% |
+| [Qwen4-35B-A3B on Halogen, high, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-18-qwen4-halogen-c4/) | 31/51 | 60.78% |
+| [Qwen4-35B-A3B on Strata, high, one to four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-19-qwen4-strata-offline/) | 207/306 | 67.65% |
 
-Each study provides trial outcomes, methods, checksums and its companion
-article. The benchmark index lists the individual cohorts alongside downloadable
-CSV results. [Benchmark index](benchmarks/swe-bench-pro-v2-hard51/)
+Offline runs installed the agent from a pinned bundle. The six offline Strata
+runs and the four-worker Flash-Next run use independent patch replay scores.
+The [replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare all 357
+original and replay verdicts. The [benchmark index](benchmarks/swe-bench-pro-v2-hard51/)
+links to each study's methods, trial data and checksums.
 
 ### Qwen4 wall-clock throughput
 

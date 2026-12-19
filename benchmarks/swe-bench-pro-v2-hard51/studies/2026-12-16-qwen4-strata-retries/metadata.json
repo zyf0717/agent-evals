@@ -1,0 +1,81 @@
+{
+  "article": "https://yifei.sg/jekyll/update/2026/12/18/one-slot-concurrent-agents.html",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-16-qwen4-strata-retries",
+  "model": {
+    "artifact": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+    "context_tokens": 262144,
+    "hardware": "Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "UD-IQ4_XS"
+  },
+  "notes": [
+    "Workers shared one Strata inference slot. The model revision was `3260a77d6f04ad2a5b227b1915b6a1d148140fad`. The artifact link identifies the base model.",
+    "These runs installed the agent during setup. Only unscored trials were eligible for retry. The article reports the subsequent offline comparison.",
+    "Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "All eight requested sampling settings matched the recorded client configuration on every trial. Server-side application of each setting was not independently verified."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-13-high-c3",
+      "concurrency": 3,
+      "date": "2026-12-13",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "05d77fd0b6441500af022886ed0eb0c5fcc7f495",
+      "id": "2026-12-13-high-c3",
+      "notes": [
+        "Two qutebrowser trials timed out during setup. Both passed on retry."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream task verifier"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "conversation and KV cache",
+      "cohort": "2026-12-16-high-c4",
+      "concurrency": 4,
+      "date": "2026-12-16",
+      "engine": "Strata 0.1.79",
+      "group": "high",
+      "harness_sha": "b7ad693fb742aa4885dc4c84a51605b2aa493aa1",
+      "id": "2026-12-16-high-c4",
+      "notes": [
+        "Seven trials failed during agent installation. Four passed and three failed on retry. The runner redirected US West 2 Ubuntu packages to the Ubuntu archive."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "suffix lookup and DFlash2",
+      "verifier": "Pinned upstream task verifier"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Qwen4-35B-A3B on Strata with setup retries"
+}
