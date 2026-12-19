@@ -122,9 +122,12 @@ It reads the current study IDs from the benchmark index, so superseded revisions
 are excluded. Regenerate the index before refreshing the charts.
 
 The selected configurations are Flash-Next on Halogen at `xhigh` and Qwen4
-UD-IQ4_XS on Strata at `high` and `xhigh`. Each task has a separate pass count
-and scored count per configuration. The original article charts and `hard51.csv`
-remain pinned to their studies.
+UD-IQ4_XS on Strata at `high` and `xhigh`. Each card divides total output tokens
+(`predicted_n` across all turns) by the number of scored attempts, including
+failures. The per-task CSV includes `output_tokens` and `mean_output_tokens` for
+each configuration. If a scored attempt lacks token counts, the affected card
+shows a dash and the affected CSV row leaves both token fields blank.
+The original article charts and `hard51.csv` remain pinned to their studies.
 
 ### Qwen4 concurrency timelines
 

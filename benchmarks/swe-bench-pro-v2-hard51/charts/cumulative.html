@@ -29,6 +29,9 @@
     .scores div { display: grid; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem; }
     .scores span { font-size: .875rem; color: var(--muted); }
     .scores strong { font-size: 1.9rem; margin-top: .35rem; }
+    .scores .tokens { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline;
+      justify-content: space-between; gap: 0 .5rem; margin-top: .6rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+    .tokens b { color: var(--ink); font-size: 1rem; }
     summary { display: grid; cursor: pointer; align-items: center; padding: .32rem 0; }
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible, details[open] summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
@@ -72,10 +75,11 @@
     <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Repositories</a><a href="cumulative.csv" download>Download CSV</a></nav>
     <h1>HARD-51 cumulative results</h1>
     <p>SWE-bench Pro v2 · Independent mini-swe-agent runs through 2026-12-19</p>
-    <div class="scores"><div><b>Qwen4-35B-A3B</b><span>Strata · xhigh</span><strong>83.82%</strong><span>171/204 · 4 runs</span></div>
-<div><b>Qwen3.8-Flash-Next</b><span>Halogen · xhigh</span><strong>82.84%</strong><span>169/204 · 4 runs</span></div>
-<div><b>Qwen4-35B-A3B</b><span>Strata · high</span><strong>68.78%</strong><span>456/663 · 13 runs</span></div></div>
-    <p>Each rate divides total passes by scored trials across the same 51 tasks.
+    <div class="scores"><div><b>Qwen4-35B-A3B</b><span>Strata · xhigh</span><strong>83.82%</strong><span>171/204 · 4 runs</span><span class="tokens">Avg. output tokens/task <b>63,038</b></span></div>
+<div><b>Qwen3.8-Flash-Next</b><span>Halogen · xhigh</span><strong>82.84%</strong><span>169/204 · 4 runs</span><span class="tokens">Avg. output tokens/task <b>62,777</b></span></div>
+<div><b>Qwen4-35B-A3B</b><span>Strata · high</span><strong>68.78%</strong><span>456/663 · 13 runs</span><span class="tokens">Avg. output tokens/task <b>29,994</b></span></div></div>
+    <p>Pass rates and token averages cover the same 51 tasks. Each scored attempt counts once,
+      pass or fail. Output tokens include all model turns in that attempt.
       Runs vary in engine version, worker count and verification method.
       Qwen4 uses UD-IQ4_XS on Strata. Flash-Next uses the Halogen v2 checkpoint.</p>
   </header>

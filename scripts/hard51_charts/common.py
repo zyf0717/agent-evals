@@ -14,14 +14,19 @@ QWEN4 = BENCHMARK / "studies/2026-12-12-qwen4-35b-a3b-strata"
 OUT = BENCHMARK / "charts"
 
 
-def scored_trials(study):
-    runs = json.loads((study / "metadata.json").read_bytes())["runs"]
-    efforts = {run["id"]: run["group"] for run in runs}
+def scored_rows(study):
     with (study / "trials.csv").open(encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
             if row["outcome"] in ("pass", "fail"):
-                run = row["run"]
-                yield efforts[run], run, row["task_id"], row["outcome"] == "pass"
+                yield row
+
+
+def scored_trials(study):
+    runs = json.loads((study / "metadata.json").read_bytes())["runs"]
+    efforts = {run["id"]: run["group"] for run in runs}
+    for row in scored_rows(study):
+        run = row["run"]
+        yield efforts[run], run, row["task_id"], row["outcome"] == "pass"
 
 
 def task_scores(study):
