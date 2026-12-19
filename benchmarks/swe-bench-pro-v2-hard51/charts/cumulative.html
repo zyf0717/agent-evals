@@ -32,12 +32,13 @@
     summary { display: grid; cursor: pointer; align-items: center; padding: .32rem 0; }
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible, details[open] summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-    .ranking summary { grid-template-columns: minmax(8rem, 33%) 1fr 4.3em; gap: .6rem; }
-    .ranking strong { text-align: right; }
+    .ranking summary { grid-template-columns: clamp(8rem, 33%, 15rem) 1fr; gap: .6rem; }
+    .track, .ranking strong { grid-area: 1 / 2; }
+    .ranking strong { z-index: 1; padding-left: .5rem; color: light-dark(white, #101d26); font-size: .875rem; }
     .local { font-weight: 650; }
     details p { margin: .25rem 0 .75rem; font-size: .9rem; font-weight: normal; }
     .track { position: relative; background: var(--line); }
-    .bar { display: block; height: .85rem; background: var(--muted); }
+    .bar { display: block; height: 1.5rem; background: var(--muted); }
     .local .bar { background: var(--teal); }
     .range { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--ink); }
     .range::before, .range::after { position: absolute; content: ""; height: 1.2rem; width: 2px;
