@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>HARD-51 · Cumulative results</title>
+  <script defer src="frame.js"></script>
+  <style>
+    :root {
+      --ink: light-dark(#142d3b, #e5eff8);
+      --muted: light-dark(#526576, #a9becd);
+      --teal: light-dark(#087568, #66daca);
+      --line: light-dark(#d7e1e7, #374954);
+      --wash: light-dark(#dcf2ec, #17433f);
+    }
+    body { margin: 0; color: var(--ink); background: light-dark(#fafcfd, #101d26);
+      font: 15px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+    main { max-width: 880px; margin: auto; padding: clamp(14px, 4vw, 42px); }
+    nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .9rem; }
+    a, .local, .scores strong { color: var(--teal); }
+    a { text-underline-offset: .2em; }
+    h1, h2 { margin: .4em 0; line-height: 1.15; letter-spacing: -.03em; }
+    h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
+    h2 { margin-top: 1.5em; scroll-margin-top: 1rem; }
+    p { margin: .5rem 0 1rem; color: var(--muted); }
+    header { border-top: 3px solid var(--teal); padding-top: 1rem; }
+    .scores { display: grid; gap: .5rem; grid-template-columns: repeat(3, 1fr); margin: 1.4rem 0; }
+    .scores div { display: grid; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem; }
+    .scores span { font-size: .875rem; color: var(--muted); }
+    .scores strong { font-size: 1.9rem; margin-top: .35rem; }
+    summary { display: grid; cursor: pointer; align-items: center; padding: .32rem 0; }
+    summary::-webkit-details-marker { display: none; }
+    summary:hover, summary:focus-visible, details[open] summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+    .ranking summary { grid-template-columns: minmax(8rem, 33%) 1fr 4.3em; gap: .6rem; }
+    .ranking strong { text-align: right; }
+    .local { font-weight: 650; }
+    details p { margin: .25rem 0 .75rem; font-size: .9rem; font-weight: normal; }
+    .track { position: relative; background: var(--line); }
+    .bar { display: block; height: .85rem; background: var(--muted); }
+    .local .bar { background: var(--teal); }
+    .range { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--ink); }
+    .range::before, .range::after { position: absolute; content: ""; height: 1.2rem; width: 2px;
+      top: 50%; transform: translateY(-50%); background: var(--ink); }
+    .range::after { right: 0; }
+    .repos summary, .repos div { display: grid; grid-template-columns: 1.35fr repeat(3, 1fr);
+      align-items: center; gap: .35rem; padding: .4rem 0; text-align: center; }
+    .repos details { border-top: 1px solid var(--line); }
+    .repos span:first-child { text-align: left; overflow-wrap: anywhere; }
+    .repos summary span:first-child::before { content: "+ "; color: var(--teal); }
+    .repos details[open] summary span:first-child::before { content: "− "; }
+    .repos span[style] { background: linear-gradient(to right, var(--wash) var(--rate), transparent var(--rate)); }
+    .repos > div, .repos summary { font-weight: 600; }
+    .repos details div { font-size: .9em; }
+    .repos details div span:first-child { padding-left: 1em; font-family: monospace; }
+    footer { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
+    @media (max-width: 42rem) {
+      body { font-size: 14px; }
+      .scores { grid-template-columns: 1fr; }
+      .scores div { grid-template-columns: 1fr auto; padding: .65rem; }
+      .scores strong { grid-area: 1 / 2; margin: 0; font-size: 1.1rem; text-align: right; }
+      .scores span { font-size: .8rem; }
+      .repos { font-size: 12px; }
+      .ranking summary { gap: .35rem; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Repositories</a><a href="cumulative.csv" download>Download CSV</a></nav>
+    <h1>HARD-51 cumulative results</h1>
+    <p>SWE-bench Pro v2 · Independent mini-swe-agent runs through $latest</p>
+    <div class="scores">$cards</div>
+    <p>Each rate divides total passes by scored trials across the same 51 tasks.
+      Runs vary in engine version, worker count and verification method.
+      Qwen4 uses UD-IQ4_XS on Strata. Flash-Next uses the Halogen v2 checkpoint.</p>
+  </header>
+  <section>
+    <h2 id="leaderboard">Leaderboard</h2>
+    <p>Teal bars show local results. Whiskers span the lowest and highest run scores.
+      Other results come from the <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard">Scale snapshot</a>
+      of 7 Dec 2026 and use different evaluation setups. Select a row for details.</p>
+    <div class="ranking">$leaderboard</div>
+  </section>
+  <section>
+    <h2 id="repositories">Repository outcomes</h2>
+    <p>Each cell shows passes / scored trials. Shading shows the pass rate. Expand a repository to see each task.</p>
+    <div class="repos">
+      <div><span>Repository</span>$columns</div>
+      $repositories
+    </div>
+  </section>
+  <footer><nav><a href="cumulative.csv" download>Download task results</a>
+    <a href="https://github.com/zyf0717/agent-evals/tree/main/benchmarks/swe-bench-pro-v2-hard51">Studies and methods</a>
+    <a href="#leaderboard">Back to leaderboard</a></nav></footer>
+</main>
+</body>
+</html>

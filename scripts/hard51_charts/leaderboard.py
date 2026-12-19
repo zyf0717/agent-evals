@@ -14,14 +14,18 @@ def local_entries(study, model):
         groups[effort][run].append(passed)
     for effort, runs in groups.items():
         counts = [(sum(trials), len(trials)) for trials in runs.values()]
-        passes = sum(p for p, _ in counts)
-        scored = sum(n for _, n in counts)
-        rates = [100 * p / n for p, n in counts]
-        low, high = min(rates), max(rates)
-        run_scores = ", ".join(f"{p}/{n}" for p, n in counts)
-        detail = (f"mini-swe-agent · {effort} · {passes}/{scored} trials passed. "
-                  f"Run scores {run_scores}. Observed range {low:.2f}–{high:.2f}%.")
-        yield (f"{model} ({effort})", 100 * passes / scored, detail, (low, high))
+        yield local_entry(model, effort, counts)
+
+
+def local_entry(model, effort, counts):
+    passes = sum(p for p, _ in counts)
+    scored = sum(n for _, n in counts)
+    rates = [100 * p / n for p, n in counts]
+    low, high = min(rates), max(rates)
+    run_scores = ", ".join(f"{p}/{n}" for p, n in counts)
+    detail = (f"mini-swe-agent · {effort} · {passes}/{scored} trials passed. "
+              f"Run scores {run_scores}. Observed range {low:.2f}–{high:.2f}%.")
+    return (f"{model} ({effort})", 100 * passes / scored, detail, (low, high))
 
 
 def chart_row(name, score, detail, observed):
@@ -35,9 +39,13 @@ def chart_row(name, score, detail, observed):
             f'<strong>{score:.2f}%</strong></summary><p>{escape(detail)}</p></details>')
 
 
-def main():
+def scale_entries():
     with (HERE / "scale-hard-2026-12-07.csv").open(encoding="utf-8", newline="") as stream:
-        entries = [(r["model"], float(r["score_percent"]), r["setup"], None) for r in csv.DictReader(stream)]
+        return [(r["model"], float(r["score_percent"]), r["setup"], None) for r in csv.DictReader(stream)]
+
+
+def main():
+    entries = scale_entries()
     halogen = list(local_entries(HALOGEN, "Halogen Flash Next"))
     qwen4 = list(local_entries(QWEN4, "Qwen4-35B-A3B"))
     for slug, local in [("halogen", halogen), ("qwen4", halogen + qwen4)]:

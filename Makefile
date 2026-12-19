@@ -68,6 +68,7 @@ hard51-charts:
 	$(PY) scripts/hard51_charts/effort.py
 	$(PY) scripts/hard51_charts/repositories.py
 	$(PY) scripts/hard51_charts/leaderboard.py
+	$(PY) scripts/hard51_charts/cumulative.py
 
 .PHONY: hard51-chart-site
 hard51-chart-site:
