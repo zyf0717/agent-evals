@@ -85,10 +85,10 @@ cover all 51 tasks once with no reused attempts.
 python3 -m scripts.hard51_charts.throughput --manifest runs/publication/strata-revision-20261212.json
 ```
 
-## Regenerate the HARD-51 article charts
+## Regenerate the HARD-51 charts
 
 Run `make hard51-charts` from the repository root with Python 3.12 or later.
-The three [chart scripts](../scripts/hard51_charts/) read the two pinned
+The three [article chart scripts](../scripts/hard51_charts/) read the two pinned
 public studies. They write five standalone HTML files and the blog's
 `hard51.csv` to the [charts directory](../benchmarks/swe-bench-pro-v2-hard51/charts/).
 Run `make hard51-chart-site` with npm installed to stage the HTML and the
@@ -112,6 +112,19 @@ in manifest order. The CSV retains the original `qwen4` column for the
 Leaderboard whiskers span observed run rates. The comparison models come
 from the articles' [7 December 2026 Scale snapshot](../scripts/hard51_charts/scale-hard-2026-12-07.csv).
 The publication workflow regenerates the files and checks them against the committed snapshots.
+
+### Cumulative results
+
+The same target runs [cumulative.py](../scripts/hard51_charts/cumulative.py)
+to generate the [leaderboard and repository view](https://yifei.sg/agent-evals/cumulative.html)
+and [per-task CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv).
+It reads the current study IDs from the benchmark index, so superseded revisions
+are excluded. Regenerate the index before refreshing the charts.
+
+The selected configurations are Flash-Next on Halogen at `xhigh` and Qwen4
+UD-IQ4_XS on Strata at `high` and `xhigh`. Each task has a separate pass count
+and scored count per configuration. The original article charts and `hard51.csv`
+remain pinned to their studies.
 
 ### Qwen4 concurrency timelines
 

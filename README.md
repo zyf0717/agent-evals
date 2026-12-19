@@ -3,6 +3,11 @@
 Independent coding-agent evaluations on self-hosted model endpoints. The
 published studies cover 22 runs of the 51-task HARD subset of SWE-bench Pro v2.
 
+[Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv)
+
+The cumulative views compare Flash-Next on Halogen and Qwen4 on Strata.
+The study table also includes Qwen4 on Halogen.
+
 | Study | Passed / scored | Pass rate |
 | --- | ---: | ---: |
 | [Qwen3.8-Flash-Next on Halogen, xhigh, three workers](benchmarks/swe-bench-pro-v2-hard51/studies/2026-11-28-qwen3.8-flash-next/) | 130/153 | 84.97% |
