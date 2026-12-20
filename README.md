@@ -1,7 +1,7 @@
 # agent-evals
 
 Independent coding-agent evaluations on self-hosted model endpoints. The
-published studies cover 22 runs of the 51-task HARD subset of SWE-bench Pro v2.
+published studies cover 25 runs of the 51-task HARD subset of SWE-bench Pro v2.
 
 [Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv)
 
@@ -17,10 +17,11 @@ The study table also includes Qwen4 on Halogen.
 | [Qwen3.8-Flash-Next on Halogen, xhigh, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-17-qwen3.8-flash-next-halogen-c4/) | 39/51 | 76.47% |
 | [Qwen4-35B-A3B on Halogen, high, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-18-qwen4-halogen-c4/) | 31/51 | 60.78% |
 | [Qwen4-35B-A3B on Strata, high, one to four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-19-qwen4-strata-offline/) | 207/306 | 67.65% |
+| [Qwen4-35B-A3B on Strata, high, one to three workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-20-qwen4-strata-offline/) | 108/153 | 70.59% |
 
-Offline runs installed the agent from a pinned bundle. The six offline Strata
+Offline runs installed the agent from a pinned bundle. The nine offline Strata
 runs and the four-worker Flash-Next run use independent patch replay scores.
-The [replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare all 357
+The [replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare all 510
 original and replay verdicts. The [benchmark index](benchmarks/swe-bench-pro-v2-hard51/)
 links to each study's methods, trial data and checksums.
 
