@@ -13,6 +13,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - [Qwen3.8-Flash-Next on Halogen with four workers](studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
 - [Qwen4-35B-A3B on Halogen with four workers](studies/2026-12-18-qwen4-halogen-c4/)
 - [Qwen4-35B-A3B on Strata with one to four workers](studies/2026-12-19-qwen4-strata-offline/)
+- [Qwen4-35B-A3B on Strata with one to three workers](studies/2026-12-20-qwen4-strata-offline/)
 
 ## Cohort results
 
@@ -40,3 +41,6 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-17-high-offline-c1 | 30/51 | 0 | 51 | 58.82% |
 | [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-17-high-offline-c2 | 37/51 | 0 | 51 | 72.55% |
 | [2026-12-19-qwen4-strata-offline](studies/2026-12-19-qwen4-strata-offline/) | 2026-12-19-high-offline-c4 | 35/51 | 0 | 51 | 68.63% |
+| [2026-12-20-qwen4-strata-offline](studies/2026-12-20-qwen4-strata-offline/) | 2026-12-19-high-offline-c2 | 35/51 | 0 | 51 | 68.63% |
+| [2026-12-20-qwen4-strata-offline](studies/2026-12-20-qwen4-strata-offline/) | 2026-12-19-high-offline-c3 | 36/51 | 0 | 51 | 70.59% |
+| [2026-12-20-qwen4-strata-offline](studies/2026-12-20-qwen4-strata-offline/) | 2026-12-20-high-offline-c1 | 37/51 | 0 | 51 | 72.55% |
