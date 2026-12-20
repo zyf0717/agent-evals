@@ -38,7 +38,8 @@ test. Those artifacts are in `runs/local-qwen4-gti13-20261206/` on GTi13.
 ## Settings and reproducibility
 
 - Take a receipt before each run. It captures `/health`, `/v1/models`, and
-  cache counters from `/cache` or Strata's `/metrics`. Halogen's documented
+  cache counters from Halogen's `/cache`, Strata's `/metrics` or
+  [Crucible's](crucible.md) `/v1/crucible/kv-pool`. Halogen's documented
   default enables prompt caching. Use the receipt to establish the actual
   cache mode, which can affect both speed and exactness.
 - Keep the generated manifest and its explicit seeds. Task and trial order is

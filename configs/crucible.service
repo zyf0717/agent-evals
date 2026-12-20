@@ -1,0 +1,34 @@
+[Unit]
+Description=Crucible Mistral 5 Nano inference server
+Conflicts=halogen.service gufo.service
+After=halogen.service gufo.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=exec
+EnvironmentFile=%h/.config/crucible/.env
+ExecStartPre=/usr/bin/tailscale wait --timeout=120s
+ExecStartPre=/usr/bin/tailscale ip --assert=${TAILNET_IP}
+ExecStart=/usr/bin/docker run --rm --pull=never --name crucible-nano \
+    --user=%U:%G --group-add=${VIDEO_GID} --group-add=${RENDER_GID} \
+    --device=/dev/kfd --device=/dev/dri --ipc=host --ulimit=memlock=-1:-1 \
+    --env=HOME=/tmp --env=CRUCIBLE_ALLOWED_HOSTS=localhost,127.0.0.1,${TAILNET_IP} \
+    --publish=127.0.0.1:${CRUCIBLE_PORT}:8790 --publish=${TAILNET_IP}:${CRUCIBLE_PORT}:8790 \
+    --volume=${CRUCIBLE_MODEL_DIR}:/models:ro --volume=${CRUCIBLE_DRAFT_DIR}:/drafters:ro \
+    --mount=type=bind,src=${CRUCIBLE_STATE_DIR},dst=/state \
+    --stop-timeout=130 ${CRUCIBLE_IMAGE} /models --host 0.0.0.0 --port 8790 \
+    --ctx ${CRUCIBLE_CONTEXT} --streams ${CRUCIBLE_STREAMS} $CRUCIBLE_FEATURE_ARGS \
+    --memory-reserve-gib ${CRUCIBLE_MEMORY_RESERVE_GIB} --default-max-tokens ${CRUCIBLE_MAX_TOKENS} \
+    --temperature ${CRUCIBLE_TEMPERATURE} --top-p ${CRUCIBLE_TOP_P} --top-k ${CRUCIBLE_TOP_K} \
+    --min-p ${CRUCIBLE_MIN_P} --lookup ${CRUCIBLE_LOOKUP} $CRUCIBLE_DRAFT_ARGS
+ExecStartPost=/usr/bin/curl --fail --silent --retry 200 --retry-delay 2 --retry-all-errors --max-time 5 http://127.0.0.1:${CRUCIBLE_PORT}/health
+ExecStop=-/usr/bin/docker stop --timeout 130 crucible-nano
+Restart=on-failure
+RestartSec=15
+TimeoutStartSec=600
+TimeoutStopSec=160
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

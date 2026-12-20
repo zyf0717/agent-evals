@@ -71,6 +71,40 @@ class TestStrataReceipt(unittest.TestCase):
         self.assertEqual(receipts.check_receipt(receipt), [])
 
 
+class TestCrucibleReceipt(unittest.TestCase):
+    def probe(self, pool, model="nano"):
+        with patch.object(receipts, "http_get_json", side_effect=[
+            {"status": "ok", "sessions": 8, "context": 524288, "sampling_defaults": {"min_p": 0.005}},
+            {"crucible_version": "0.51.2", "data": [{"id": "nano"}]}, pool,
+        ]) as fetch:
+            receipt = receipts.build_receipt({
+                "base_url": "http://host:1234/v1", "model": model, "sampling": {},
+            })
+        fetch.assert_called_with("http://host:1234/v1/crucible/kv-pool", timeout=10)
+        return receipt
+
+    def test_version_and_pool(self):
+        pool = {"supported": True, "pages": {"total_pages": 2048}}
+        receipt = self.probe(pool)
+        self.assertEqual(receipt["prompt_cache"], pool)
+        self.assertEqual(receipts.check_receipt(receipt, expect_version="0.51.2"), [])
+
+    def test_recovery_rejects_changed_server_defaults(self):
+        original = self.probe({"supported": True, "pages": {"total_pages": 2048}})
+        live = original | {"health": original["health"] | {"sampling_defaults": {"min_p": 0.1}}}
+        self.assertEqual(receipts.check_recovery_receipt(live, original),
+                         ["live sampling_defaults differs from the original run"])
+
+    def test_unsupported_pool(self):
+        receipt = self.probe({"supported": False})
+        self.assertTrue(receipt["cache_error"])
+
+    def test_wrong_model_on_shared_port(self):
+        receipt = self.probe({"supported": True, "pages": {"total_pages": 2048}}, "other")
+        self.assertIn("configured model is not served by the live endpoint",
+                      receipts.check_receipt(receipt))
+
+
 class TestCanaryPayload(unittest.TestCase):
     def test_sampling_passthrough(self):
         p = smoke.build_canary_payload(

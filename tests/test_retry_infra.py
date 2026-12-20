@@ -162,5 +162,5 @@ class InfraRetryTests(unittest.TestCase):
         receipts.write_receipt(original, self.output / "original-receipt.json")
         with patch("benchlib.receipts.build_receipt",
                    return_value=original | {"served_models": ["different"]}):
-            with self.assertRaisesRegex(ValueError, "original model is not served"):
+            with self.assertRaisesRegex(ValueError, "configured model is not served"):
                 retry_infra.preflight(self.output)
