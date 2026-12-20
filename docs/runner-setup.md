@@ -109,9 +109,10 @@ In serial mode the wave prefetches one upcoming image while the current trial
 runs. It skips images needed only by reused trials and images already in
 Docker. Prefetch makes up to three source pull attempts within 30 minutes.
 Harbor can pull an image on demand if prefetch fails. The wave records each
-trial before image cleanup, including on Harbor failure. If Docker refuses to
-remove an image that is still present, the wave stops launching new trials and
-records any that are already running.
+trial before image cleanup, including on Harbor failure. If a running or stopped
+container blocks image removal, the runner logs a warning and continues
+without forcing removal. Other image removal errors stop new trials
+while the runner records any already in progress.
 
 ### GTi13 task image registry
 

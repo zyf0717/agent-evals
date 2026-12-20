@@ -1,4 +1,5 @@
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -166,6 +167,40 @@ class DockerWaveTests(unittest.TestCase):
             results = json.loads((root / "results.json").read_text())
             self.assertEqual([row["task_id"] for row in results["trials"]], ["first", "second", "third"])
 
+    def test_container_image_conflict_warns_and_finishes_wave(self):
+        images = {task: f"registry/suite:{task}" for task in ("first", "second", "third")}
+        for concurrency, conflict in (
+            (1, "image is being used by stopped container e291209747bb"),
+            (2, "container e291209747bb is using its referenced image 31ebe11c8cb1"),
+        ):
+            with self.subTest(concurrency=concurrency), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                stage_wave(root, images)
+                errors = StringIO()
+
+                def launch(argv, **kwargs):
+                    if argv[0] == "docker":
+                        self.assertEqual(argv[:-1], ["docker", "image", "rm", "--"])
+                        if argv[-1] == images["first"]:
+                            error = f"conflict: unable to delete {argv[-1]} (must be forced) - {conflict}"
+                            return subprocess.CompletedProcess(argv, 1, "", error)
+                    else:
+                        task = Path(argv[argv.index("-p") + 1]).name
+                        write_result(Path(argv[argv.index("--jobs-dir") + 1]), task)
+                    return subprocess.CompletedProcess(argv, 0, "", "")
+
+                with (
+                    patch("scripts.run_wave.prefetch_task_image"),
+                    patch("scripts.run_wave.subprocess.run", side_effect=launch),
+                    redirect_stderr(errors),
+                ):
+                    self.assertEqual(run_wave.run(root, concurrency=concurrency), 0)
+                self.assertIn(images["first"], errors.getvalue())
+                self.assertIn("e291209747bb", errors.getvalue())
+                self.assertCountEqual(recorded_tasks(root), images)
+                results = json.loads((root / "results.json").read_text())
+                self.assertEqual(results["summary"]["n_scored"], 3)
+
     def test_parallel_cleanup_failure_drains_active_trials_without_starting_more(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -187,13 +222,13 @@ class DockerWaveTests(unittest.TestCase):
             def remove(image):
                 if image.endswith(":first"):
                     cleanup_failed.set()
-                    raise RuntimeError("image is in use")
+                    raise RuntimeError("permission denied")
 
             with (
                 patch("scripts.run_wave.prefetch_task_image"),
                 patch("scripts.run_wave.subprocess.run", side_effect=launch),
                 patch("scripts.run_wave.remove_task_image", side_effect=remove),
-                self.assertRaisesRegex(RuntimeError, "image is in use"),
+                self.assertRaisesRegex(RuntimeError, "permission denied"),
             ):
                 run_wave.run(root, concurrency=2)
             self.assertEqual(recorded_tasks(root), ["first", "second"])
@@ -237,12 +272,12 @@ class DockerWaveTests(unittest.TestCase):
         pull.terminate.assert_called_once_with()
         pull.wait.assert_called_once_with()
 
-    def test_image_removal_ignores_missing_image_and_surfaces_conflicts(self):
+    def test_image_removal_ignores_missing_image_and_surfaces_other_conflicts(self):
         command = ["docker", "image", "rm", "--", "registry/suite:task"]
         with patch("scripts.run_wave.subprocess.run", side_effect=[
             subprocess.CompletedProcess(command, 1, "", "No such image: registry/suite:task"),
-            subprocess.CompletedProcess(command, 1, "", "image is in use"),
+            subprocess.CompletedProcess(command, 1, "", "conflict: image has dependent child images"),
         ]):
             run_wave.remove_task_image(command[-1])
-            with self.assertRaisesRegex(RuntimeError, "image is in use"):
+            with self.assertRaisesRegex(RuntimeError, "dependent child images"):
                 run_wave.remove_task_image(command[-1])

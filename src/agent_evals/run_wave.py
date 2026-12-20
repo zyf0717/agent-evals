@@ -70,10 +70,18 @@ def remove_task_image(image):
     completed = subprocess.run(
         ["docker", "image", "rm", "--", image], capture_output=True, text=True,
     )
-    if completed.returncode and "No such image:" not in completed.stderr:
-        raise RuntimeError(f"could not remove {image}: {completed.stderr.strip()}")
     if completed.returncode == 0:
         print(f"Removed Docker task image {image}", flush=True)
+        return
+    error = completed.stderr.strip()
+    if "No such image:" in error:
+        return
+    if "container " in error and (
+        "is using its referenced image" in error or "image is being used by" in error
+    ):
+        print(f"Warning: retaining Docker task image {image}: {error}", file=sys.stderr, flush=True)
+        return
+    raise RuntimeError(f"could not remove {image}: {error}")
 
 
 def run_trial(run_dir, index, total, entry, command, output, prepare, *, workspace=None):
