@@ -1,6 +1,6 @@
 # Mistral 5 Nano on EVO-X2
 
-This HARD-51 setup runs [Crucible v0.51.2](https://github.com/jaedync/crucible-strix-halo/releases/tag/v0.51.2)
+This HARD-51 setup runs [Crucible v0.51.4](https://github.com/jaedync/crucible-strix-halo/releases/tag/v0.51.4)
 on Strix Halo. Four workers use the [high-effort model config](../configs/crucible-mistral-5-nano.json).
 The [user service](../configs/crucible.service) reads
 `~/.config/crucible/.env` at each start.
@@ -12,7 +12,10 @@ The [user service](../configs/crucible.service) reads
 | Default output budget | 32,768 tokens |
 | Host memory reserve | 32 GiB |
 | Conversation cache | 4 GiB |
-| Persistent SSD cache | 64 GiB with a 300 GiB daily write cap |
+| Persistent SSD cache | 64 GiB, 300 GiB daily write cap, 73 °C thermal limit |
+| Thinking answer room | Automatic |
+| Session replay, slot resume and tool-tail extension | Enabled |
+| Idle KV shrink | Disabled, with reclamation under memory pressure |
 | Speculation | W4 MTP draft overlay and suffix lookup 7 |
 | Sampling | Temperature 1, top-p 1, top-k 0, min-p 0.005 |
 
@@ -24,10 +27,13 @@ persist reused prefixes and checkpoints even with free RAM. Record the
 initial cache state for comparisons, since restarting clears RAM but leaves
 the SSD cache available.
 
+The target uses the catalog weights. The optional `full-k54` EXL3 trunk
+requires a separate calibrated pack and is disabled here.
+
 For a byte-identical rerun, use `docker image save` and `docker image load`
 to transfer the original image. The build pins the runtime and plugin
 source, but the compiled GPU code can differ. The EVO-X2 deployment used
-SHA-256 `1bb9b5cfcbee33ac37937916d3af92549d0832170bb9ab56788e40637a1e4b2b`
+SHA-256 `bbe1e1454119de129914de80aa67264742221b4dbe4273679ab1fddea6918940`
 for `/opt/crucible/lib/crucible/libcrucible_nemochonk.so`.
 
 ## Build and stage
@@ -37,11 +43,11 @@ host with Docker BuildKit, AMD GPU access, Tailscale and the Hugging Face
 CLI (`hf`). Review the [model license](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md)
 and [draft overlay source](https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc/tree/853790222bffeaa5bb56f7bcc342f8c89c887f40/drafters).
 Only the draft file comes from the overlay repository. The four target
-shards use the [Crucible catalog revision](https://github.com/jaedync/crucible-strix-halo/blob/v0.51.2/rust/crucible-server/src/cli/catalog.rs).
+shards use the [Crucible catalog revision](https://github.com/jaedync/crucible-strix-halo/blob/v0.51.4/rust/crucible-server/src/cli/catalog.rs).
 
 ```bash
 set -euo pipefail
-docker build -t crucible-nano:0.51.2-reply-reuse - < configs/crucible.Dockerfile
+docker build -t crucible-nano:0.51.4-reply-reuse - < configs/crucible.Dockerfile
 
 root="$HOME/crucible-models"
 model=mistralai/NemoChonk-Nano-95B-A7B-Preview
@@ -94,7 +100,7 @@ switching. Disable the previous service if it starts at boot.
 set -euo pipefail
 systemctl --user restart crucible
 export MODEL_CONFIG=configs/crucible-mistral-5-nano.json
-python3 scripts/receipt.py --config "$MODEL_CONFIG" --expect-version 0.51.2
+python3 scripts/receipt.py --config "$MODEL_CONFIG" --expect-version 0.51.4
 make smoke MODEL_CONFIG="$MODEL_CONFIG"
 systemctl --user enable crucible
 ```
