@@ -121,8 +121,9 @@ and [per-task CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv).
 It reads the current study IDs from the benchmark index, so superseded revisions
 are excluded. Regenerate the index before refreshing the charts.
 
-The selected configurations are Flash-Next on Halogen at `xhigh` and Qwen4
-UD-IQ4_XS on Strata at `high` and `xhigh`. Each card divides total output tokens
+The selected configurations are Flash-Next on Halogen at `xhigh`, Qwen4
+UD-IQ4_XS on Strata at `high` and `xhigh`, and Mistral 5 Nano on Crucible
+at `high`. Each card divides total output tokens
 (`predicted_n` across all turns) by the number of scored attempts, including
 failures. The per-task CSV includes `output_tokens` and `mean_output_tokens` for
 each configuration. If a scored attempt lacks token counts, the affected card

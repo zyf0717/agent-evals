@@ -13,6 +13,7 @@ from repositories import manifest
 GROUPS = {
     ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "xhigh"): "Qwen4",
     ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint", "Halogen", "xhigh"): "Flash-Next",
+    ("Mistral 5 Nano", "MXFP4 + Q4/Q5/Q6", "Crucible", "high"): "Nano",
     ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "high"): "Qwen4",
 }
 
@@ -109,7 +110,7 @@ def main():
     ranked = sorted(entries, key=lambda entry: entry[1], reverse=True)
     OUT.mkdir(exist_ok=True)
     write_chart("cumulative.html", "cumulative.html", latest=latest,
-                columns="".join(columns), cards="\n".join(cards),
+                count=len(columns), columns="".join(columns), cards="\n".join(cards),
                 leaderboard="\n".join(chart_row(*row) for row in ranked),
                 repositories=repository_rows(scores))
 
