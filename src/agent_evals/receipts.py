@@ -39,18 +39,25 @@ def build_receipt(model_cfg, timeout=10):
     health, health_err = tolerant_get(f"{root}/health", timeout)
     models, models_err = tolerant_get(f"{root}/v1/models", timeout)
     crucible_version = models.get("crucible_version") if isinstance(models, dict) else None
+    basalt_version = None
     if crucible_version:
         cache_source = "/v1/crucible/kv-pool"
         cache, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
         pages = cache.get("pages") if isinstance(cache, dict) and cache.get("supported") else None
         if cache_err is None and not isinstance(pages, dict):
             cache_err = "Crucible KV pool counters unavailable"
-    elif isinstance(health, dict) and health.get("service") == "strata":
+    elif isinstance(health, dict) and health.get("service") in ("strata", "basalt"):
         cache_source = "/metrics"
         metrics, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
-        cache = metrics.get("conversation_cache") if isinstance(metrics, dict) else None
+        basalt = health["service"] == "basalt"
+        key = "conversation" if basalt else "conversation_cache"
+        if not isinstance(metrics, dict):
+            metrics = {}
+        cache = metrics.get(key)
+        if basalt and isinstance(metrics.get("engine"), dict):
+            basalt_version = metrics["engine"].get("version")
         if cache_err is None and not isinstance(cache, dict):
-            cache_err = "Strata /metrics missing conversation_cache"
+            cache_err = f"/metrics missing {key} counters"
     else:
         cache_source = "/cache"
         cache, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
@@ -71,15 +78,19 @@ def build_receipt(model_cfg, timeout=10):
     }
     if crucible_version:
         receipt["crucible_version"] = crucible_version
+    if basalt_version:
+        receipt["basalt_version"] = basalt_version
     if served:
         receipt["resolved_model"] = config_mod.resolve_model_id(model_cfg, served)
     return receipt
 
 
 def health_version(receipt):
-    """Crucible reports its version in /v1/models. Other servers use /health."""
+    """Read the version from Crucible models, Basalt metrics or server health."""
     if "crucible_version" in receipt:
         return receipt["crucible_version"]
+    if "basalt_version" in receipt:
+        return receipt["basalt_version"]
     health = receipt.get("health") or {}
     v = health.get("version")
     if isinstance(v, dict):
@@ -111,7 +122,7 @@ def check_recovery_receipt(live, original):
     for field in ("resolved_model", "sampling_fingerprint"):
         if live.get(field) != original.get(field):
             problems.append(f"{field} differs from the original run")
-    for field in ("sampling", "sampling_defaults", "context"):
+    for field in ("sampling", "sampling_defaults", "context", "max_context"):
         if (live.get("health") or {}).get(field) != (original.get("health") or {}).get(field):
             problems.append(f"live {field} differs from the original run")
     return problems

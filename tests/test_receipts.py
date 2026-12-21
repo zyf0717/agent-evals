@@ -55,20 +55,39 @@ class TestCheckReceipt(unittest.TestCase):
         self.assertTrue(receipts.check_receipt(r))
 
 
-class TestStrataReceipt(unittest.TestCase):
-    def test_receipt_reads_conversation_cache_from_metrics(self):
-        counters = {"enabled": True, "reused_tokens": 42}
+class TestMetricsReceipt(unittest.TestCase):
+    def probe(self, health, metrics):
         with patch.object(receipts, "http_get_json", side_effect=[
-            {"service": "strata"}, {"data": [{"id": "qwen"}]},
-            {"conversation_cache": counters},
+            health, {"data": [{"id": "qwen"}]}, metrics,
         ]) as fetch:
             receipt = receipts.build_receipt({
                 "base_url": "http://host:1234/v1", "model": "auto", "sampling": {},
             })
 
         fetch.assert_called_with("http://host:1234/metrics", timeout=10)
+        return receipt
+
+    def test_strata_conversation_cache(self):
+        counters = {"enabled": True, "reused_tokens": 42}
+        receipt = self.probe({"service": "strata"}, {"conversation_cache": counters})
         self.assertEqual(receipt["prompt_cache"], counters)
         self.assertEqual(receipts.check_receipt(receipt), [])
+
+    def test_basalt_version_and_context(self):
+        counters = {"reused_tokens": 42}
+        health = {"service": "basalt", "max_context": 262144}
+        receipt = self.probe(health, {"conversation": counters, "engine": {"version": "0.10.0"}})
+        self.assertEqual(receipt["prompt_cache"], counters)
+        self.assertEqual(receipts.check_receipt(receipt, expect_version="0.10.0"), [])
+        live = receipt | {"health": health | {"max_context": 131072}}
+        self.assertEqual(receipts.check_recovery_receipt(live, receipt),
+                         ["live max_context differs from the original run"])
+
+    def test_wrong_service_counters(self):
+        for service, key in (("strata", "conversation"), ("basalt", "conversation_cache")):
+            with self.subTest(service=service):
+                receipt = self.probe({"service": service}, {key: {}})
+                self.assertTrue(receipt["cache_error"])
 
 
 class TestCrucibleReceipt(unittest.TestCase):
