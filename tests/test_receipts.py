@@ -73,7 +73,15 @@ class TestMetricsReceipt(unittest.TestCase):
         self.assertEqual(receipt["prompt_cache"], counters)
         self.assertEqual(receipts.check_receipt(receipt), [])
 
-    def test_basalt_version_and_context(self):
+    def test_basalt_build_version(self):
+        receipt = self.probe({"service": "basalt"}, {
+            "build": {"version": "0.10.0", "commit": "4503d9a78a"},
+            "engine": {"model": "qwen"},
+            "conversation": {},
+        })
+        self.assertEqual(receipts.check_receipt(receipt, expect_version="0.10.0"), [])
+
+    def test_basalt_legacy_version_and_context(self):
         counters = {"reused_tokens": 42}
         health = {"service": "basalt", "max_context": 262144}
         receipt = self.probe(health, {"conversation": counters, "engine": {"version": "0.10.0"}})

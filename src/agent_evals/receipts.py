@@ -54,8 +54,13 @@ def build_receipt(model_cfg, timeout=10):
         if not isinstance(metrics, dict):
             metrics = {}
         cache = metrics.get(key)
-        if basalt and isinstance(metrics.get("engine"), dict):
-            basalt_version = metrics["engine"].get("version")
+        if basalt:
+            # Basalt moved the binary version out of the loaded engine after v0.10.0.
+            for section in ("build", "engine"):
+                info = metrics.get(section)
+                if isinstance(info, dict) and info.get("version"):
+                    basalt_version = info["version"]
+                    break
         if cache_err is None and not isinstance(cache, dict):
             cache_err = f"/metrics missing {key} counters"
     else:
