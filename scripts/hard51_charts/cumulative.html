@@ -25,8 +25,8 @@
     h2 { margin-top: 1.5em; scroll-margin-top: 1rem; }
     p { max-width: 85ch; margin: .5rem 0 1rem; color: var(--muted); }
     header { border-top: 3px solid var(--teal); padding-top: 1rem; }
-    .scores { display: grid; gap: .5rem; grid-template-columns: repeat($count, 1fr); margin: 1.4rem 0; }
-    .scores div { display: grid; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem; }
+    .scores { display: grid; gap: .5rem; grid-template-columns: repeat(3, 1fr); margin: 1.4rem 0; }
+    .scores div { display: grid; grid-template-rows: auto 1fr auto auto auto; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem; }
     .scores span { font-size: .875rem; color: var(--muted); }
     .scores strong { font-size: 1.9rem; margin-top: .35rem; }
     .scores .tokens { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline;
@@ -41,6 +41,12 @@
     .ranking strong { z-index: 1; padding-left: .5rem; color: light-dark(white, #101d26); font-size: .875rem; }
     .local { font-weight: 650; }
     details p { margin: .25rem 0 .75rem; font-size: .9rem; font-weight: normal; }
+    .breakdown, .repos { overflow-x: auto; }
+    .breakdown { margin: 0 0 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .875rem; font-weight: 400; }
+    th, td { padding: .45rem .65rem; text-align: right; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); white-space: nowrap; }
+    th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; min-width: 10rem; }
     .track { position: relative; background: var(--line); }
     .bar { display: block; height: 1.5rem; background: var(--muted); }
     .local .bar { background: var(--teal); }
@@ -50,11 +56,15 @@
     .range::after { right: 0; }
     .repos summary, .repos div { display: grid; grid-template-columns: 1.35fr repeat($count, 1fr);
       align-items: center; gap: .35rem; padding: .4rem 0; text-align: center; }
+    .repos > * { min-width: calc(11rem + $count * 8.5rem); }
+    .repos span:first-child {
+      text-align: left; overflow-wrap: anywhere; position: sticky; left: 0;
+      background: light-dark(#fafcfd, #101d26); }
     .repos details { border-top: 1px solid var(--line); }
-    .repos span:first-child { text-align: left; overflow-wrap: anywhere; }
     header summary::before, .repos summary span:first-child::before { content: "+ "; color: var(--teal); }
     header details[open] summary::before, .repos details[open] summary span:first-child::before { content: "− "; }
     .repos span[style] { background: linear-gradient(to right, var(--wash) var(--rate), transparent var(--rate)); }
+    .repos > div { font-size: .85rem; }
     .repos > div, .repos summary { font-weight: 600; }
     .repos details div { font-size: .9em; }
     .repos details div span:first-child { padding-left: 1em; font-family: monospace; }
@@ -80,8 +90,8 @@
       .scores strong { font-size: 1.35rem; margin-top: .2rem; }
       .scores span { font-size: .8rem; }
       .scores .tokens { margin-top: .35rem; padding-top: .3rem; }
-      .repos { font-size: clamp(13px, 3.6vw, 14px); overflow-x: auto; }
-      .repos summary, .repos div { grid-template-columns: 1.65fr repeat($count, 1fr); gap: .2rem; min-width: 24em; }
+      .repos { font-size: clamp(13px, 3.6vw, 14px); }
+      .repos summary, .repos div { gap: .2rem; }
       .repos details div { font-size: 1em; }
       .repos details div span:first-child { padding-left: .4em; }
       .ranking summary { gap: .35rem; }
@@ -91,7 +101,7 @@
 <body>
 <main>
   <header>
-    <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Repositories</a><a href="cumulative.csv" download>Task CSV</a></nav>
+    <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Repositories</a><a href="cumulative.csv" download>Task CSV</a><a href="cumulative-runs.csv" download>Run CSV</a></nav>
     <h1>HARD-51 cumulative results</h1>
     <p>SWE-bench Pro v2 · Independent mini-swe-agent runs through $latest</p>
     <div class="scores">$cards</div>
@@ -100,15 +110,16 @@
       <p>Pass rates and token averages cover the same 51 tasks. Each scored attempt counts once,
         pass or fail. Output tokens include all model turns in that attempt.
         Runs vary in engine version, worker count and verification method.</p>
-      <p>Qwen4 uses UD-IQ4_XS on Strata and NVFP4 on Basalt-Ada. Flash-Next uses the Halogen v2 checkpoint.
-        Mistral 5 Nano pools three Crucible versions with different token budgets and cache settings.</p>
+      <p>Each row pools one model, quantization or checkpoint, and reasoning effort across engines.
+        Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
+        Mistral 5 Nano runs vary in token budgets and cache settings.</p>
     </details>
   </header>
   <section>
     <h2 id="leaderboard">Leaderboard</h2>
     <p>Teal bars show local scores. Whiskers show the range across runs.
       <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard">Scale scores (7 Dec 2026)</a>
-      use different setups. Select a row for details.</p>
+      use different setups. Expand a local row for results by engine, hardware and worker count.</p>
     <div class="ranking">$leaderboard</div>
   </section>
   <section>

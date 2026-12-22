@@ -29,12 +29,14 @@ def index_files(root, tasks):
             previous = revisions[previous]
 
     records = []
-    entries = []
+    by_model = {}
     superseded = set(revisions.values())
     for study, (meta, summary) in studies.items():
         if study in superseded:
             continue
-        entries.append(f"- [{meta['title']}](studies/{study}/)")
+        model = meta["model"]
+        by_model.setdefault(model["name"], []).append(
+            f"- {model['quantization']} · [{meta['title']}](studies/{study}/)")
         for cohort, metrics in sorted(summary["cohorts"].items()):
             records.append({"study": study, "cohort": cohort, **metrics})
     if not records:
@@ -46,9 +48,13 @@ def index_files(root, tasks):
              "effort levels, concurrency and recovery protocols.", "",
              "[Benchmark protocol](../../docs/protocol.md) · [Results CSV](results.csv) · "
              "[Study metadata schema](../schemas/study.schema.json)", "",
-             "## Studies", "", *entries, "", "## Cohort results", "",
-             "| Study | Cohort | Passed / scored | Unscored | Recovered | Pass rate |",
-             "| --- | --- | ---: | ---: | ---: | ---: |"]
+             "## Studies by model", "",
+             "[Cumulative results by quantization and effort](https://yifei.sg/agent-evals/cumulative.html)", ""]
+    for model, entries in sorted(by_model.items()):
+        lines.extend([f"### {model}", "", *entries, ""])
+    lines += ["## Cohort results", "",
+              "| Study | Cohort | Passed / scored | Unscored | Recovered | Pass rate |",
+              "| --- | --- | ---: | ---: | ---: | ---: |"]
     for row in records:
         study, cohort = row["study"], row["cohort"]
         lines.append(f"| [{study}](studies/{study}/) | {cohort} | "

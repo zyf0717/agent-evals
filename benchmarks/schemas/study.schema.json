@@ -139,6 +139,10 @@
           "type": "integer",
           "minimum": 1
         },
+        "hardware": {
+          "type": "string",
+          "minLength": 1
+        },
         "engine": {
           "type": "string"
         },

@@ -28,7 +28,7 @@ def local_entry(model, effort, counts):
     return (f"{model} ({effort})", 100 * passes / scored, detail, (low, high))
 
 
-def chart_row(name, score, detail, observed):
+def chart_row(name, score, detail, observed, *, breakdown_html=""):
     whisker = ""
     if observed:
         low, high = observed
@@ -36,7 +36,7 @@ def chart_row(name, score, detail, observed):
     return (f'<details class="{"local" if observed else "published"}"><summary title="{escape(detail)}">'
             f'<span>{escape(name)}</span><span class="track" aria-hidden="true">'
             f'<span class="bar" style="width: {score:.5f}%"></span>{whisker}</span>'
-            f'<strong>{score:.2f}%</strong></summary><p>{escape(detail)}</p></details>')
+            f'<strong>{score:.2f}%</strong></summary><p>{escape(detail)}</p>{breakdown_html}</details>')
 
 
 def scale_entries():

@@ -93,7 +93,7 @@ def check_metadata(meta):
     ids = set()
     cohorts = {}
     for run in meta["runs"]:
-        if set(run) != RUN_FIELDS or (set(run["sampling"]) - {
+        if set(run) - {"hardware"} != RUN_FIELDS or (set(run["sampling"]) - {
             "temperature", "top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty",
             "reasoning_effort", "preserve_thinking", "max_tokens",
         }):
@@ -103,6 +103,7 @@ def check_metadata(meta):
                 or (run["harness_sha"] is not None and not SHA.fullmatch(run["harness_sha"]))):
             raise ValueError("invalid or duplicate run identifier or configuration")
         settings = {key: run[key] for key in RUN_FIELDS - {"id", "date", "notes"}}
+        settings["hardware"] = run.get("hardware", meta["model"]["hardware"])
         if cohorts.setdefault(run["cohort"], settings) != settings:
             raise ValueError("runs in one cohort must have the same configuration")
         ids.add(run["id"])
@@ -282,9 +283,10 @@ def study_readme(meta, summary):
     for run in meta["runs"]:
         link = (f" · [harness revision](https://github.com/zyf0717/agent-evals/tree/{run['harness_sha']})"
                 if run["harness_sha"] else "")
+        hardware = f" · {run['hardware']}" if "hardware" in run else ""
         lines.extend(["", f"### {run['id']}", "",
                       f"{run['date']} · {run['engine']} · {run['speculation']} · "
-                      f"{run['sampling']['reasoning_effort']} · concurrency {run['concurrency']}{link}", ""])
+                      f"{run['sampling']['reasoning_effort']} · concurrency {run['concurrency']}{hardware}{link}", ""])
         lines.extend(f"- {note}" for note in run["notes"])
     return "\n".join(lines).rstrip() + "\n"
 

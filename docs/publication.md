@@ -12,7 +12,10 @@ or contents.
 Create a JSON study manifest with three top-level fields.
 
 - `metadata` follows the [public study schema](../benchmarks/schemas/study.schema.json).
-  Give each run an ID, cohort and reporting group. Use a separate cohort
+  Organize each study around one model artifact and evaluation question.
+  Give each run an ID, cohort and reporting group. Set `model.hardware` to the
+  default inference hardware and override it with `runs[].hardware` when needed.
+  Record the engine and version in `runs[].engine`. Use a separate cohort
   when settings or the verification protocol change. A cohort may pool
   multiple runs with the same settings. Document trial-specific protocol
   adjustments and any unknown historical settings in the run notes.
@@ -121,14 +124,25 @@ and [per-task CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv).
 It reads the current study IDs from the benchmark index, so superseded revisions
 are excluded. Regenerate the index before refreshing the charts.
 
-The selected configurations are Flash-Next on Halogen at `xhigh`, Qwen4
-UD-IQ4_XS on Strata at `high` and `xhigh`, Qwen4 NVFP4 on Basalt-Ada at
-`high`, and Mistral 5 Nano on Crucible at `high`. Each card divides total output tokens
-(`predicted_n` across all turns) by the number of scored attempts, including
-failures. The per-task CSV includes `output_tokens` and `mean_output_tokens` for
-each configuration. If a scored attempt lacks token counts, the affected card
-shows a dash and the affected CSV row leaves both token fields blank.
-The original article charts and `hard51.csv` remain pinned to their studies.
+The README table and cumulative views pool scored mini-swe-agent trials by
+model, quantization or checkpoint, and reasoning effort. For example, a new
+Basalt study using the same Qwen4 NVFP4 pack and protocol joins the existing
+Basalt-Ada results automatically. Keep each study's original ID and evidence.
+The leaderboard breaks each score down by engine build, hardware and concurrency.
+The [run CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
+identifies each run by study and run ID.
+
+The generator checks the artifact URL, context size, benchmark revision, task
+set, agent, runner, requested sampling (including any token cap) and verifier.
+Reuse the pinned artifact URL and verifier description for matching runs.
+Replay harness revisions may differ. The historical Flash-Next xhigh and
+Qwen4 UD-IQ4_XS high pools include both direct and replay grades.
+Review server-side budgets separately because they may appear only in notes.
+
+The task CSV uses `quantization` in place of `engine`. Token means include
+all scored attempts, including failures. If any scored attempt lacks timing,
+its task and the overall card omit the token average. The article charts and
+`hard51.csv` remain pinned to their studies.
 
 ### Qwen4 concurrency timelines
 

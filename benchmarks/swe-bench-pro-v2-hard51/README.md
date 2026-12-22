@@ -5,17 +5,27 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 
 [Benchmark protocol](../../docs/protocol.md) · [Results CSV](results.csv) · [Study metadata schema](../schemas/study.schema.json)
 
-## Studies
+## Studies by model
 
-- [Halogen Qwen3.8-Flash-Next on HARD-51](studies/2026-11-28-qwen3.8-flash-next/)
-- [Qwen4-35B-A3B on Strata on HARD-51](studies/2026-12-12-qwen4-35b-a3b-strata/)
-- [Qwen4-35B-A3B on Strata with setup retries](studies/2026-12-16-qwen4-strata-retries/)
-- [Qwen3.8-Flash-Next on Halogen with four workers](studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
-- [Qwen4-35B-A3B on Halogen with four workers](studies/2026-12-18-qwen4-halogen-c4/)
-- [Qwen4-35B-A3B on Strata with one to four workers](studies/2026-12-19-qwen4-strata-offline/)
-- [Qwen4-35B-A3B on Strata with one to three workers](studies/2026-12-20-qwen4-strata-offline/)
-- [Mistral 5 Nano on Crucible with four workers](studies/2026-12-21-mistral-5-nano-crucible-c4/)
-- [Qwen4-35B-A3B on Basalt-Ada with four workers](studies/2026-12-22-qwen4-basalt-ada-c4/)
+[Cumulative results by quantization and effort](https://yifei.sg/agent-evals/cumulative.html)
+
+### Mistral 5 Nano
+
+- MXFP4 + Q4/Q5/Q6 · [Mistral 5 Nano on Crucible with four workers](studies/2026-12-21-mistral-5-nano-crucible-c4/)
+
+### Qwen3.8-Flash-Next
+
+- Peonist Halogen v2 checkpoint · [Halogen Qwen3.8-Flash-Next on HARD-51](studies/2026-11-28-qwen3.8-flash-next/)
+- Peonist Halogen v2 checkpoint · [Qwen3.8-Flash-Next on Halogen with four workers](studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
+
+### Qwen4-35B-A3B
+
+- UD-IQ4_XS · [Qwen4-35B-A3B on Strata on HARD-51](studies/2026-12-12-qwen4-35b-a3b-strata/)
+- UD-IQ4_XS · [Qwen4-35B-A3B on Strata with setup retries](studies/2026-12-16-qwen4-strata-retries/)
+- HT4 · [Qwen4-35B-A3B on Halogen with four workers](studies/2026-12-18-qwen4-halogen-c4/)
+- UD-IQ4_XS · [Qwen4-35B-A3B on Strata with one to four workers](studies/2026-12-19-qwen4-strata-offline/)
+- UD-IQ4_XS · [Qwen4-35B-A3B on Strata with one to three workers](studies/2026-12-20-qwen4-strata-offline/)
+- NVFP4 · [Qwen4-35B-A3B on Basalt-Ada with four workers](studies/2026-12-22-qwen4-basalt-ada-c4/)
 
 ## Cohort results
 

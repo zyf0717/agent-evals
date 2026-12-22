@@ -8,7 +8,7 @@ import _bootstrap  # noqa: F401
 from scripts import aggregate_hard51  # noqa: F401
 from scripts.hard51_charts.throughput import runner_window
 from agent_evals.index_studies import index_files
-from agent_evals.publication import build_summary, read_study, write_study
+from agent_evals.publication import build_summary, check_metadata, read_study, write_study
 from agent_evals.publish_study import select_trials
 
 
@@ -173,6 +173,11 @@ class PublicationRecoveryTest(unittest.TestCase):
             }],
             "notes": [],
         }
+        run = metadata["runs"][0]
+        second = dict(run, id="second", hardware="Other hardware")
+        with self.assertRaisesRegex(ValueError, "same configuration"):
+            check_metadata(dict(metadata, runs=[run, second]))
+        check_metadata(dict(metadata, runs=[run, dict(second, cohort="second")]))
         out = self.runs / "public"
         write_study(out, metadata, rows)
         write_study(out, metadata, list(reversed(rows)))
@@ -184,6 +189,7 @@ class PublicationRecoveryTest(unittest.TestCase):
         write_study(out, revision, rows)
         index = index_files(out, [task for task, _ in self.keys])
         self.assertEqual(len(index["results.csv"].splitlines()), 2)
+        self.assertIn("### Example model", index["README.md"])
         self.assertIn("studies/example-v2/", index["README.md"])
         self.assertNotIn("studies/example/", index["README.md"])
         with (study / "summary.json").open("a") as stream:

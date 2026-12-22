@@ -1,53 +1,71 @@
-"""Pool selected HARD-51 configurations across current study revisions."""
+"""Pool comparable HARD-51 trials across engines and current study revisions."""
 
 import csv
 import json
+import re
 from collections import defaultdict
 from html import escape
 from itertools import chain
 
-from common import BENCHMARK, OUT, scored_rows, write_chart
+from common import BENCHMARK, OUT, ROOT, scored_rows, write_chart
 from leaderboard import chart_row, local_entry, scale_entries
 from repositories import manifest
 
-GROUPS = {
-    ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "xhigh"): "Strata",
-    ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint", "Halogen", "xhigh"): "Flash-Next",
-    ("Mistral 5 Nano", "MXFP4 + Q4/Q5/Q6", "Crucible", "high"): "Nano",
-    ("Qwen4-35B-A3B", "NVFP4", "Basalt-Ada", "high"): "Basalt-Ada",
-    ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "high"): "Strata",
+# These historical pools already combine direct and replay grades from the pinned verifier.
+MIXED_GRADING = {
+    ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint", "xhigh"),
+    ("Qwen4-35B-A3B", "UD-IQ4_XS", "high"),
 }
 
 
-def cumulative_runs():
+def comparison_settings(key, meta, run):
+    model = meta["model"]
+    verifier = run["verifier"]
+    replay = "Pinned upstream verifier on an independent exact patch replay"
+    # Replay harness revisions can differ while grading with the same pinned task verifier.
+    if re.fullmatch(replay + r"( \([a-f0-9]{40}\))?", verifier):
+        verifier = "Pinned upstream task verifier" if key in MIXED_GRADING else replay
+    return {
+        "artifact": model["artifact"], "context_tokens": model["context_tokens"],
+        "benchmark_sha": meta["benchmark_sha"], "task_set_sha256": meta["task_set_sha256"],
+        "agent": run["agent"], "runner": run["runner"], "sampling": run["sampling"],
+        "verifier": verifier,
+    }
+
+
+def cumulative_runs(benchmark=BENCHMARK):
     # The public index omits superseded studies and has one row per cohort.
-    with (BENCHMARK / "results.csv").open(newline="", encoding="utf-8") as stream:
+    with (benchmark / "results.csv").open(newline="", encoding="utf-8") as stream:
         studies = sorted({row["study"] for row in csv.DictReader(stream)})
-    runs = {key: [] for key in GROUPS}
-    tasks = {key: defaultdict(list) for key in GROUPS}
-    dates = []
+    runs = defaultdict(list)
+    tasks = defaultdict(lambda: defaultdict(list))
+    settings = {}
     for study in studies:
-        path = BENCHMARK / "studies" / study
+        path = benchmark / "studies" / study
         meta = json.loads((path / "metadata.json").read_bytes())
         model = meta["model"]
-        selected = {}
-        for run in meta["runs"]:
-            key = (model["name"], model["quantization"], run["engine"].split()[0],
-                   run["sampling"]["reasoning_effort"])
-            if key in GROUPS:
-                selected[run["id"]] = key, []
-                dates.append(run["date"])
+        trials = defaultdict(list)
         for row in scored_rows(path):
-            if row["run"] in selected:
-                key, trials = selected[row["run"]]
-                passed = row["outcome"] == "pass"
-                tokens = int(row["predicted_n"]) if row["predicted_n"] else None
-                trials.append(passed)
-                tasks[key][row["task_id"]].append((passed, tokens))
-        for key, trials in selected.values():
-            if trials:
-                runs[key].append((sum(trials), len(trials)))
-    return runs, tasks, max(dates)
+            tokens = int(row["predicted_n"]) if row["predicted_n"] else None
+            trials[row["run"]].append((row["task_id"], row["outcome"] == "pass", tokens))
+        for run in meta["runs"]:
+            rows = trials[run["id"]]
+            if not rows or run["agent"].partition(" ")[0] != "mini-swe-agent":
+                continue
+            key = model["name"], model["quantization"], run["sampling"]["reasoning_effort"]
+            current = comparison_settings(key, meta, run)
+            previous = settings.setdefault(key, current)
+            for field, value in current.items():
+                if previous[field] != value:
+                    raise ValueError(f"{study}/{run['id']}: incompatible {field} for {key}")
+            for task, passed, tokens in rows:
+                tasks[key][task].append((passed, tokens))
+            runs[key].append({
+                "study": study, "run": run["id"], "date": run["date"], "engine": run["engine"],
+                "hardware": run.get("hardware", model["hardware"]), "concurrency": run["concurrency"],
+                "passed": sum(passed for _, passed, _ in rows), "scored": len(rows),
+            })
+    return runs, {key: tasks[key] for key in sorted(tasks)}
 
 
 def output_stats(trials):
@@ -69,52 +87,88 @@ def repository_rows(scores):
     rows = []
     with (OUT / "cumulative.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(["repository", "task_id", "model", "engine", "effort", "passed", "scored",
+        writer.writerow(["repository", "task_id", "model", "quantization", "effort", "passed", "scored",
                          "output_tokens", "mean_output_tokens"])
         for repo, tasks in manifest().items():
-            totals = [[0, 0] for _ in GROUPS]
+            totals = [[0, 0] for _ in scores]
             details = []
             for task, revision in tasks:
                 counts = []
-                for total, key in zip(totals, GROUPS):
-                    model, _, engine, effort = key
+                for total, key in zip(totals, scores):
                     results = scores[key][task]
                     passed, scored = sum(p for p, _ in results), len(results)
                     tokens, mean = output_stats(results)
                     counts.append((passed, scored))
                     total[0] += passed
                     total[1] += scored
-                    writer.writerow([repo, task, model, engine, effort, passed, scored,
+                    writer.writerow([repo, task, *key, passed, scored,
                                      tokens, f"{mean:.2f}" if mean is not None else ""])
                 details.append(f'<div>{score_row(revision, counts)}</div>')
             rows.append(f'<details><summary>{score_row(repo, totals)}</summary>{"".join(details)}</details>')
     return "\n".join(rows)
 
 
+def breakdown(runs):
+    groups = defaultdict(list)
+    for run in runs:
+        groups[run["engine"], run["hardware"], run["concurrency"]].append(run)
+    rows = []
+    for (engine, hardware, workers), group in sorted(groups.items()):
+        passed = sum(r["passed"] for r in group)
+        scored = sum(r["scored"] for r in group)
+        rows.append(f"<tr><td>{escape(engine)}</td><td>{escape(hardware)}</td><td>{workers}</td>"
+                    f"<td>{len(group)}</td><td>{passed}/{scored}</td><td>{passed / scored:.2%}</td></tr>")
+    return ('<div class="breakdown"><table><thead><tr><th>Engine</th><th>Hardware</th><th>Workers</th>'
+            '<th>Runs</th><th>Passed / scored</th><th>Pass rate</th></tr></thead><tbody>'
+            + "".join(rows) + "</tbody></table></div>")
+
+
+def write_runs(runs):
+    with (OUT / "cumulative-runs.csv").open("w", newline="", encoding="utf-8") as stream:
+        fields = ["model", "quantization", "effort", "study", "run", "date", "engine",
+                  "hardware", "concurrency", "passed", "scored"]
+        writer = csv.DictWriter(stream, fields, lineterminator="\n")
+        writer.writeheader()
+        for model, quant, effort in sorted(runs):
+            for run in runs[model, quant, effort]:
+                writer.writerow(dict(model=model, quantization=quant, effort=effort, **run))
+
+
 def main():
-    runs, scores, latest = cumulative_runs()
-    entries = scale_entries()
+    runs, scores = cumulative_runs()
+    latest = max(run["date"] for group in runs.values() for run in group)
+    entries = [(entry, "") for entry in scale_entries()]
     cards = []
     columns = []
-    for key, counts in runs.items():
-        model, _, engine, effort = key
-        label = f"{model} · {engine}" if model == "Qwen4-35B-A3B" else model
-        entry = local_entry(label, effort, counts)
-        entries.append(entry)
+    overview = ["| Model | Quantization / checkpoint | Effort | Runs | Passed / scored | Pass rate |",
+                "| --- | --- | --- | ---: | ---: | ---: |"]
+    for key in scores:
+        model, quant, effort = key
+        counts = [(r["passed"], r["scored"]) for r in runs[key]]
+        entry = local_entry(f"{model} · {quant}", effort, counts)
+        entries.append((entry, breakdown(runs[key])))
         passed = sum(p for p, _ in counts)
         scored = sum(n for _, n in counts)
+        run_count = "1 run" if len(counts) == 1 else f"{len(counts)} runs"
         _, mean = output_stats(chain.from_iterable(scores[key].values()))
         average = f"{mean:,.0f}" if mean is not None else "—"
-        columns.append(f'<span>{GROUPS[key]}<br>{effort}</span>')
-        cards.append(f'<div><b>{model}</b><span>{engine} · {effort}</span>'
-                     f'<strong>{entry[1]:.2f}%</strong><span>{passed}/{scored} · {len(counts)} runs</span>'
+        overview.append(f"| {model} | {quant} | {effort} | {len(counts)} | {passed}/{scored} | {entry[1]:.2f}% |")
+        columns.append(f'<span>{escape(model)}<br>{escape(quant)}<br>{escape(effort)}</span>')
+        cards.append(f'<div><b>{escape(model)}</b><span>{escape(quant)} · {escape(effort)}</span>'
+                     f'<strong>{entry[1]:.2f}%</strong><span>{passed}/{scored} · {run_count}</span>'
                      f'<span class="tokens">Avg. output tokens/task <b>{average}</b></span></div>')
-    ranked = sorted(entries, key=lambda entry: entry[1], reverse=True)
+    ranked = sorted(entries, key=lambda pair: pair[0][1], reverse=True)
     OUT.mkdir(exist_ok=True)
+    write_runs(runs)
     write_chart("cumulative.html", "cumulative.html", latest=latest,
                 count=len(columns), columns="".join(columns), cards="\n".join(cards),
-                leaderboard="\n".join(chart_row(*row) for row in ranked),
+                leaderboard="\n".join(chart_row(*entry, breakdown_html=html) for entry, html in ranked),
                 repositories=repository_rows(scores))
+    readme = ROOT / "README.md"
+    before, rest = readme.read_text().split("<!-- cumulative:start -->")
+    _, after = rest.split("<!-- cumulative:end -->")
+    readme.write_text(before + "<!-- cumulative:start -->\n" + "\n".join(overview)
+                      + "\n<!-- cumulative:end -->" + after)
 
 
 if __name__ == "__main__":

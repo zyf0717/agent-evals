@@ -1,0 +1,67 @@
+import csv
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import _bootstrap
+
+with patch.object(sys, "path", [str(_bootstrap.ROOT / "scripts/hard51_charts"), *sys.path]):
+    import cumulative
+
+
+class CumulativeTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.ada = cumulative.BENCHMARK / "studies/2026-12-22-qwen4-basalt-ada-c4"
+        self.meta = json.loads((self.ada / "metadata.json").read_bytes())
+        self.run = self.meta["runs"][0]
+        self.run.update(engine="Basalt v0.10.0", hardware="Blackwell", concurrency=2)
+        self.meta.update(id="basalt", runs=[self.run])
+        self.study = self.root / "studies/basalt"
+        self.study.mkdir(parents=True)
+        (self.study.parent / self.ada.name).symlink_to(self.ada)
+        (self.root / "results.csv").write_text(f"study\n{self.ada.name}\nbasalt\nbasalt\n")
+        with (self.ada / "trials.csv").open() as stream:
+            self.task = next(csv.DictReader(stream))["task_id"]
+        (self.study / "trials.csv").write_text(
+            "run,task_id,outcome,predicted_n\n"
+            f"{self.run['id']},{self.task},pass,100\n{self.run['id']},{self.task},infra_error,\n")
+
+    def collect(self):
+        (self.study / "metadata.json").write_text(json.dumps(self.meta))
+        return cumulative.cumulative_runs(self.root)
+
+    def test_pool_by_trial_across_engines_and_keep_provenance(self):
+        runs, scores = self.collect()
+        key = ("Qwen4-35B-A3B", "NVFP4", "high")
+        self.assertEqual(list(scores), [key])
+        self.assertEqual(sum(r["passed"] for r in runs[key]), 114)
+        self.assertEqual(sum(r["scored"] for r in runs[key]), 154)
+        self.assertEqual(len(scores[key][self.task]), 4)
+        detail = cumulative.breakdown(runs[key])
+        self.assertIn("Basalt-Ada", detail)
+        self.assertIn("Basalt v0.10.0", detail)
+        self.assertIn("Blackwell</td><td>2", detail)
+        self.assertIn("113/153", detail)
+
+    def test_separate_quantization_and_effort(self):
+        self.run["sampling"]["reasoning_effort"] = "xhigh"
+        self.assertEqual(len(self.collect()[0]), 2)
+        self.run["sampling"]["reasoning_effort"] = "high"
+        self.meta["model"]["quantization"] = "HT4"
+        self.assertEqual(len(self.collect()[0]), 2)
+
+    def test_reject_incompatible_runs(self):
+        for target, field, value in [
+            (self.meta["model"], "artifact", "https://example.org/other"),
+            (self.run, "sampling", dict(self.run["sampling"], max_tokens=1024)),
+            (self.run, "verifier", "Pinned upstream task verifier"),
+        ]:
+            with self.subTest(field=field), patch.dict(target, {field: value}):
+                with self.assertRaisesRegex(ValueError, f"incompatible {field}"):
+                    self.collect()

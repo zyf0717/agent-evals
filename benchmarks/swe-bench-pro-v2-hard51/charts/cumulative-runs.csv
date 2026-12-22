@@ -1,0 +1,32 @@
+model,quantization,effort,study,run,date,engine,hardware,concurrency,passed,scored
+Mistral 5 Nano,MXFP4 + Q4/Q5/Q6,high,2026-12-21-mistral-5-nano-crucible-c4,2026-12-19-high-crucible-0.49.0-c4,2026-12-19,Crucible 0.49.0,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,38,51
+Mistral 5 Nano,MXFP4 + Q4/Q5/Q6,high,2026-12-21-mistral-5-nano-crucible-c4,2026-12-20-high-crucible-0.51.2-c4,2026-12-20,Crucible 0.51.2,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,44,51
+Mistral 5 Nano,MXFP4 + Q4/Q5/Q6,high,2026-12-21-mistral-5-nano-crucible-c4,2026-12-21-high-crucible-0.51.4-c4,2026-12-21,Crucible 0.51.4,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,40,51
+Qwen3.8-Flash-Next,Peonist Halogen v2 checkpoint,xhigh,2026-11-28-qwen3.8-flash-next,2026-11-27,2026-11-27,Halogen 0.20.7,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",3,44,51
+Qwen3.8-Flash-Next,Peonist Halogen v2 checkpoint,xhigh,2026-11-28-qwen3.8-flash-next,2026-12-06,2026-12-06,Halogen 0.21.0,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",3,42,51
+Qwen3.8-Flash-Next,Peonist Halogen v2 checkpoint,xhigh,2026-11-28-qwen3.8-flash-next,2026-12-09,2026-12-09,Halogen 0.22.4,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",3,44,51
+Qwen3.8-Flash-Next,Peonist Halogen v2 checkpoint,xhigh,2026-12-17-qwen3.8-flash-next-halogen-c4,2026-12-17-xhigh-offline-c4,2026-12-17,Halogen 0.23.5,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,39,51
+Qwen4-35B-A3B,HT4,high,2026-12-18-qwen4-halogen-c4,2026-12-18-high-offline-c4,2026-12-18,Halogen 0.23.5,"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,31,51
+Qwen4-35B-A3B,NVFP4,high,2026-12-22-qwen4-basalt-ada-c4,2026-12-20-high-offline-c4-r1,2026-12-20,Basalt-Ada v0.10.0-ada.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,39,51
+Qwen4-35B-A3B,NVFP4,high,2026-12-22-qwen4-basalt-ada-c4,2026-12-21-high-offline-c4-r2,2026-12-21,Basalt-Ada v0.10.0-ada.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,35,51
+Qwen4-35B-A3B,NVFP4,high,2026-12-22-qwen4-basalt-ada-c4,2026-12-21-high-offline-c4-r3,2026-12-21,Basalt-Ada v0.10.0-ada.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,39,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-06-high,2026-12-06,Strata early December build,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,41,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-08-high-mtp,2026-12-08,Strata 0.1.76,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,32,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-09-high-dflash2,2026-12-09,Strata 0.1.77,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,33,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-09-high-suffix,2026-12-09,Strata 0.1.75.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,33,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-12-high-dflash2-c2,2026-12-12,Strata 0.1.77,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",2,36,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-16-qwen4-strata-retries,2026-12-13-high-c3,2026-12-13,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",3,37,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-16-qwen4-strata-retries,2026-12-16-high-c4,2026-12-16,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,37,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-19-qwen4-strata-offline,2026-12-16-high-offline-c2,2026-12-16,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",2,35,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-19-qwen4-strata-offline,2026-12-16-high-offline-c3,2026-12-16,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",3,35,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-19-qwen4-strata-offline,2026-12-16-high-offline-c4,2026-12-16,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,35,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-19-qwen4-strata-offline,2026-12-17-high-offline-c1,2026-12-17,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,30,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-19-qwen4-strata-offline,2026-12-17-high-offline-c2,2026-12-17,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",2,37,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-19-qwen4-strata-offline,2026-12-19-high-offline-c4,2026-12-19,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,35,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-20-qwen4-strata-offline,2026-12-19-high-offline-c3,2026-12-19,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",3,36,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-20-qwen4-strata-offline,2026-12-19-high-offline-c2,2026-12-19,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",2,35,51
+Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-20-qwen4-strata-offline,2026-12-20-high-offline-c1,2026-12-20,Strata 0.1.79,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,37,51
+Qwen4-35B-A3B,UD-IQ4_XS,xhigh,2026-12-12-qwen4-35b-a3b-strata,2026-12-06-xhigh,2026-12-06,Strata early December build,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,42,51
+Qwen4-35B-A3B,UD-IQ4_XS,xhigh,2026-12-12-qwen4-35b-a3b-strata,2026-12-09-xhigh-suffix,2026-12-09,Strata 0.1.75.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,45,51
+Qwen4-35B-A3B,UD-IQ4_XS,xhigh,2026-12-12-qwen4-35b-a3b-strata,2026-12-10-xhigh-dflash2,2026-12-10,Strata 0.1.77,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,42,51
+Qwen4-35B-A3B,UD-IQ4_XS,xhigh,2026-12-12-qwen4-35b-a3b-strata,2026-12-11-xhigh-dflash2-c2,2026-12-11,Strata 0.1.77,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",2,42,51

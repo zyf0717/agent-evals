@@ -1,32 +1,27 @@
 # agent-evals
 
-Independent coding-agent evaluations on self-hosted model endpoints. The
-published studies cover 31 runs of the 51-task HARD subset of SWE-bench Pro v2.
+Independent coding-agent evaluations on self-hosted model endpoints. Each
+row pools scored attempts on the 51-task HARD subset of SWE-bench Pro v2
+by model, quantization and reasoning effort. Expand a local leaderboard
+row to compare engines, hardware and worker counts.
 
-[Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv)
+[Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv) · [Per-run CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
 
-The cumulative views compare Flash-Next on Halogen, Qwen4 on Strata and Basalt-Ada, and
-Mistral 5 Nano on Crucible.
-The study table also includes Qwen4 on Halogen.
+<!-- cumulative:start -->
+| Model | Quantization / checkpoint | Effort | Runs | Passed / scored | Pass rate |
+| --- | --- | --- | ---: | ---: | ---: |
+| Mistral 5 Nano | MXFP4 + Q4/Q5/Q6 | high | 3 | 122/153 | 79.74% |
+| Qwen3.8-Flash-Next | Peonist Halogen v2 checkpoint | xhigh | 4 | 169/204 | 82.84% |
+| Qwen4-35B-A3B | HT4 | high | 1 | 31/51 | 60.78% |
+| Qwen4-35B-A3B | NVFP4 | high | 3 | 113/153 | 73.86% |
+| Qwen4-35B-A3B | UD-IQ4_XS | high | 16 | 564/816 | 69.12% |
+| Qwen4-35B-A3B | UD-IQ4_XS | xhigh | 4 | 171/204 | 83.82% |
+<!-- cumulative:end -->
 
-| Study | Passed / scored | Pass rate |
-| --- | ---: | ---: |
-| [Qwen3.8-Flash-Next on Halogen, xhigh, three workers](benchmarks/swe-bench-pro-v2-hard51/studies/2026-11-28-qwen3.8-flash-next/) | 130/153 | 84.97% |
-| [Qwen4-35B-A3B on Strata, high, one or two workers](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 175/255 | 68.63% |
-| [Qwen4-35B-A3B on Strata, xhigh, one or two workers](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-12-qwen4-35b-a3b-strata/) | 171/204 | 83.82% |
-| [Qwen4-35B-A3B on Strata, high, three or four workers with setup retries](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-16-qwen4-strata-retries/) | 74/102 | 72.55% |
-| [Qwen3.8-Flash-Next on Halogen, xhigh, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-17-qwen3.8-flash-next-halogen-c4/) | 39/51 | 76.47% |
-| [Qwen4-35B-A3B on Halogen, high, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-18-qwen4-halogen-c4/) | 31/51 | 60.78% |
-| [Qwen4-35B-A3B on Strata, high, one to four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-19-qwen4-strata-offline/) | 207/306 | 67.65% |
-| [Qwen4-35B-A3B on Strata, high, one to three workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-20-qwen4-strata-offline/) | 108/153 | 70.59% |
-| [Mistral 5 Nano on Crucible, high, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-21-mistral-5-nano-crucible-c4/) | 122/153 | 79.74% |
-| [Qwen4-35B-A3B on Basalt-Ada, high, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen4-basalt-ada-c4/) | 113/153 | 73.86% |
-
-Offline runs installed the agent from a pinned bundle. The nine offline Strata
-runs, four-worker Flash-Next run, three Mistral runs and three Basalt-Ada runs
-use independent patch replay scores. The [replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/)
-compare original outcomes with 816 replay verdicts. The [benchmark index](benchmarks/swe-bench-pro-v2-hard51/)
-links to each study's methods, trial data and checksums.
+The [study index](benchmarks/swe-bench-pro-v2-hard51/) groups the original
+studies by model and links to their methods, trials and checksums.
+[Replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare original
+and independent verifier outcomes.
 
 Qwen4 NVFP4 passed 39, 35 and 39 tasks on Basalt-Ada v0.10.0-ada.1.
 One original trial timed out. Its saved patch passed on replay, and all
