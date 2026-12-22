@@ -1,11 +1,11 @@
 # agent-evals
 
 Independent coding-agent evaluations on self-hosted model endpoints. The
-published studies cover 28 runs of the 51-task HARD subset of SWE-bench Pro v2.
+published studies cover 31 runs of the 51-task HARD subset of SWE-bench Pro v2.
 
 [Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv)
 
-The cumulative views compare Flash-Next on Halogen, Qwen4 on Strata and
+The cumulative views compare Flash-Next on Halogen, Qwen4 on Strata and Basalt-Ada, and
 Mistral 5 Nano on Crucible.
 The study table also includes Qwen4 on Halogen.
 
@@ -20,12 +20,17 @@ The study table also includes Qwen4 on Halogen.
 | [Qwen4-35B-A3B on Strata, high, one to four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-19-qwen4-strata-offline/) | 207/306 | 67.65% |
 | [Qwen4-35B-A3B on Strata, high, one to three workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-20-qwen4-strata-offline/) | 108/153 | 70.59% |
 | [Mistral 5 Nano on Crucible, high, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-21-mistral-5-nano-crucible-c4/) | 122/153 | 79.74% |
+| [Qwen4-35B-A3B on Basalt-Ada, high, four workers offline](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen4-basalt-ada-c4/) | 113/153 | 73.86% |
 
 Offline runs installed the agent from a pinned bundle. The nine offline Strata
-runs, four-worker Flash-Next run and three Mistral runs use independent patch
-replay scores. The [replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare all 663
-original and replay verdicts. The [benchmark index](benchmarks/swe-bench-pro-v2-hard51/)
+runs, four-worker Flash-Next run, three Mistral runs and three Basalt-Ada runs
+use independent patch replay scores. The [replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/)
+compare original outcomes with 816 replay verdicts. The [benchmark index](benchmarks/swe-bench-pro-v2-hard51/)
 links to each study's methods, trial data and checksums.
+
+Qwen4 NVFP4 passed 39, 35 and 39 tasks on Basalt-Ada v0.10.0-ada.1.
+One original trial timed out. Its saved patch passed on replay, and all
+152 scored original verdicts matched their replays.
 
 Mistral passed 38, 44 and 40 tasks on Crucible 0.49.0, 0.51.2 and 0.51.4,
 respectively. Token budgets, caching and speculation varied across runs.
