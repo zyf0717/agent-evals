@@ -5,7 +5,8 @@ import json
 import re
 from collections import defaultdict
 from html import escape
-from itertools import chain
+from itertools import chain, groupby
+from operator import itemgetter
 
 from common import BENCHMARK, OUT, ROOT, scored_rows, write_chart
 from leaderboard import chart_row, local_entry, scale_entries
@@ -77,34 +78,36 @@ def output_stats(trials):
     return total, total / len(counts)
 
 
-def score_row(label, counts):
-    cells = [f'<span style="--rate:{100 * p / n:.2f}%">{p}/{n}</span>' if n else '<span>—</span>'
-             for p, n in counts]
+def score_row(label, counts, order):
+    cells = []
+    for key in order:
+        p, n = counts[key]
+        cells.append(f'<span style="--rate:{100 * p / n:.2f}%">{p}/{n}</span>' if n else '<span>—</span>')
     return f'<span>{escape(label)}</span>' + "".join(cells)
 
 
-def repository_rows(scores):
+def repository_rows(scores, order):
     rows = []
     with (OUT / "cumulative.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(["repository", "task_id", "model", "quantization", "effort", "passed", "scored",
                          "output_tokens", "mean_output_tokens"])
         for repo, tasks in manifest().items():
-            totals = [[0, 0] for _ in scores]
+            totals = {key: [0, 0] for key in order}
             details = []
             for task, revision in tasks:
-                counts = []
-                for total, key in zip(totals, scores):
+                counts = {}
+                for key in scores:
                     results = scores[key][task]
                     passed, scored = sum(p for p, _ in results), len(results)
                     tokens, mean = output_stats(results)
-                    counts.append((passed, scored))
-                    total[0] += passed
-                    total[1] += scored
+                    counts[key] = passed, scored
+                    totals[key][0] += passed
+                    totals[key][1] += scored
                     writer.writerow([repo, task, *key, passed, scored,
                                      tokens, f"{mean:.2f}" if mean is not None else ""])
-                details.append(f'<div>{score_row(revision, counts)}</div>')
-            rows.append(f'<details><summary>{score_row(repo, totals)}</summary>{"".join(details)}</details>')
+                details.append(f'<div>{score_row(revision, counts, order)}</div>')
+            rows.append(f'<details><summary>{score_row(repo, totals, order)}</summary>{"".join(details)}</details>')
     return "\n".join(rows)
 
 
@@ -134,36 +137,66 @@ def write_runs(runs):
                 writer.writerow(dict(model=model, quantization=quant, effort=effort, **run))
 
 
+def group_sizes(order, by):
+    """Map each group's first row to its span in the overview and repository header."""
+    sizes = {}
+    for _, group in groupby(order, key=by):
+        rows = list(group)
+        sizes[rows[0]] = len(rows)
+    return sizes
+
+
+def group_headings(sizes, field):
+    return "".join(f'<span style="grid-column:span {n}"><b>{escape(key[field])}</b></span>'
+                   for key, n in sizes.items())
+
+
 def main():
     runs, scores = cumulative_runs()
     latest = max(run["date"] for group in runs.values() for run in group)
     entries = [(entry, "") for entry in scale_entries()]
-    cards = []
-    columns = []
-    overview = ["| Model | Quantization / checkpoint | Effort | Runs | Passed / scored | Pass rate |",
+    # Keep the CSV order stable while grouping the display by model and effort.
+    order = sorted(scores, key=itemgetter(0, 2, 1))
+    models = group_sizes(order, itemgetter(0))
+    efforts = group_sizes(order, itemgetter(0, 2))
+    results = defaultdict(list)
+    overview = ["| Model | Effort | Quantization / checkpoint | Runs | Passed / scored | Pass rate |",
                 "| --- | --- | --- | ---: | ---: | ---: |"]
-    for key in scores:
+    for key in order:
         model, quant, effort = key
         counts = [(r["passed"], r["scored"]) for r in runs[key]]
         entry = local_entry(f"{model} · {quant}", effort, counts)
         entries.append((entry, breakdown(runs[key])))
         passed = sum(p for p, _ in counts)
         scored = sum(n for _, n in counts)
-        run_count = "1 run" if len(counts) == 1 else f"{len(counts)} runs"
+        rate = f"{entry[1]:.2f}%"
         _, mean = output_stats(chain.from_iterable(scores[key].values()))
         average = f"{mean:,.0f}" if mean is not None else "—"
-        overview.append(f"| {model} | {quant} | {effort} | {len(counts)} | {passed}/{scored} | {entry[1]:.2f}% |")
-        columns.append(f'<span>{escape(model)}<br>{escape(quant)}<br>{escape(effort)}</span>')
-        cards.append(f'<div><b>{escape(model)}</b><span>{escape(quant)} · {escape(effort)}</span>'
-                     f'<strong>{entry[1]:.2f}%</strong><span>{passed}/{scored} · {run_count}</span>'
-                     f'<span class="tokens">Avg. output tokens/task <b>{average}</b></span></div>')
+        model_label = f"**{model}**" if key in models else ""
+        overview.append(f"| {model_label} | {effort if key in efforts else ''} | {quant} | "
+                        f"{len(counts)} | {passed}/{scored} | {rate} |")
+
+        cells = []
+        if key in models:
+            cells.append(f'<th scope="rowgroup" rowspan="{models[key]}">{escape(model)}</th>')
+        if key in efforts:
+            cells.append(f'<th class="effort" rowspan="{efforts[key]}" data-model="{escape(model)}">'
+                         f'<span>{escape(effort)}</span></th>')
+        unit = "run" if len(counts) == 1 else "runs"
+        cells.append(f'<th scope="row">{escape(quant)}</th>'
+                     f'<td class="rate" style="--rate:{rate}"><strong>{rate}</strong></td>'
+                     f'<td>{passed}/{scored}</td><td>{len(counts)}<span> {unit}</span></td>'
+                     f'<td>{average}<span> avg. output tokens</span></td>')
+        results[model].append("<tr>" + "".join(cells) + "</tr>")
     ranked = sorted(entries, key=lambda pair: pair[0][1], reverse=True)
     OUT.mkdir(exist_ok=True)
     write_runs(runs)
     write_chart("cumulative.html", "cumulative.html", latest=latest,
-                count=len(columns), columns="".join(columns), cards="\n".join(cards),
+                count=len(order), models=group_headings(models, 0), efforts=group_headings(efforts, 2),
+                columns="".join(f"<span>{escape(quant)}</span>" for _, quant, _ in order),
+                results="\n".join("<tbody>" + "\n".join(rows) + "</tbody>" for rows in results.values()),
                 leaderboard="\n".join(chart_row(*entry, breakdown_html=html) for entry, html in ranked),
-                repositories=repository_rows(scores))
+                repositories=repository_rows(scores, order))
     readme = ROOT / "README.md"
     before, rest = readme.read_text().split("<!-- cumulative:start -->")
     _, after = rest.split("<!-- cumulative:end -->")

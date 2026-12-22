@@ -8,15 +8,15 @@ row to compare engines, hardware and worker counts.
 [Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv) · [Per-run CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
 
 <!-- cumulative:start -->
-| Model | Quantization / checkpoint | Effort | Runs | Passed / scored | Pass rate |
+| Model | Effort | Quantization / checkpoint | Runs | Passed / scored | Pass rate |
 | --- | --- | --- | ---: | ---: | ---: |
-| Mistral 5 Nano | MXFP4 + Q4/Q5/Q6 | high | 3 | 122/153 | 79.74% |
-| Qwen3.8-Flash-Next | Peonist Halogen v2 checkpoint | xhigh | 4 | 169/204 | 82.84% |
-| Qwen4-35B-A3B | HT4 | high | 1 | 31/51 | 60.78% |
-| Qwen4-35B-A3B | NVFP4 | high | 3 | 113/153 | 73.86% |
-| Qwen4-35B-A3B | NVFP4 | xhigh | 1 | 39/51 | 76.47% |
-| Qwen4-35B-A3B | UD-IQ4_XS | high | 16 | 564/816 | 69.12% |
-| Qwen4-35B-A3B | UD-IQ4_XS | xhigh | 4 | 171/204 | 83.82% |
+| **Mistral 5 Nano** | high | MXFP4 + Q4/Q5/Q6 | 3 | 122/153 | 79.74% |
+| **Qwen3.8-Flash-Next** | xhigh | Peonist Halogen v2 checkpoint | 4 | 169/204 | 82.84% |
+| **Qwen4-35B-A3B** | high | HT4 | 1 | 31/51 | 60.78% |
+|  |  | NVFP4 | 3 | 113/153 | 73.86% |
+|  |  | UD-IQ4_XS | 16 | 564/816 | 69.12% |
+|  | xhigh | NVFP4 | 1 | 39/51 | 76.47% |
+|  |  | UD-IQ4_XS | 4 | 171/204 | 83.82% |
 <!-- cumulative:end -->
 
 The [study index](benchmarks/swe-bench-pro-v2-hard51/) groups the original
