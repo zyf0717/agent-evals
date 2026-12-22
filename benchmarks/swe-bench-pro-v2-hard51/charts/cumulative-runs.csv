@@ -10,6 +10,7 @@ Qwen4-35B-A3B,HT4,high,2026-12-18-qwen4-halogen-c4,2026-12-18-high-offline-c4,20
 Qwen4-35B-A3B,NVFP4,high,2026-12-22-qwen4-basalt-ada-c4,2026-12-20-high-offline-c4-r1,2026-12-20,Basalt-Ada v0.10.0-ada.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,39,51
 Qwen4-35B-A3B,NVFP4,high,2026-12-22-qwen4-basalt-ada-c4,2026-12-21-high-offline-c4-r2,2026-12-21,Basalt-Ada v0.10.0-ada.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,35,51
 Qwen4-35B-A3B,NVFP4,high,2026-12-22-qwen4-basalt-ada-c4,2026-12-21-high-offline-c4-r3,2026-12-21,Basalt-Ada v0.10.0-ada.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,39,51
+Qwen4-35B-A3B,NVFP4,xhigh,2026-12-22-qwen4-basalt-ada-xhigh-c4,2026-12-22-xhigh-offline-c4-r1,2026-12-22,Basalt-Ada v0.10.0-ada.1,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",4,39,51
 Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-06-high,2026-12-06,Strata early December build,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,41,51
 Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-08-high-mtp,2026-12-08,Strata 0.1.76,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,32,51
 Qwen4-35B-A3B,UD-IQ4_XS,high,2026-12-12-qwen4-35b-a3b-strata,2026-12-09-high-dflash2,2026-12-09,Strata 0.1.77,"Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",1,33,51

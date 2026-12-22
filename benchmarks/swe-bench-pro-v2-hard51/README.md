@@ -26,6 +26,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - UD-IQ4_XS · [Qwen4-35B-A3B on Strata with one to four workers](studies/2026-12-19-qwen4-strata-offline/)
 - UD-IQ4_XS · [Qwen4-35B-A3B on Strata with one to three workers](studies/2026-12-20-qwen4-strata-offline/)
 - NVFP4 · [Qwen4-35B-A3B on Basalt-Ada with four workers](studies/2026-12-22-qwen4-basalt-ada-c4/)
+- NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt-Ada with four workers](studies/2026-12-22-qwen4-basalt-ada-xhigh-c4/)
 
 ## Cohort results
 
@@ -62,3 +63,4 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-20-high-offline-c4-r1 | 39/51 | 0 | 51 | 76.47% |
 | [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-21-high-offline-c4-r2 | 35/51 | 0 | 51 | 68.63% |
 | [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-21-high-offline-c4-r3 | 39/51 | 0 | 51 | 76.47% |
+| [2026-12-22-qwen4-basalt-ada-xhigh-c4](studies/2026-12-22-qwen4-basalt-ada-xhigh-c4/) | 2026-12-22-xhigh-offline-c4-r1 | 39/51 | 0 | 51 | 76.47% |

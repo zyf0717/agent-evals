@@ -14,6 +14,7 @@ row to compare engines, hardware and worker counts.
 | Qwen3.8-Flash-Next | Peonist Halogen v2 checkpoint | xhigh | 4 | 169/204 | 82.84% |
 | Qwen4-35B-A3B | HT4 | high | 1 | 31/51 | 60.78% |
 | Qwen4-35B-A3B | NVFP4 | high | 3 | 113/153 | 73.86% |
+| Qwen4-35B-A3B | NVFP4 | xhigh | 1 | 39/51 | 76.47% |
 | Qwen4-35B-A3B | UD-IQ4_XS | high | 16 | 564/816 | 69.12% |
 | Qwen4-35B-A3B | UD-IQ4_XS | xhigh | 4 | 171/204 | 83.82% |
 <!-- cumulative:end -->
@@ -23,9 +24,11 @@ studies by model and links to their methods, trials and checksums.
 [Replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare original
 and independent verifier outcomes.
 
-Qwen4 NVFP4 passed 39, 35 and 39 tasks on Basalt-Ada v0.10.0-ada.1.
-One original trial timed out. Its saved patch passed on replay, and all
-152 scored original verdicts matched their replays.
+On Basalt-Ada v0.10.0-ada.1, Qwen4 NVFP4 passed 39, 35 and 39 tasks at
+[high effort](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen4-basalt-ada-c4/)
+and 39 at [xhigh effort](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen4-basalt-ada-xhigh-c4/).
+Independent replays matched all 201 scored original verdicts and resolved
+three unscored trials with one pass and two failures.
 
 Mistral passed 38, 44 and 40 tasks on Crucible 0.49.0, 0.51.2 and 0.51.4,
 respectively. Token budgets, caching and speculation varied across runs.
