@@ -61,6 +61,7 @@
     footer { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
     @media (max-width: 56rem) {
       .scores { grid-template-columns: 1fr 1fr; }
+      .scores div:last-child:nth-child(odd) { grid-column: 1 / -1; }
     }
     @media (max-width: 56rem), (pointer: coarse) {
       summary, nav a { box-sizing: border-box; min-height: 44px; }
@@ -79,8 +80,8 @@
       .scores strong { font-size: 1.35rem; margin-top: .2rem; }
       .scores span { font-size: .8rem; }
       .scores .tokens { margin-top: .35rem; padding-top: .3rem; }
-      .repos { font-size: clamp(13px, 3.6vw, 14px); }
-      .repos summary, .repos div { grid-template-columns: 1.85fr repeat($count, 1fr); gap: .2rem; }
+      .repos { font-size: clamp(13px, 3.6vw, 14px); overflow-x: auto; }
+      .repos summary, .repos div { grid-template-columns: 1.65fr repeat($count, 1fr); gap: .2rem; min-width: 24em; }
       .repos details div { font-size: 1em; }
       .repos details div span:first-child { padding-left: .4em; }
       .ranking summary { gap: .35rem; }
@@ -99,7 +100,7 @@
       <p>Pass rates and token averages cover the same 51 tasks. Each scored attempt counts once,
         pass or fail. Output tokens include all model turns in that attempt.
         Runs vary in engine version, worker count and verification method.</p>
-      <p>Qwen4 uses UD-IQ4_XS on Strata. Flash-Next uses the Halogen v2 checkpoint.
+      <p>Qwen4 uses UD-IQ4_XS on Strata and NVFP4 on Basalt-Ada. Flash-Next uses the Halogen v2 checkpoint.
         Mistral 5 Nano pools three Crucible versions with different token budgets and cache settings.</p>
     </details>
   </header>

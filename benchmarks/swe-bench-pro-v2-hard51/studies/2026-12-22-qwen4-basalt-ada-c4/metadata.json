@@ -1,0 +1,121 @@
+{
+  "article": "https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.10.0-ada.1",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-22-qwen4-basalt-ada-c4",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/blob/e986e975935d96b01f491dd9f9bf4ca9dce112d5/Qwen4-35B-A3B-NVFP4.basalt",
+    "context_tokens": 262144,
+    "hardware": "Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "NVFP4"
+  },
+  "notes": [
+    "Four workers shared one inference slot on an RTX 4070 Ti (12 GB) with an Intel Core i9-13900HK and 64 GB DDR5. Each run covered the same 51 tasks once at high effort. Run dates use UTC.",
+    "The [NVFP4 pack](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/blob/e986e975935d96b01f491dd9f9bf4ca9dce112d5/Qwen4-35B-A3B-NVFP4.basalt) had SHA-256 `09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0`. [Basalt-Ada build 417b5c4bd3](https://github.com/KurrynDev13/Basalt-Ada/tree/417b5c4bd3179564c54ebcb6ebc41cd97da26893) used a 262,144-token context, 20,480 resident INT8 KV tokens, nine CPU workers and a four-slot conversation cache cleared before each run.",
+    "Request timing and token counts cover the 9,341 completions in the saved agent trajectories. The server recorded six more completions that could not be attributed to those trajectories. These are excluded.",
+    "Docker ran mini-swe-agent from an offline bundle. Its dependency lock SHA-256 was `b8fdd936cf268987b34bdd34cd0af987d7396776c5f92cfe2285b94e7e4fa962`.",
+    "Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "All eight requested sampling settings matched the recorded client configuration on every trial. Server-side application of each setting was not independently verified.",
+    "The independent verifier graded each saved patch in a fresh container. Its reward determines the score. The required-test audit is a separate diagnostic.",
+    "Patch hashes identify the actual replay inputs. The Recovered column includes every scored replay. Trial timing and result hashes come from the original agent run. Verdict hashes identify the individual replay results.",
+    "All 152 scored original verdicts matched their replays. The 12 inconclusive required-test audits occurred on failed replays, which remain in the denominator.",
+    "[Original and replay outcomes, audit status and evidence hashes](../../replays/2026-12-22-qwen4-basalt-ada-c4.csv) \u00b7 SHA-256 `b0a0707faba0b71efedd5a00c2b652fc8b32338d409b5acb0dae44d983142413`."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "11,520 MiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-20-high-offline-c4-r1",
+      "concurrency": 4,
+      "date": "2026-12-20",
+      "engine": "Basalt-Ada v0.10.0-ada.1",
+      "group": "high",
+      "harness_sha": "2783ffdc4aa60cd9672e20e775c3691cdfa38f07",
+      "id": "2026-12-20-high-offline-c4-r1",
+      "notes": [
+        "Runner time from first dispatch to last completion was 13,985.4 seconds, excluding independent verification.",
+        "The original run passed 38 of 50 scored trials. Element `ecfd1736` reached the 7,500-second agent timeout without an original score. Its saved patch passed all 26 required tests on independent replay. The other 50 verdicts matched.",
+        "The server log includes one additional completion (67 output tokens) outside the saved agent trajectories."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (ab478707d7fcf6e72d67d4bb10036d6ad81a01a3)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "11,520 MiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-21-high-offline-c4-r2",
+      "concurrency": 4,
+      "date": "2026-12-21",
+      "engine": "Basalt-Ada v0.10.0-ada.1",
+      "group": "high",
+      "harness_sha": "2783ffdc4aa60cd9672e20e775c3691cdfa38f07",
+      "id": "2026-12-21-high-offline-c4-r2",
+      "notes": [
+        "Runner time from first dispatch to last completion was 12,964.1 seconds, excluding independent verification.",
+        "The original run passed 35/51. All 51 replay verdicts matched.",
+        "The server log includes five additional completions (2,358 output tokens) outside the saved agent trajectories."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (ab478707d7fcf6e72d67d4bb10036d6ad81a01a3)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "11,520 MiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-21-high-offline-c4-r3",
+      "concurrency": 4,
+      "date": "2026-12-21",
+      "engine": "Basalt-Ada v0.10.0-ada.1",
+      "group": "high",
+      "harness_sha": "2783ffdc4aa60cd9672e20e775c3691cdfa38f07",
+      "id": "2026-12-21-high-offline-c4-r3",
+      "notes": [
+        "Runner time from first dispatch to last completion was 13,894.3 seconds, excluding independent verification.",
+        "The original run passed 39/51. All 51 replay verdicts matched.",
+        "A low-priority R package build ran on the host for about four minutes during this run and may have affected timing."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (ab478707d7fcf6e72d67d4bb10036d6ad81a01a3)"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Qwen4-35B-A3B on Basalt-Ada with four workers"
+}

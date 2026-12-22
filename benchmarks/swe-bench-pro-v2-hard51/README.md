@@ -15,6 +15,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - [Qwen4-35B-A3B on Strata with one to four workers](studies/2026-12-19-qwen4-strata-offline/)
 - [Qwen4-35B-A3B on Strata with one to three workers](studies/2026-12-20-qwen4-strata-offline/)
 - [Mistral 5 Nano on Crucible with four workers](studies/2026-12-21-mistral-5-nano-crucible-c4/)
+- [Qwen4-35B-A3B on Basalt-Ada with four workers](studies/2026-12-22-qwen4-basalt-ada-c4/)
 
 ## Cohort results
 
@@ -48,3 +49,6 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-21-mistral-5-nano-crucible-c4](studies/2026-12-21-mistral-5-nano-crucible-c4/) | 2026-12-19-high-crucible-0.49.0-c4 | 38/51 | 0 | 51 | 74.51% |
 | [2026-12-21-mistral-5-nano-crucible-c4](studies/2026-12-21-mistral-5-nano-crucible-c4/) | 2026-12-20-high-crucible-0.51.2-c4 | 44/51 | 0 | 51 | 86.27% |
 | [2026-12-21-mistral-5-nano-crucible-c4](studies/2026-12-21-mistral-5-nano-crucible-c4/) | 2026-12-21-high-crucible-0.51.4-c4 | 40/51 | 0 | 51 | 78.43% |
+| [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-20-high-offline-c4-r1 | 39/51 | 0 | 51 | 76.47% |
+| [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-21-high-offline-c4-r2 | 35/51 | 0 | 51 | 68.63% |
+| [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-21-high-offline-c4-r3 | 39/51 | 0 | 51 | 76.47% |

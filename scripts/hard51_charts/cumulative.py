@@ -11,10 +11,11 @@ from leaderboard import chart_row, local_entry, scale_entries
 from repositories import manifest
 
 GROUPS = {
-    ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "xhigh"): "Qwen4",
+    ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "xhigh"): "Strata",
     ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint", "Halogen", "xhigh"): "Flash-Next",
     ("Mistral 5 Nano", "MXFP4 + Q4/Q5/Q6", "Crucible", "high"): "Nano",
-    ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "high"): "Qwen4",
+    ("Qwen4-35B-A3B", "NVFP4", "Basalt-Ada", "high"): "Basalt-Ada",
+    ("Qwen4-35B-A3B", "UD-IQ4_XS", "Strata", "high"): "Strata",
 }
 
 
@@ -97,7 +98,8 @@ def main():
     columns = []
     for key, counts in runs.items():
         model, _, engine, effort = key
-        entry = local_entry(model, effort, counts)
+        label = f"{model} · {engine}" if model == "Qwen4-35B-A3B" else model
+        entry = local_entry(label, effort, counts)
         entries.append(entry)
         passed = sum(p for p, _ in counts)
         scored = sum(n for _, n in counts)
