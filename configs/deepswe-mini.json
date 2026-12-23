@@ -1,0 +1,29 @@
+{
+  "name": "deepswe-mini",
+  "dataset": "LocalLLaMA/deepswe-mini",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "split": "test",
+  "subsets": {
+    "deepswe-mini": "tasks/deepswe-mini.json"
+  },
+  "protocol": {
+    "trials": 3,
+    "cost_limit": "uncapped",
+    "harness": "Harbor and Docker on the DeepSWE v1.1 task tree",
+    "harness_version": "harbor==0.27.0",
+    "agent": "mini-swe-agent",
+    "agent_version": "2.4.6",
+    "tasks_root": "build/deep-swe/tasks",
+    "env_file": "runs/mini-swe.env",
+    "official_repo_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+    "allow_agent_host": "192.0.2.1",
+    "uv_constraint": {
+      "host_path": "pins/litellm.txt",
+      "container_path": "/etc/uv-constraints.txt"
+    },
+    "agent_timeout_multiplier": 1.0
+  },
+  "templates": {
+    "task_image": ""
+  }
+}

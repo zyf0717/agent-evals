@@ -7,6 +7,8 @@ ID for each new wave as shown in the [quick start](../README.md#quick-start).
 
 `T_TASKS` accepts a JSON array of task IDs or a text file with one ID per line.
 Use `tasks/hard51.json` for HARD-51 or `tasks/v2_all.json` for the full v2 tree.
+For [DeepSWE-mini](deepswe-mini.md), pass its `BENCH_CONFIG` to both manifest
+and render. You can omit `T_TASKS` for a config with a single subset.
 The benchmark config sets the trial count (three by default). Use `TRIALS=1` with
 `make manifest` for a single pass.
 
@@ -31,14 +33,14 @@ reasoning. For a remote server, copy the file into `configs/local/` and set
 make receipt MODEL_CONFIG=configs/local/gufo-muse-glimmer-1.5-30b.json
 ```
 
-The checked-in task lists are sufficient to run the benchmark. To regenerate
-them from Hugging Face, use `uv run --with datasets python scripts/fetch_tasks.py`.
-The `datasets` dependency is specific to fetching.
+To regenerate the SWE-bench Pro lists from Hugging Face, use
+`uv run --with datasets python scripts/fetch_tasks.py`. For DeepSWE-mini,
+use `python3 scripts/fetch_tasks.py --deepswe-mini`.
 
 ## Choose an agent
 
-The default is mini-swe-agent, including for older benchmark configs. Set
-`protocol.agent` in the benchmark config or select Codex when rendering.
+The default is mini-swe-agent, including for older benchmark configs. For
+SWE-bench Pro, set `protocol.agent` or select Codex when rendering.
 
 ```sh
 make render RUN="$RUN" AGENT=codex

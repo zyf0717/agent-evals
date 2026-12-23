@@ -1,15 +1,29 @@
 #!/usr/bin/env python3
-"""Fetch SWE-bench Pro v2 + HARD-51 task ids from HuggingFace (network step).
+"""Fetch benchmark task IDs from Hugging Face.
 
-Needs the `datasets` package on the machine that fetches. Parse-only reruns
-from a local file (--from-file) need nothing.
+Only SWE-bench Pro needs the optional datasets package.
 """
 
 import argparse
 import json
 import pathlib
+import urllib.request
 
-from . import manifest
+from . import config, manifest
+
+
+def fetch_deepswe_mini(out_dir):
+    bench = config.load("configs/deepswe-mini.json")
+    url = (f"https://huggingface.co/datasets/{bench['dataset']}/resolve/"
+           f"{bench['dataset_revision']}/data/tasks.jsonl")
+    with urllib.request.urlopen(url, timeout=30) as response:
+        ids = sorted(json.loads(line)["task_name"] for line in response)
+    if len(ids) != 16 or len(set(ids)) != 16:
+        raise ValueError("expected 16 distinct DeepSWE-mini tasks")
+    out = pathlib.Path(out_dir) / "deepswe-mini.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(ids, indent=2) + "\n", encoding="utf-8")
+    print(f"{len(ids)} ids -> {out}")
 
 
 def fetch_from_hf(out_dir):
@@ -43,13 +57,19 @@ def fetch_from_hf(out_dir):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out-dir", default="tasks")
-    ap.add_argument("--from-file", help="skip network; validate an existing id file")
+    source = ap.add_mutually_exclusive_group()
+    source.add_argument("--from-file", help="skip network; validate an existing id file")
+    source.add_argument("--deepswe-mini", action="store_true",
+                        help="fetch the pinned DeepSWE-mini selection from the repo root")
     args = ap.parse_args(argv)
     if args.from_file:
         ids = manifest.load_task_ids(args.from_file)
         print(f"validated {len(ids)} task ids from {args.from_file}")
         return 0
-    fetch_from_hf(args.out_dir)
+    if args.deepswe_mini:
+        fetch_deepswe_mini(args.out_dir)
+    else:
+        fetch_from_hf(args.out_dir)
     return 0
 
 

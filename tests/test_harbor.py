@@ -197,6 +197,21 @@ class TestParseTrialResult(unittest.TestCase):
 
 
 class TestFindAndHarvest(unittest.TestCase):
+    def test_deepswe_metrics_do_not_override_binary_reward(self):
+        task = "aiomonitor-task-snapshots-diff"
+        metrics = {"f2p_passed": 0, "f2p_total": 53, "p2p_passed": 8, "p2p_total": 8,
+                   "f2p": 0.0, "p2p": 1.0, "partial": 8 / 61}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "result.json"
+            for reward, expected in [(0, 0), (-1, None)]:
+                path.write_text(json.dumps({
+                    "task_name": f"datacurve/{task}",
+                    "verifier_result": {"rewards": {"reward": reward, **metrics}},
+                }))
+                row = harbor.trial_outcome(path.parent)
+                self.assertEqual(row["verifier_metrics"], metrics)
+                self.assertEqual(harbor.recorded_reward(row), expected)
+
     def _mk(self, jobs_root, entry, reward=1.0, sub=("job-x", "trial-y")):
         p = Path(jobs_root) / entry["output_dir"] / sub[0] / sub[1]
         p.mkdir(parents=True, exist_ok=True)

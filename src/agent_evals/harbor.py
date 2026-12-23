@@ -1,8 +1,7 @@
 """Harbor orchestration: command building and result harvesting.
 
-Run Scale's pinned v2 Harbor task tree against a local endpoint with either
-mini-swe-agent or Scale's locked Codex agent. The wave score uses the task's
-Harbor verifier.
+Run pinned Harbor tasks against a local endpoint. The wave score uses the
+task's binary verifier reward.
 Pure stdlib; nothing here executes anything.
 """
 
@@ -126,6 +125,8 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
 
     agent = protocol.get("agent", DEFAULT_AGENT)
     if agent == "codex":
+        if bench_cfg.get("dataset") == "LocalLLaMA/deepswe-mini":
+            raise BuilderError("DeepSWE-mini lacks Scale's locked Codex tooling; use mini-swe-agent")
         tooling = Path(tasks_root).resolve().parent / "tooling"
         prefix = ["env", f"PYTHONPATH={PACKAGE_DIR.parent}:{tooling}"]
         agent_class = "agent_evals.codex_agent:ArchiveCodex"
@@ -217,7 +218,7 @@ def read_run_commands(path):
 
 
 def parse_trial_result(path):
-    """One harbor trial result.json -> {reward, exception}."""
+    """Read the binary grade and any supplementary verifier metrics."""
     return verifier_result(json.loads(Path(path).read_bytes()))
 
 
@@ -225,10 +226,14 @@ def verifier_result(data):
     vr = data.get("verifier_result") or {}
     rewards = vr.get("rewards") or {}
     exc = data.get("exception_info") or {}
-    return {
+    grade = {
         "reward": rewards.get("reward"),
         "exception": exc.get("exception_type"),
     }
+    metrics = {key: value for key, value in rewards.items() if key != "reward"}
+    if metrics:
+        grade["verifier_metrics"] = metrics
+    return grade
 
 
 AGENT_EXIT = "NonZeroAgentExitCodeError"
@@ -291,6 +296,8 @@ def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_rewar
         path = result if relative_to is None else result.relative_to(relative_to)
         outcome["result_path"] = str(path)
         parsed = parse_trial_result(result)
+        if "verifier_metrics" in parsed:
+            outcome["verifier_metrics"] = parsed["verifier_metrics"]
         outcome["exception"] = parsed["exception"]
         reward = accepted_reward(parsed, reviewed_reward=reviewed_reward)
         if returncode in (None, 0) and reward is not None:

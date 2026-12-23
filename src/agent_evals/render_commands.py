@@ -55,6 +55,12 @@ def main(argv=None):
                 )
             model_cfg["resolved_model"] = resolved
         bench_cfg = cfgmod.validate_bench_config(cfgmod.load(args.bench_config))
+        run_path = pathlib.Path(args.manifest).with_name("run.json")
+        if run_path.is_file():
+            run = cfgmod.load(run_path)
+            for key, value in cfgmod.benchmark_source(bench_cfg).items():
+                if key in run and run[key] != value:
+                    raise cfgmod.ConfigError(f"benchmark {key} differs from run.json")
     except cfgmod.ConfigError as exc:
         ap.error(str(exc))
     if args.agent:
@@ -94,8 +100,9 @@ def main(argv=None):
                                       {"instance_id": e["task_id"]})
             except render.RenderError:
                 pass  # annotation only; never block command generation
+            annotation = f" image={image}" if image else ""
             lines.append(f"\n# task={e['task_id']} trial={e['trial']} "
-                         f"seed={e['seed']} image={image}")
+                         f"seed={e['seed']}{annotation}")
             lines.append(f"mkdir -p {jobs_dir}")
             lines.append(harbor.command_string(argv))
     except harbor.BuilderError as exc:

@@ -120,6 +120,14 @@ def resolve_model_id(cfg, served_models):
     return served_models[0]
 
 
+def benchmark_source(cfg):
+    return {
+        "dataset": cfg["dataset"],
+        "dataset_revision": cfg.get("dataset_revision"),
+        "official_repo_sha": cfg["protocol"].get("official_repo_sha"),
+    }
+
+
 def validate_bench_config(cfg):
     if not isinstance(cfg, dict):
         raise ConfigError("benchmark config must be a JSON object")

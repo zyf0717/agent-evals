@@ -148,6 +148,35 @@ class TestOfflineRunFlow(unittest.TestCase):
         self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
         self.assertEqual(json.loads(out.read_text()), scorecard)
 
+    def test_deepswe_mini_manifest_and_render(self):
+        bench = ROOT / "configs/deepswe-mini.json"
+        built = run_script("build_manifest.py", "--model-config", self.model_cfg,
+                           "--bench-config", bench, "--run-id", self.run_id,
+                           "--out", self.run_dir / "manifest.jsonl", cwd=ROOT)
+        self.assertEqual(built.returncode, 0, built.stderr)
+        path = self.run_dir / "manifest.jsonl"
+        entries = manifest.read_manifest(path)
+        ids = manifest.manifest_task_ids(entries)
+        self.assertEqual(len(ids), 16)
+        self.assertEqual(entries, manifest.build_manifest(ids, 3, self.run_id))
+        meta = config.load(self.run_dir / "run.json")
+        self.assertEqual(meta["dataset"], "LocalLLaMA/deepswe-mini")
+        self.assertEqual(meta["dataset_revision"], config.load(bench)["dataset_revision"])
+
+        out = self.run_dir / "run_commands.sh"
+        args = ("render_commands.py", "--model-config", self.model_cfg, "--manifest", path,
+                "--receipt", self.receipt, "--out", out, "--bench-config")
+        rendered = run_script(*args, bench, cwd=self.tmp)
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        for cmd, entry in zip(harbor.read_run_commands(out), entries, strict=True):
+            self.assertEqual(cmd[cmd.index("-p") + 1], f"build/deep-swe/tasks/{entry['task_id']}")
+            self.assertEqual(cmd[cmd.index("--agent-timeout-multiplier") + 1], "1.0")
+        for overrides, reason in [((self.bench_cfg,), "dataset"),
+                                  ((bench, "--agent", "codex"), "Codex")]:
+            refused = run_script(*args, *overrides, cwd=self.tmp)
+            self.assertEqual(refused.returncode, 2, refused.stderr)
+            self.assertIn(reason, refused.stderr)
+
     def test_render_rejects_model_or_sampling_mismatch_before_writing(self):
         self.run_dir.mkdir(parents=True)
         entries = manifest.build_manifest(["task"], 1, self.run_id)

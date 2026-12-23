@@ -43,7 +43,7 @@ fetch:
 manifest:
 	@test -n "$(RUN)" || { echo "usage: make manifest RUN=<run-id> T_TASKS=tasks/hard51.json [TRIALS=1]"; exit 2; }
 	$(PY) scripts/build_manifest.py --model-config $(MODEL_CONFIG) \
-		--bench-config $(BENCH_CONFIG) --tasks $(T_TASKS) --run-id $(RUN) $(TRIALS_FLAG)
+		--bench-config $(BENCH_CONFIG) $(if $(T_TASKS),--tasks $(T_TASKS)) --run-id $(RUN) $(TRIALS_FLAG)
 
 render:
 	@test -n "$(RUN)" || { echo "usage: make render RUN=<run-id>  (uses runs/$(RUN)/manifest.jsonl + receipt.json)"; exit 2; }

@@ -14,7 +14,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model-config", required=True)
     ap.add_argument("--bench-config", required=True)
-    ap.add_argument("--tasks", required=True, help="hard51.json / v2_all.json / .txt")
+    ap.add_argument("--tasks", help="JSON or text task list (defaults to the benchmark's sole subset)")
     ap.add_argument("--run-id", help="default: utc-stamp")
     ap.add_argument("--trials", type=int, help="override bench config protocol.trials")
     ap.add_argument("--out", help="default: runs/<run-id>/manifest.jsonl")
@@ -22,6 +22,11 @@ def main(argv=None):
 
     model_cfg = cfgmod.validate_model_config(cfgmod.load(args.model_config))
     bench_cfg = cfgmod.validate_bench_config(cfgmod.load(args.bench_config))
+    if args.tasks is None:
+        subsets = bench_cfg.get("subsets", {})
+        if len(subsets) != 1:
+            ap.error("--tasks is required unless the benchmark has exactly one subset")
+        args.tasks, = subsets.values()
     task_ids = manifest.load_task_ids(args.tasks)
     trials = args.trials or bench_cfg["protocol"]["trials"]
     run_id = args.run_id or datetime.datetime.now(
@@ -38,6 +43,7 @@ def main(argv=None):
     # run.json: everything a later reader needs to re-derive where artifacts are
     meta = {
         "run_id": run_id,
+        **cfgmod.benchmark_source(bench_cfg),
         "model_slug": model_cfg["slug"],
         "created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(
             timespec="seconds"),

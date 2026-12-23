@@ -56,6 +56,9 @@ provide the underlying data.
 
 ## Quick start
 
+For the 16-task [DeepSWE-mini setup](docs/deepswe-mini.md), use its own
+benchmark config and task checkout. The examples below use HARD-51.
+
 Install the Python 3.12+ package and locked development dependencies with
 `uv sync --locked --extra dev`. Run `make test` for the stdlib-only offline suite.
 The harness uses Harbor and Docker with mini-swe-agent or Codex. Complete the
