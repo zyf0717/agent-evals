@@ -3,7 +3,6 @@ the smoke chat call lives in smoke_probe.py so receipts stay side-effect-free
 (apart from read requests)."""
 
 import json
-import urllib.error
 import urllib.request
 
 from . import config as config_mod
@@ -11,10 +10,14 @@ from . import config as config_mod
 USER_AGENT = "agent-evals/0.1 (+local)"
 
 
-def http_get_json(url, timeout=10):
+def http_get_text(url, timeout=10):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        return resp.read().decode("utf-8")
+
+
+def http_get_json(url, timeout=10):
+    return json.loads(http_get_text(url, timeout=timeout))
 
 
 def api_base_to_root(base_url):
@@ -25,12 +28,44 @@ def api_base_to_root(base_url):
     return base
 
 
-def tolerant_get(url, timeout=10):
+def tolerant_get(url, timeout=10, *, fetch=None):
     try:
-        return http_get_json(url, timeout=timeout), None
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError,
-            json.JSONDecodeError, ValueError) as e:
+        return (fetch or http_get_json)(url, timeout=timeout), None
+    except (OSError, ValueError) as e:
         return None, f"{type(e).__name__}: {e}"
+
+
+def _gufo_settings(url, timeout):
+    """Gufo's /health only reports status. Read recovery settings from /props."""
+    props = http_get_json(url, timeout=timeout)
+    try:
+        build = props["build_info"]
+        if not isinstance(build, str) or not build.strip():
+            raise ValueError("Gufo /props missing build version")
+        settings = props["default_generation_settings"]
+        return {
+            "service": "gufo",
+            "version": build.split()[0],
+            "build_info": build,
+            "sessions": props["total_slots"],
+            "context": settings["n_ctx"],
+            "sampling_defaults": settings["params"],
+        }
+    except (KeyError, TypeError) as exc:
+        raise ValueError("invalid Gufo /props") from exc
+
+
+def _gufo_cache(url, timeout):
+    """Read Gufo's two unlabeled token counters from Prometheus text."""
+    keys = {"gufo_prefix_cache_queries_total", "gufo_prefix_cache_hits_total"}
+    counters = {}
+    for line in http_get_text(url, timeout=timeout).splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[0] in keys:
+            counters[fields[0]] = int(fields[1])
+    if counters.keys() != keys:
+        raise ValueError("Gufo prefix cache counters unavailable")
+    return counters
 
 
 def build_receipt(model_cfg, timeout=10):
@@ -38,6 +73,7 @@ def build_receipt(model_cfg, timeout=10):
     root = api_base_to_root(model_cfg["base_url"])
     health, health_err = tolerant_get(f"{root}/health", timeout)
     models, models_err = tolerant_get(f"{root}/v1/models", timeout)
+    entries = models.get("data", []) if isinstance(models, dict) else []
     crucible_version = models.get("crucible_version") if isinstance(models, dict) else None
     basalt_version = None
     if crucible_version:
@@ -46,6 +82,13 @@ def build_receipt(model_cfg, timeout=10):
         pages = cache.get("pages") if isinstance(cache, dict) and cache.get("supported") else None
         if cache_err is None and not isinstance(pages, dict):
             cache_err = "Crucible KV pool counters unavailable"
+    elif any(m.get("owned_by") == "gufo" for m in entries):
+        settings, props_err = tolerant_get(f"{root}/props", timeout, fetch=_gufo_settings)
+        health_err = health_err or props_err
+        if isinstance(health, dict) and settings:
+            health.update(settings)
+        cache_source = "/metrics"
+        cache, cache_err = tolerant_get(f"{root}{cache_source}", timeout, fetch=_gufo_cache)
     elif isinstance(health, dict) and health.get("service") in ("strata", "basalt"):
         cache_source = "/metrics"
         metrics, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
@@ -66,9 +109,7 @@ def build_receipt(model_cfg, timeout=10):
     else:
         cache_source = "/cache"
         cache, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
-    served = []
-    if isinstance(models, dict):
-        served = [m.get("id") for m in models.get("data", []) if m.get("id")]
+    served = [m["id"] for m in entries if m.get("id")]
     receipt = {
         "base_url": model_cfg["base_url"],
         "health": health,
@@ -107,7 +148,7 @@ def check_receipt(receipt, expect_version=None):
     """Return list of problems; empty means the endpoint looks benchmark-ready."""
     problems = []
     if receipt.get("health_error"):
-        problems.append(f"health unreachable: {receipt['health_error']}")
+        problems.append(f"health probe failed: {receipt['health_error']}")
     if receipt.get("models_error") or not receipt.get("served_models"):
         problems.append("no served models visible via /v1/models")
     elif receipt.get("resolved_model") and receipt["resolved_model"] not in receipt["served_models"]:

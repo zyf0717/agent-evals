@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -95,6 +96,55 @@ class TestMetricsReceipt(unittest.TestCase):
         for service, key in (("strata", "conversation"), ("basalt", "conversation_cache")):
             with self.subTest(service=service):
                 receipt = self.probe({"service": service}, {key: {}})
+                self.assertTrue(receipt["cache_error"])
+
+
+class TestGufoReceipt(unittest.TestCase):
+    metrics = (
+        "# TYPE gufo_prefix_cache_queries_total counter\n"
+        "gufo_prefix_cache_queries_total 120\n"
+        'gufo_slot_prompt_tokens_total{slot="0"} 40\n'
+        "gufo_prefix_cache_hits_total 80\n"
+    )
+
+    def probe(self, metrics=metrics, context=262144, build="0.44.0 (6162ae2)"):
+        endpoints = {
+            "/health": json.dumps({"status": "ok"}),
+            "/v1/models": json.dumps({"data": [{"id": "glimmer", "owned_by": "gufo"}]}),
+            "/props": json.dumps({
+                "build_info": build, "total_slots": 4,
+                "default_generation_settings": {"n_ctx": context, "params": {"top_k": 64}},
+            }),
+            "/metrics": metrics,
+        }
+
+        def fetch(url, timeout):
+            return endpoints[url.removeprefix("http://host")]
+
+        with patch.object(receipts, "http_get_text", side_effect=fetch):
+            return receipts.build_receipt({
+                "base_url": "http://host/v1", "model": "auto", "sampling": {},
+            })
+
+    def test_settings_and_prefix_cache(self):
+        receipt = self.probe()
+        self.assertEqual(receipts.check_receipt(receipt, "0.44.0"), [])
+        self.assertEqual(receipt["health"]["sampling_defaults"], {"top_k": 64})
+        self.assertEqual(receipt["health"]["sessions"], 4)
+        self.assertEqual(receipt["prompt_cache"], {
+            "gufo_prefix_cache_queries_total": 120, "gufo_prefix_cache_hits_total": 80,
+        })
+        live = self.probe(context=131072)
+        self.assertEqual(receipts.check_recovery_receipt(live, receipt),
+                         ["live context differs from the original run"])
+
+    def test_missing_build_fails_even_without_explicit_version_check(self):
+        self.assertTrue(receipts.check_receipt(self.probe(build="")))
+
+    def test_missing_or_malformed_cache_counter(self):
+        for value in ("", "gufo_prefix_cache_hits_total NaN"):
+            with self.subTest(value=value):
+                receipt = self.probe("gufo_prefix_cache_queries_total 0\n" + value)
                 self.assertTrue(receipt["cache_error"])
 
 

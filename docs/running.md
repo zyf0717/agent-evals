@@ -22,6 +22,15 @@ uses the model config with the relay URL. See the
 that the endpoint accepts the configured effort. `make receipt` without `RUN`
 stores a standalone snapshot under `receipts/`.
 
+For Gufo, [the Glimmer configuration](../configs/gufo-muse-glimmer-1.5-30b.json)
+targets `muse-glimmer-1.5-30b` at `http://127.0.0.1:1234/v1` with `xhigh`
+reasoning. For a remote server, copy the file into `configs/local/` and set
+`base_url` to the server URL. Check the endpoint before preparing a run.
+
+```sh
+make receipt MODEL_CONFIG=configs/local/gufo-muse-glimmer-1.5-30b.json
+```
+
 The checked-in task lists are sufficient to run the benchmark. To regenerate
 them from Hugging Face, use `uv run --with datasets python scripts/fetch_tasks.py`.
 The `datasets` dependency is specific to fetching.

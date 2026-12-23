@@ -34,7 +34,7 @@ class MetricsTests(unittest.TestCase):
     def test_sampling_compares_requested_values_with_client_evidence(self):
         with TemporaryDirectory() as tmp:
             run = Path(tmp)
-            write(run / "receipt.json", {"sampling": {
+            write(run / "receipt.json", {"health": {"sessions": 4}, "sampling": {
                 "temperature": 1.0, "top_k": 20, "preserve_thinking": False, "max_tokens": 1024,
             }})
             write_rows(run / "attempts.jsonl", [
@@ -48,6 +48,7 @@ class MetricsTests(unittest.TestCase):
                 "info": {"config": {"model": {"model_kwargs": kwargs}}}, "messages": [],
             })
             report = metrics.summarize_wave(run)
+        self.assertEqual(report["serving_slots"], 4)
         sampling = report["trajectory_sampling"]
         self.assertEqual(sampling["temperature"], dict(requested=1.0, matched=0, mismatched=1, unobserved=1))
         self.assertEqual(sampling["top_k"]["unobserved"], 2)

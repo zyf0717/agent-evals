@@ -1,0 +1,12 @@
+{
+  "name": "gufo-muse-glimmer-1.5-30b",
+  "slug": "muse-glimmer-1.5-30b",
+  "base_url": "http://127.0.0.1:1234/v1",
+  "model": "muse-glimmer-1.5-30b",
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 64,
+    "reasoning_effort": "xhigh"
+  }
+}

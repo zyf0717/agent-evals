@@ -185,7 +185,7 @@ def summarize_wave(run, *, halogen_journal=None, workers=None, as_of=None, clock
         "live": as_of is not None,
         "wall_seconds": wall,
         "configured_workers": workers,
-        "serving_slots": metadata.get("serving_slots"),
+        "serving_slots": metadata.get("serving_slots") or (receipt.get("health") or {}).get("sessions"),
         "workers": distribution(worker_time),
         "completed_trials": len(outcomes),
         "trajectory_sampling": sampling,

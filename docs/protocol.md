@@ -38,11 +38,16 @@ test. Those artifacts are in `runs/local-qwen4-gti13-20261206/` on GTi13.
 ## Settings and reproducibility
 
 - Take a receipt before each run. It captures `/health`, `/v1/models` and
-  cache counters. Strata, Basalt and Basalt-Ada expose counters at `/metrics`,
+  cache counters. Strata, Basalt and Basalt-Ada expose JSON at `/metrics`,
   Halogen uses `/cache` and [Crucible](crucible.md) uses
   `/v1/crucible/kv-pool`. Halogen's documented
   default enables prompt caching. Use the receipt to establish the actual
   cache mode, which can affect both speed and exactness.
+- For Gufo, the harness detects `owned_by: gufo` in `/v1/models`, reads the
+  build, session count, context and sampling defaults from `/props`, and
+  records the Prometheus prefix cache query and hit counters from `/metrics`.
+  These totals cover tokens across the server. Use trajectory timings for
+  per-trial cache reuse when other clients share the endpoint.
 - Keep the generated manifest and its explicit seeds. Task and trial order is
   deterministic. Seeds identify trials for bookkeeping, while model sampling
   remains stochastic.
