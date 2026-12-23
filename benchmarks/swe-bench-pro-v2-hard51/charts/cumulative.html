@@ -33,6 +33,8 @@
     .scores tbody th { vertical-align: baseline; }
     .scores th[scope=rowgroup] { font-size: 1rem; }
     .scores th[scope=row] { font-weight: 500; }
+    .scores tbody:has(details:not([open])) tr + tr { display: none; }
+    .scores tr + tr th { padding-left: 1.6rem; }
     .effort span, .levels span:not(:first-child) { background: var(--wash); color: var(--teal);
       border-radius: .3rem; padding: .15rem .55rem; font-weight: 650; }
     .scores .rate { width: 22%; font-size: 1.05rem; }
@@ -44,6 +46,11 @@
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible, details[open] summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
     header summary { display: flex; gap: .4rem; font-weight: 600; }
+    #show-all { accent-color: var(--teal); margin: 0 .4rem 0 0; }
+    #show-all + label { color: var(--teal); font-weight: 600; cursor: pointer; }
+    #show-all:not(:checked) ~ .ranking .published,
+    #show-all:not(:checked) ~ .source { display: none; }
+    .ranking { margin-top: .5rem; }
     .ranking summary { grid-template-columns: clamp(8rem, 33%, 15rem) 1fr; gap: .6rem; }
     .track, .ranking strong { grid-area: 1 / 2; }
     .ranking strong { z-index: 1; padding-left: .5rem; color: light-dark(white, #101d26); font-size: .875rem; }
@@ -104,6 +111,7 @@
     }
     @media (max-width: 56rem), (pointer: coarse) {
       summary, nav a { box-sizing: border-box; min-height: 44px; }
+      #show-all + label { display: inline-block; line-height: 44px; }
       nav { row-gap: 0; }
       nav a { display: flex; align-items: center; }
     }
@@ -129,22 +137,20 @@
     <h1>HARD-51 cumulative results</h1>
     <p>SWE-bench Pro v2 · Independent mini-swe-agent runs through 2026-12-22</p>
     <table class="scores" aria-label="Results by model and reasoning effort">
-      <thead><tr><th>Model</th><th>Effort</th><th>Quantization / checkpoint</th>
+      <thead><tr><th>Model</th><th>Effort</th><th>Quantization</th>
         <th>Pass rate</th><th>Passed / scored</th><th>Runs</th><th>Avg. output<br>tokens/task</th></tr></thead>
-      <tbody><tr><th scope="rowgroup" rowspan="1">Mistral 5 Nano</th><th class="effort" rowspan="1" data-model="Mistral 5 Nano"><span>high</span></th><th scope="row">MXFP4 + Q4/Q5/Q6</th><td class="rate" style="--rate:79.74%"><strong>79.74%</strong></td><td>122/153</td><td>3<span> runs</span></td><td>46,461<span> avg. output tokens</span></td></tr></tbody>
-<tbody><tr><th scope="rowgroup" rowspan="1">Qwen3.8-Flash-Next</th><th class="effort" rowspan="1" data-model="Qwen3.8-Flash-Next"><span>xhigh</span></th><th scope="row">Peonist Halogen v2 checkpoint</th><td class="rate" style="--rate:83.14%"><strong>83.14%</strong></td><td>212/255</td><td>5<span> runs</span></td><td>63,332<span> avg. output tokens</span></td></tr></tbody>
-<tbody><tr><th scope="rowgroup" rowspan="5">Qwen4-35B-A3B</th><th class="effort" rowspan="3" data-model="Qwen4-35B-A3B"><span>high</span></th><th scope="row">HT4</th><td class="rate" style="--rate:60.78%"><strong>60.78%</strong></td><td>31/51</td><td>1<span> run</span></td><td>32,536<span> avg. output tokens</span></td></tr>
-<tr><th scope="row">NVFP4</th><td class="rate" style="--rate:73.86%"><strong>73.86%</strong></td><td>113/153</td><td>3<span> runs</span></td><td>32,908<span> avg. output tokens</span></td></tr>
-<tr><th scope="row">UD-IQ4_XS</th><td class="rate" style="--rate:69.12%"><strong>69.12%</strong></td><td>564/816</td><td>16<span> runs</span></td><td>29,944<span> avg. output tokens</span></td></tr>
-<tr><th class="effort" rowspan="2" data-model="Qwen4-35B-A3B"><span>xhigh</span></th><th scope="row">NVFP4</th><td class="rate" style="--rate:76.47%"><strong>76.47%</strong></td><td>39/51</td><td>1<span> run</span></td><td>67,276<span> avg. output tokens</span></td></tr>
-<tr><th scope="row">UD-IQ4_XS</th><td class="rate" style="--rate:83.82%"><strong>83.82%</strong></td><td>171/204</td><td>4<span> runs</span></td><td>63,038<span> avg. output tokens</span></td></tr></tbody>
+      <tbody><tr><th scope="rowgroup" rowspan="0">Mistral 5 Nano</th><th class="effort" rowspan="0" data-model="Mistral 5 Nano"><span>high</span></th><th scope="row"><details><summary>Q4</summary>MXFP4 + Q4/Q5/Q6</details></th><td class="rate" style="--rate:79.74%"><strong>79.74%</strong></td><td>122/153</td><td>3<span> runs</span></td><td>46,461<span> avg. output tokens</span></td></tr></tbody>
+<tbody><tr><th scope="rowgroup" rowspan="0">Qwen3.8-Flash-Next</th><th class="effort" rowspan="0" data-model="Qwen3.8-Flash-Next"><span>xhigh</span></th><th scope="row"><details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details></th><td class="rate" style="--rate:83.14%"><strong>83.14%</strong></td><td>212/255</td><td>5<span> runs</span></td><td>63,332<span> avg. output tokens</span></td></tr></tbody>
+<tbody><tr><th scope="rowgroup" rowspan="0">Qwen4-35B-A3B</th><th class="effort" rowspan="0" data-model="Qwen4-35B-A3B"><span>high</span></th><th scope="row"><details><summary>Q4</summary></details></th><td class="rate" style="--rate:69.41%"><strong>69.41%</strong></td><td>708/1020</td><td>20<span> runs</span></td><td>30,518<span> avg. output tokens</span></td></tr><tr><th scope="row">HT4</th><td class="rate" style="--rate:60.78%"><strong>60.78%</strong></td><td>31/51</td><td>1<span> run</span></td><td>32,536<span> avg. output tokens</span></td></tr><tr><th scope="row">NVFP4</th><td class="rate" style="--rate:73.86%"><strong>73.86%</strong></td><td>113/153</td><td>3<span> runs</span></td><td>32,908<span> avg. output tokens</span></td></tr><tr><th scope="row">UD-IQ4_XS</th><td class="rate" style="--rate:69.12%"><strong>69.12%</strong></td><td>564/816</td><td>16<span> runs</span></td><td>29,944<span> avg. output tokens</span></td></tr></tbody>
+<tbody><tr><th scope="rowgroup" rowspan="0"></th><th class="effort" rowspan="0" data-model="Qwen4-35B-A3B"><span>xhigh</span></th><th scope="row"><details><summary>Q4</summary></details></th><td class="rate" style="--rate:82.35%"><strong>82.35%</strong></td><td>210/255</td><td>5<span> runs</span></td><td>63,886<span> avg. output tokens</span></td></tr><tr><th scope="row">NVFP4</th><td class="rate" style="--rate:76.47%"><strong>76.47%</strong></td><td>39/51</td><td>1<span> run</span></td><td>67,276<span> avg. output tokens</span></td></tr><tr><th scope="row">UD-IQ4_XS</th><td class="rate" style="--rate:83.82%"><strong>83.82%</strong></td><td>171/204</td><td>4<span> runs</span></td><td>63,038<span> avg. output tokens</span></td></tr></tbody>
     </table>
     <details>
       <summary>Methodology and model settings</summary>
       <p>Pass rates and token averages cover the same 51 tasks. Each scored attempt counts once,
         pass or fail. Output tokens include all model turns in that attempt.
         Runs vary in engine version, worker count and verification method.</p>
-      <p>Each row pools one model, quantization or checkpoint, and reasoning effort across engines.
+      <p>Each summary row pools attempts by model, effort and approximate weight precision across engines.
+        Expand Q4 to see individual quantizations and checkpoints, including mixed-precision formats.
         Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
         Mistral 5 Nano runs vary in token budgets and cache settings.</p>
     </details>
@@ -152,8 +158,11 @@
   <section>
     <h2 id="leaderboard">Leaderboard</h2>
     <p>Teal bars show local scores. Whiskers show the range across runs.
+      Expand a local row for results by engine, hardware and worker count.</p>
+    <input type="checkbox" id="show-all"><label for="show-all">Show all models</label>
+    <p class="source">Gray bars show
       <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard">Scale scores (7 Dec 2026)</a>
-      use different setups. Expand a local row for results by engine, hardware and worker count.</p>
+      from different setups.</p>
     <div class="ranking"><details class="published"><summary title="Claude Code · xhigh"><span>Claude Opus 5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 98.00000%"></span></span><strong>98.00%</strong></summary><p>Claude Code · xhigh</p></details>
 <details class="published"><summary title="Claude Code · high"><span>Claude Fable 5.1</span><span class="track" aria-hidden="true"><span class="bar" style="width: 92.20000%"></span></span><strong>92.20%</strong></summary><p>Claude Code · high</p></details>
 <details class="published"><summary title="mini-swe-agent · high"><span>Gemini 4 Argon</span><span class="track" aria-hidden="true"><span class="bar" style="width: 92.16000%"></span></span><strong>92.16%</strong></summary><p>mini-swe-agent · high</p></details>

@@ -5,12 +5,21 @@ import json
 import re
 from collections import defaultdict
 from html import escape
-from itertools import chain, groupby
+from itertools import groupby
 from operator import itemgetter
 
 from common import BENCHMARK, OUT, ROOT, scored_rows, write_chart
 from leaderboard import chart_row, local_entry, scale_entries
 from repositories import manifest
+
+# Display groups only. Keep the exact checkpoint in comparison keys and exports.
+QUANT_GROUPS = {
+    "HT4": "Q4",
+    "MXFP4 + Q4/Q5/Q6": "Q4",
+    "NVFP4": "Q4",
+    "Peonist Halogen v2 checkpoint": "Q4",
+    "UD-IQ4_XS": "Q4",
+}
 
 # These historical pools already combine direct and replay grades from the pinned verifier.
 MIXED_GRADING = {
@@ -138,7 +147,7 @@ def write_runs(runs):
 
 
 def group_sizes(order, by):
-    """Map each group's first row to its span in the overview and repository header."""
+    """Map each group's first row to its span in the repository header."""
     sizes = {}
     for _, group in groupby(order, key=by):
         rows = list(group)
@@ -151,6 +160,64 @@ def group_headings(sizes, field):
                    for key, n in sizes.items())
 
 
+def summary_stats(keys, runs, scores):
+    trials = [trial for key in keys for task in scores[key].values() for trial in task]
+    passed = sum(p for p, _ in trials)
+    _, mean = output_stats(trials)
+    return (sum(len(runs[key]) for key in keys), f"{passed}/{len(trials)}",
+            f"{passed / len(trials):.2%}", f"{mean:,.0f}" if mean is not None else "—")
+
+
+def summary_cells(count, fraction, rate, average):
+    unit = "run" if count == 1 else "runs"
+    return (f'<td class="rate" style="--rate:{rate}"><strong>{rate}</strong></td>'
+            f'<td>{fraction}</td><td>{count}<span> {unit}</span></td>'
+            f'<td>{average}<span> avg. output tokens</span></td>')
+
+
+def summary_tables(order, runs, scores):
+    groups = defaultdict(list)
+    for key in order:
+        model, quant, effort = key
+        groups[model, effort, QUANT_GROUPS.get(quant, quant)].append(key)
+
+    results = []
+    overview = ["| Model | Effort | Quantization | Runs | Passed / scored | Pass rate |",
+                "| --- | --- | --- | ---: | ---: | ---: |"]
+    previous_model = None
+    for (model, effort, label), keys in groups.items():
+        stats = summary_stats(keys, runs, scores)
+        count, fraction, rate, _ = stats
+        details = []
+        toggle = f'<details><summary>{escape(label)}</summary>'
+        if len(keys) == 1:
+            # The summary already shows this checkpoint's statistics.
+            quant = keys[0][1]
+            cell = escape(quant) if label == quant else toggle + escape(quant) + "</details>"
+            markdown = cell
+        else:
+            lines = []
+            for key in keys:
+                quant = escape(key[1])
+                variant = summary_stats([key], runs, scores)
+                n, score, percent, _ = variant
+                lines.append(f"{quant} · {n} {'run' if n == 1 else 'runs'} · {score} ({percent})")
+                details.append(f'<tr><th scope="row">{quant}</th>{summary_cells(*variant)}</tr>')
+            cell = toggle + "</details>"
+            markdown = toggle + "<br>".join(lines) + "</details>"
+
+        model_label = model if model != previous_model else ""
+        bold = f"**{model}**" if model_label else ""
+        overview.append(f"| {bold} | {effort} | {markdown} | {count} | {fraction} | {rate} |")
+        results.append(
+            f'<tbody><tr><th scope="rowgroup" rowspan="0">{escape(model_label)}</th>'
+            f'<th class="effort" rowspan="0" data-model="{escape(model)}"><span>{escape(effort)}</span></th>'
+            f'<th scope="row">{cell}</th>{summary_cells(*stats)}</tr>'
+            + "".join(details) + "</tbody>")
+        previous_model = model
+    return "\n".join(results), "\n".join(overview)
+
+
 def main():
     runs, scores = cumulative_runs()
     latest = max(run["date"] for group in runs.values() for run in group)
@@ -159,48 +226,25 @@ def main():
     order = sorted(scores, key=itemgetter(0, 2, 1))
     models = group_sizes(order, itemgetter(0))
     efforts = group_sizes(order, itemgetter(0, 2))
-    results = defaultdict(list)
-    overview = ["| Model | Effort | Quantization / checkpoint | Runs | Passed / scored | Pass rate |",
-                "| --- | --- | --- | ---: | ---: | ---: |"]
+    results, overview = summary_tables(order, runs, scores)
     for key in order:
         model, quant, effort = key
         counts = [(r["passed"], r["scored"]) for r in runs[key]]
         entry = local_entry(f"{model} · {quant}", effort, counts)
         entries.append((entry, breakdown(runs[key])))
-        passed = sum(p for p, _ in counts)
-        scored = sum(n for _, n in counts)
-        rate = f"{entry[1]:.2f}%"
-        _, mean = output_stats(chain.from_iterable(scores[key].values()))
-        average = f"{mean:,.0f}" if mean is not None else "—"
-        model_label = f"**{model}**" if key in models else ""
-        overview.append(f"| {model_label} | {effort if key in efforts else ''} | {quant} | "
-                        f"{len(counts)} | {passed}/{scored} | {rate} |")
-
-        cells = []
-        if key in models:
-            cells.append(f'<th scope="rowgroup" rowspan="{models[key]}">{escape(model)}</th>')
-        if key in efforts:
-            cells.append(f'<th class="effort" rowspan="{efforts[key]}" data-model="{escape(model)}">'
-                         f'<span>{escape(effort)}</span></th>')
-        unit = "run" if len(counts) == 1 else "runs"
-        cells.append(f'<th scope="row">{escape(quant)}</th>'
-                     f'<td class="rate" style="--rate:{rate}"><strong>{rate}</strong></td>'
-                     f'<td>{passed}/{scored}</td><td>{len(counts)}<span> {unit}</span></td>'
-                     f'<td>{average}<span> avg. output tokens</span></td>')
-        results[model].append("<tr>" + "".join(cells) + "</tr>")
     ranked = sorted(entries, key=lambda pair: pair[0][1], reverse=True)
     OUT.mkdir(exist_ok=True)
     write_runs(runs)
     write_chart("cumulative.html", "cumulative.html", latest=latest,
                 count=len(order), models=group_headings(models, 0), efforts=group_headings(efforts, 2),
                 columns="".join(f"<span>{escape(quant)}</span>" for _, quant, _ in order),
-                results="\n".join("<tbody>" + "\n".join(rows) + "</tbody>" for rows in results.values()),
+                results=results,
                 leaderboard="\n".join(chart_row(*entry, breakdown_html=html) for entry, html in ranked),
                 repositories=repository_rows(scores, order))
     readme = ROOT / "README.md"
     before, rest = readme.read_text().split("<!-- cumulative:start -->")
     _, after = rest.split("<!-- cumulative:end -->")
-    readme.write_text(before + "<!-- cumulative:start -->\n" + "\n".join(overview)
+    readme.write_text(before + "<!-- cumulative:start -->\n" + overview
                       + "\n<!-- cumulative:end -->" + after)
 
 

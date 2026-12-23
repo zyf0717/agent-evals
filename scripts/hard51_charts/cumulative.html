@@ -33,6 +33,8 @@
     .scores tbody th { vertical-align: baseline; }
     .scores th[scope=rowgroup] { font-size: 1rem; }
     .scores th[scope=row] { font-weight: 500; }
+    .scores tbody:has(details:not([open])) tr + tr { display: none; }
+    .scores tr + tr th { padding-left: 1.6rem; }
     .effort span, .levels span:not(:first-child) { background: var(--wash); color: var(--teal);
       border-radius: .3rem; padding: .15rem .55rem; font-weight: 650; }
     .scores .rate { width: 22%; font-size: 1.05rem; }
@@ -44,6 +46,11 @@
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible, details[open] summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
     header summary { display: flex; gap: .4rem; font-weight: 600; }
+    #show-all { accent-color: var(--teal); margin: 0 .4rem 0 0; }
+    #show-all + label { color: var(--teal); font-weight: 600; cursor: pointer; }
+    #show-all:not(:checked) ~ .ranking .published,
+    #show-all:not(:checked) ~ .source { display: none; }
+    .ranking { margin-top: .5rem; }
     .ranking summary { grid-template-columns: clamp(8rem, 33%, 15rem) 1fr; gap: .6rem; }
     .track, .ranking strong { grid-area: 1 / 2; }
     .ranking strong { z-index: 1; padding-left: .5rem; color: light-dark(white, #101d26); font-size: .875rem; }
@@ -104,6 +111,7 @@
     }
     @media (max-width: 56rem), (pointer: coarse) {
       summary, nav a { box-sizing: border-box; min-height: 44px; }
+      #show-all + label { display: inline-block; line-height: 44px; }
       nav { row-gap: 0; }
       nav a { display: flex; align-items: center; }
     }
@@ -129,7 +137,7 @@
     <h1>HARD-51 cumulative results</h1>
     <p>SWE-bench Pro v2 · Independent mini-swe-agent runs through $latest</p>
     <table class="scores" aria-label="Results by model and reasoning effort">
-      <thead><tr><th>Model</th><th>Effort</th><th>Quantization / checkpoint</th>
+      <thead><tr><th>Model</th><th>Effort</th><th>Quantization</th>
         <th>Pass rate</th><th>Passed / scored</th><th>Runs</th><th>Avg. output<br>tokens/task</th></tr></thead>
       $results
     </table>
@@ -138,7 +146,8 @@
       <p>Pass rates and token averages cover the same 51 tasks. Each scored attempt counts once,
         pass or fail. Output tokens include all model turns in that attempt.
         Runs vary in engine version, worker count and verification method.</p>
-      <p>Each row pools one model, quantization or checkpoint, and reasoning effort across engines.
+      <p>Each summary row pools attempts by model, effort and approximate weight precision across engines.
+        Expand Q4 to see individual quantizations and checkpoints, including mixed-precision formats.
         Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
         Mistral 5 Nano runs vary in token budgets and cache settings.</p>
     </details>
@@ -146,8 +155,11 @@
   <section>
     <h2 id="leaderboard">Leaderboard</h2>
     <p>Teal bars show local scores. Whiskers show the range across runs.
+      Expand a local row for results by engine, hardware and worker count.</p>
+    <input type="checkbox" id="show-all"><label for="show-all">Show all models</label>
+    <p class="source">Gray bars show
       <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard">Scale scores (7 Dec 2026)</a>
-      use different setups. Expand a local row for results by engine, hardware and worker count.</p>
+      from different setups.</p>
     <div class="ranking">$leaderboard</div>
   </section>
   <section>

@@ -56,6 +56,26 @@ class CumulativeTests(unittest.TestCase):
         self.meta["model"]["quantization"] = "HT4"
         self.assertEqual(len(self.collect()[0]), 2)
 
+    def test_summary_pools_by_attempt_and_preserves_checkpoint_details(self):
+        ht4 = ("Model", "HT4", "high")
+        nvfp4 = ("Model", "NVFP4", "high")
+        xhigh = ("Model", "NVFP4", "xhigh")
+        scores = {
+            ht4: {"task": [(True, 100)]},
+            nvfp4: {"task": [(False, 200), (False, 300)]},
+            xhigh: {"task": [(True, None)]},
+        }
+        runs = {ht4: [{}], nvfp4: [{}, {}], xhigh: [{}]}
+        html, readme = cumulative.summary_tables([ht4, nvfp4, xhigh], runs, scores)
+        for table in (html, readme):
+            self.assertEqual(table.count("<summary>Q4</summary>"), 2)
+            self.assertIn("HT4", table)
+            self.assertIn("NVFP4", table)
+            self.assertIn("0/2", table)
+        self.assertIn("| 3 | 1/3 | 33.33% |", readme)
+        self.assertIn("<td>200<span> avg. output tokens", html)
+        self.assertIn("<td>—<span> avg. output tokens", html)
+
     def test_reject_incompatible_runs(self):
         for target, field, value in [
             (self.meta["model"], "artifact", "https://example.org/other"),

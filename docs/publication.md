@@ -124,8 +124,16 @@ and [per-task CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv).
 It reads the current study IDs from the benchmark index, so superseded revisions
 are excluded. Regenerate the index before refreshing the charts.
 
-The README table and cumulative views pool scored mini-swe-agent trials by
-model, quantization or checkpoint, and reasoning effort. For example, a new
+The README and chart summaries group scored mini-swe-agent trials by model,
+reasoning effort and approximate weight precision. Expand Q4 to see the
+individual quantizations and checkpoints. Each scored attempt carries equal
+weight. Q4 includes mixed-precision checkpoints such as
+[Halogen v2](https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next#precision)
+at 4.16 bits per weight on average. Add new precision labels to `QUANT_GROUPS`
+in the generator. Unmapped checkpoints keep their original labels.
+
+The leaderboard, repository view and CSVs retain exact quantizations and
+checkpoints. Select **Show all models** to include Scale scores. A new
 Basalt study using the same Qwen4 NVFP4 pack and protocol joins the existing
 Basalt-Ada results automatically. Keep each study's original ID and evidence.
 The leaderboard breaks each score down by engine build, hardware and concurrency.
