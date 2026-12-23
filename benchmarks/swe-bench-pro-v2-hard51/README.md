@@ -17,6 +17,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 
 - Peonist Halogen v2 checkpoint · [Halogen Qwen3.8-Flash-Next on HARD-51](studies/2026-11-28-qwen3.8-flash-next/)
 - Peonist Halogen v2 checkpoint · [Qwen3.8-Flash-Next on Halogen with four workers](studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
+- Peonist Halogen v2 checkpoint · [Qwen3.8-Flash-Next on Halogen 0.23.11 with four workers](studies/2026-12-22-qwen3.8-flash-next-halogen-c4/)
 
 ### Qwen4-35B-A3B
 
@@ -60,6 +61,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-21-mistral-5-nano-crucible-c4](studies/2026-12-21-mistral-5-nano-crucible-c4/) | 2026-12-19-high-crucible-0.49.0-c4 | 38/51 | 0 | 51 | 74.51% |
 | [2026-12-21-mistral-5-nano-crucible-c4](studies/2026-12-21-mistral-5-nano-crucible-c4/) | 2026-12-20-high-crucible-0.51.2-c4 | 44/51 | 0 | 51 | 86.27% |
 | [2026-12-21-mistral-5-nano-crucible-c4](studies/2026-12-21-mistral-5-nano-crucible-c4/) | 2026-12-21-high-crucible-0.51.4-c4 | 40/51 | 0 | 51 | 78.43% |
+| [2026-12-22-qwen3.8-flash-next-halogen-c4](studies/2026-12-22-qwen3.8-flash-next-halogen-c4/) | 2026-12-22-xhigh-offline-c4 | 43/51 | 0 | 51 | 84.31% |
 | [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-20-high-offline-c4-r1 | 39/51 | 0 | 51 | 76.47% |
 | [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-21-high-offline-c4-r2 | 35/51 | 0 | 51 | 68.63% |
 | [2026-12-22-qwen4-basalt-ada-c4](studies/2026-12-22-qwen4-basalt-ada-c4/) | 2026-12-21-high-offline-c4-r3 | 39/51 | 0 | 51 | 76.47% |
