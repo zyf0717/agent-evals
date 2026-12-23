@@ -3,6 +3,8 @@
 import hashlib
 import json
 import math
+import os
+from pathlib import Path
 
 
 class ConfigError(Exception):
@@ -34,6 +36,8 @@ MODEL_REQUIRED_KEYS = ("base_url", "model", "sampling")
 BENCH_REQUIRED_KEYS = ("dataset", "templates", "protocol")
 DEFAULT_AGENT = "mini-swe-agent"
 BENCH_AGENTS = (DEFAULT_AGENT, "codex")
+REPLAY_DEFAULTS = {"max_workers": 4, "reserve_mib": 4096, "wait_for_local_inference": True}
+SYSTEM_REPLAY_CONFIG = Path("/etc/agent-evals/replay.json")
 
 
 def load(path):
@@ -42,6 +46,29 @@ def load(path):
             return json.load(f)
         except json.JSONDecodeError as e:
             raise ConfigError(f"{path}: invalid JSON: {e}") from e
+
+
+def replay_settings():
+    """Read host settings at launch, including from a pinned run directory."""
+    home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    settings = REPLAY_DEFAULTS.copy()
+    for path in (SYSTEM_REPLAY_CONFIG, home / "agent-evals/replay.json"):
+        if not path.exists():
+            continue
+        values = load(path)
+        if not isinstance(values, dict):
+            raise ConfigError(f"{path}: expected a JSON object")
+        for key, value in values.items():
+            if key not in REPLAY_DEFAULTS:
+                raise ConfigError(f"{path}: unknown replay setting {key!r}")
+            if type(value) is not type(REPLAY_DEFAULTS[key]):
+                raise ConfigError(f"{path}: invalid type for {key}")
+            if key == "max_workers" and not 1 <= value <= 4:
+                raise ConfigError(f"{path}: max_workers must be between 1 and 4")
+            if key == "reserve_mib" and value < 0:
+                raise ConfigError(f"{path}: reserve_mib must be nonnegative")
+            settings[key] = value
+    return settings
 
 
 def validate_model_config(cfg):

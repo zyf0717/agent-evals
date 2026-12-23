@@ -1,4 +1,5 @@
 from contextlib import contextmanager, redirect_stderr
+import fcntl
 from io import StringIO
 import json
 import os
@@ -11,7 +12,7 @@ from unittest.mock import Mock, patch
 
 import _bootstrap  # noqa: F401
 
-from benchlib import harbor, manifest
+from benchlib import config, harbor, manifest
 from scripts import collect, run_wave
 
 
@@ -45,6 +46,78 @@ def recorded_tasks(root):
 
 
 class DockerWaveTests(unittest.TestCase):
+    def test_replay_memory_budget(self):
+        limits = [4096] * 5 + [8192]
+        for available, expected in ((None, 1), (0, 1), (16383, 1), (16384, 2),
+                                    (20480, 3), (24576, 4), (65536, 4)):
+            with self.subTest(available=available):
+                self.assertEqual(run_wave.replay_concurrency(limits, available), expected)
+        self.assertEqual(run_wave.replay_concurrency([4096, 4096], 65536), 2)
+        self.assertEqual(run_wave.replay_concurrency([4096, None], 65536), 1)
+
+    def test_only_local_inference_delays_replay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model"
+            model.mkdir()
+            receipt = model / "receipt.json"
+            receipt.write_text('{"base_url":"http://127.0.0.1:1234/v1"}')
+            replay = Path(directory) / "replay"
+            # Exercise the real lock without blocking the test process.
+            lock = fcntl.flock
+            with patch.object(fcntl, "flock", lambda f, op: lock(f, op | fcntl.LOCK_NB)):
+                with run_wave.wave_gate(model, replay=None):
+                    with self.assertRaises(BlockingIOError), run_wave.wave_gate(replay, config.REPLAY_DEFAULTS):
+                        self.fail("replay started during local inference")
+                    with run_wave.wave_gate(replay, {"wait_for_local_inference": False}):
+                        pass
+                receipt.write_text('{"base_url":"http://192.0.2.1:1234/v1"}')
+                with run_wave.wave_gate(model, replay=None), run_wave.wave_gate(replay, config.REPLAY_DEFAULTS):
+                    pass
+
+    def test_replay_cli_sizes_pending_trials_with_overrides(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "replay"
+            root.mkdir()
+            stage_wave(root, {name: f"registry/suite:{name}" for name in ("a", "b", "c", "old")})
+            (root / "run.json").write_text('{"agent":"recovery_agents:ExactReplayAgent"}')
+            write_result(root / "jobs/old/t1", "old")
+            for task in ("a", "b", "c"):
+                with (root / "tasks" / task / "task.toml").open("a") as spec:
+                    spec.write("memory_mb = 4096\n")
+            commands = root / "run_commands.sh"
+            commands.write_text(commands.read_text().replace("\n", " --override-memory-mb 8192\n", 1))
+
+            def launch(run, index, total, entry, *args, **kwargs):
+                return {**entry, "status": "scored", "reward": 1}
+
+            system = root / "system.json"
+            system.write_text('{"max_workers":3,"reserve_mib":4096}')
+            (root / "agent-evals").mkdir()
+            (root / "agent-evals/replay.json").write_text('{"reserve_mib":8192}')
+            with (
+                patch.object(config, "SYSTEM_REPLAY_CONFIG", system),
+                patch.dict(os.environ, XDG_CONFIG_HOME=str(root)),
+                patch.object(run_wave, "available_memory_mib", return_value=20480),
+                patch.object(run_wave, "remove_task_image"),
+                patch.object(run_wave, "run_trial", side_effect=launch),
+            ):
+                self.assertEqual(run_wave.main([str(root), "--no-telegram"]), 0)
+            wave = json.loads((root / "wave.json").read_text())
+            self.assertEqual(wave["concurrency"], 2)
+            self.assertEqual(wave["replay"]["max_workers"], 3)
+            self.assertEqual(wave["available_memory_mib"], 20480)
+            self.assertEqual(run_wave.replay_concurrency([4096] * 5, 65536, wave["replay"]), 3)
+
+    def test_invalid_replay_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "system.json"
+            for values in ({"max_workers": 5}, {"reserve_mib": -1}, {"max_workers": True},
+                           {"wait_for_local_inference": "false"}, {"workers": 2}):
+                path.write_text(json.dumps(values))
+                with self.subTest(values=values), patch.object(config, "SYSTEM_REPLAY_CONFIG", path):
+                    with self.assertRaises(config.ConfigError):
+                        config.replay_settings()
+
     def test_cli_starts_one_observer_by_default_after_reserving_journal(self):
         for args in ([], ["--no-telegram"]):
             with self.subTest(args=args), tempfile.TemporaryDirectory() as directory:

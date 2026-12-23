@@ -79,7 +79,7 @@ deadline independently of the wave's Harbor timeout multiplier.
 
 ## Set concurrency
 
-The wave defaults to one trial at a time for Strata's single slot. For a
+Model waves default to one trial at a time for Strata's single slot. For a
 multi-slot endpoint such as Halogen on Evo x2, set `--concurrency` to a limit
 that fits the available model slots and host resources.
 
@@ -90,6 +90,38 @@ python3 scripts/run_wave.py "runs/$RUN" --concurrency 3
 The runner fills slots as trials finish. Each slot prepares its task image
 before launching Harbor. Trials sharing an image reuse the preparation and
 keep the image until the last trial using it finishes.
+
+### Configure replays per Ubuntu host
+
+Independent patch replays (`"agent": "recovery_agents:ExactReplayAgent"` in
+`run.json`) use the following defaults on GTi13, Evo x2 and other Ubuntu hosts.
+Both configuration files are optional. Set machine defaults in
+`/etc/agent-evals/replay.json`. The runner account can override individual
+keys in `~/.config/agent-evals/replay.json` (or under `$XDG_CONFIG_HOME`).
+
+```json
+{
+  "max_workers": 4,
+  "reserve_mib": 4096,
+  "wait_for_local_inference": true
+}
+```
+
+By default a replay waits for active local model waves sharing the same
+`runs/` directory. Both waves must use the updated runner. It checks the
+endpoint in `receipt.json` because a container relay can use loopback even
+for remote inference. Remote waves can overlap a replay. Set
+`wait_for_local_inference` to `false` to allow local overlap too.
+
+After the wait, the runner reads Linux `MemAvailable` once and subtracts
+`reserve_mib` (a nonnegative integer). It fits the largest pending task
+memory limits, including `--override-memory-mb`, up to `max_workers` (1–4).
+With the defaults, one 8 GiB task and three 4 GiB tasks fit at 24 GiB
+available. The runner uses one worker if memory information is missing or the
+budget is too small. Omit `--concurrency` for automatic sizing or set a lower
+ceiling. Python launchers should likewise omit `concurrency` in
+`run_wave.run(...)` for automatic sizing. The count stays fixed. `wave.json`
+records the settings, available MiB and worker count.
 
 ## Read the artifacts
 

@@ -6,15 +6,75 @@ from collections import Counter
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
+import errno
+import fcntl
+from heapq import nlargest
+from itertools import accumulate
 import json
 from pathlib import Path
+import socket
 import subprocess
 import sys
 from threading import Lock
 import time
 import tomllib
+from urllib.parse import urlsplit
 
 from . import harbor, manifest, notify_telegram
+from .config import ConfigError, REPLAY_DEFAULTS, replay_settings
+from .telemetry import optional_snapshot
+
+
+def local_model(run_dir):
+    # The Harbor command may use a loopback relay even for a remote endpoint.
+    host = urlsplit(optional_snapshot(run_dir, "receipt.json").get("base_url", "")).hostname
+    if not host:
+        return False
+    family, _, _, _, address = socket.getaddrinfo(host, 0, type=socket.SOCK_DGRAM)[0]
+    with socket.socket(family, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.bind(address)
+        except OSError as error:
+            if error.errno == errno.EADDRNOTAVAIL:
+                return False
+            raise
+    return True
+
+
+@contextmanager
+def wave_gate(run_dir, replay):
+    """Wait for active local inference without blocking subsequent model launches."""
+    path = run_dir.parent / ".local-inference.lock"
+    if replay is None and local_model(run_dir):
+        with path.open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            yield
+        return
+    if replay is not None and replay["wait_for_local_inference"]:
+        with path.open("a") as lock:
+            print("Checking for active local inference waves", flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+    yield
+
+
+def available_memory_mib():
+    try:
+        with Path("/proc/meminfo").open() as info:
+            for line in info:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) // 1024
+    except (OSError, IndexError, ValueError):
+        pass
+    return None
+
+
+def replay_concurrency(memory_limits, available_mib, settings=REPLAY_DEFAULTS):
+    """Budget for the largest trials that could overlap, plus the host reserve."""
+    if available_mib is None or any(limit is None or limit <= 0 for limit in memory_limits):
+        return 1
+    budget = available_mib - settings["reserve_mib"]
+    peaks = accumulate(nlargest(settings["max_workers"], memory_limits))
+    return max(1, sum(peak <= budget for peak in peaks))
 
 
 PULL_WITH_RETRIES = r"""
@@ -186,14 +246,16 @@ def run_parallel(run_dir, plan, images, image_registry, concurrency, record, *, 
         raise recording_error
 
 
-def run(run_dir, image_registry=None, *, concurrency=1, workspace=None, telegram=False):
-    if concurrency < 1:
+def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, telegram=False):
+    if concurrency is not None and concurrency < 1:
         raise ValueError("concurrency must be at least 1")
     workspace = workspace or Path.cwd()
     entries = manifest.read_manifest(run_dir / "manifest.jsonl")
     commands = harbor.read_run_commands(run_dir / "run_commands.sh")
+    replay = replay_settings() if notify_telegram.is_replay(run_dir) else None
     reviewed = harbor.read_reviewed_verdicts(run_dir)
     plan = []
+    memory_limits = []
     jobs = run_dir / "jobs"
     for entry, command in zip(entries, commands, strict=True):
         task_dir = Path(command[command.index("-p") + 1])
@@ -217,13 +279,28 @@ def run(run_dir, image_registry=None, *, concurrency=1, workspace=None, telegram
             image = config.get("environment", {}).get("docker_image")
             if not image:
                 raise ValueError(f"{task_dir} has no prebuilt Docker task image")
+            if replay is not None:
+                limit = config["environment"].get("memory_mb")
+                if "--override-memory-mb" in command:
+                    limit = int(command[command.index("--override-memory-mb") + 1])
+                memory_limits.append(limit)
         plan.append((entry, harbor.docker_command(command), output, existing, image))
 
-    (run_dir / "logs").mkdir()
-    (run_dir / "wave.json").write_text(json.dumps({"concurrency": concurrency}) + "\n")
     outcomes_by_index = {}
     images = Counter(image for *_, image in plan if image is not None)
-    with (run_dir / "attempts.jsonl").open("x", buffering=1) as journal:
+    with wave_gate(run_dir, replay), (run_dir / "attempts.jsonl").open("x", buffering=1) as journal:
+        wave = {}
+        if replay is not None:
+            available = available_memory_mib()
+            capacity = replay_concurrency(memory_limits, available, replay)
+            concurrency = min(concurrency, capacity) if concurrency is not None else capacity
+            wave.update(replay=replay, available_memory_mib=available)
+            print(f"Replay workers={concurrency} available_memory_mib={available}", flush=True)
+        else:
+            concurrency = concurrency or 1
+        (run_dir / "logs").mkdir()
+        wave["concurrency"] = concurrency
+        (run_dir / "wave.json").write_text(json.dumps(wave) + "\n")
         if telegram:
             notify_telegram.start_observer(run_dir)
 
@@ -254,15 +331,16 @@ def run(run_dir, image_registry=None, *, concurrency=1, workspace=None, telegram
 def main(argv=None, *, workspace=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)
-    parser.add_argument("--concurrency", type=int, default=1,
-                        help="maximum simultaneous Harbor trials (default: 1)")
+    parser.add_argument("--concurrency", type=int,
+                        help="maximum simultaneous Harbor trials (model waves default to 1, "
+                             "patch replays also respect available RAM and a limit of 4)")
     parser.add_argument("--image-registry", help="optional registry cache in host:port form")
     parser.add_argument("--no-telegram", action="store_true", help="skip configured Telegram trial alerts")
     args = parser.parse_args(argv)
     try:
         return run(args.run_dir.resolve(), image_registry=args.image_registry,
                    concurrency=args.concurrency, workspace=workspace, telegram=not args.no_telegram)
-    except (OSError, ValueError, RuntimeError, harbor.ResultAmbiguousError) as error:
+    except (OSError, ValueError, RuntimeError, ConfigError, harbor.ResultAmbiguousError) as error:
         print(f"run_wave: {error}", file=sys.stderr)
         return 2
 
