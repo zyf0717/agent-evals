@@ -11,7 +11,7 @@ row to compare engines, hardware and worker counts.
 | Model | Effort | Quantization / checkpoint | Runs | Passed / scored | Pass rate |
 | --- | --- | --- | ---: | ---: | ---: |
 | **Mistral 5 Nano** | high | MXFP4 + Q4/Q5/Q6 | 3 | 122/153 | 79.74% |
-| **Qwen3.8-Flash-Next** | xhigh | Peonist Halogen v2 checkpoint | 4 | 169/204 | 82.84% |
+| **Qwen3.8-Flash-Next** | xhigh | Peonist Halogen v2 checkpoint | 5 | 212/255 | 83.14% |
 | **Qwen4-35B-A3B** | high | HT4 | 1 | 31/51 | 60.78% |
 |  |  | NVFP4 | 3 | 113/153 | 73.86% |
 |  |  | UD-IQ4_XS | 16 | 564/816 | 69.12% |
@@ -23,6 +23,11 @@ The [study index](benchmarks/swe-bench-pro-v2-hard51/) groups the original
 studies by model and links to their methods, trials and checksums.
 [Replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare original
 and independent verifier outcomes.
+
+Flash-Next passed [39/51 on Halogen 0.23.5](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
+and [43/51 on Halogen 0.23.11](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen3.8-flash-next-halogen-c4/)
+with four workers at xhigh effort. The server’s default output budget also
+changed from 16,384 to 32,768 tokens per request.
 
 On Basalt-Ada v0.10.0-ada.1, Qwen4 NVFP4 passed 39, 35 and 39 tasks at
 [high effort](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen4-basalt-ada-c4/)
