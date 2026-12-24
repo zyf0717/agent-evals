@@ -15,6 +15,8 @@ from repositories import manifest
 # Display groups only. Keep the exact checkpoint in comparison keys and exports.
 QUANT_GROUPS = {
     "HT4": "Q4",
+    "INT4": "Q4",
+    "MXFP4": "Q4",
     "MXFP4 + Q4/Q5/Q6": "Q4",
     "NVFP4": "Q4",
     "Peonist Halogen v2 checkpoint": "Q4",

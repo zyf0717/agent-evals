@@ -1,0 +1,78 @@
+{
+  "article": "https://github.com/gufo-org/gufo/tree/6162ae2b8e6a1368fa421eddf60ecca300c2869d",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-23-muse-glimmer-1.5-30b-gufo-c4",
+  "model": {
+    "artifact": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf",
+    "context_tokens": 262144,
+    "hardware": "AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",
+    "kv_cache": "Precision unconfirmed",
+    "name": "Muse Glimmer 1.5 30B",
+    "quantization": "INT4"
+  },
+  "notes": [
+    "Four workers used four Gufo sessions on one Evo X2. Both runs used the same [INT4 checkpoint](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf) and [DFlash2 assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/tree/1966a87abdb368b106ae19d1382667ecf6d0b928). Gufo used a 262,144-token context and a 4 GiB prefix cache. The server receipts did not report KV precision.",
+    "The harness links identify the commits matching the saved runner source. Run 1 included the Gufo telemetry changes on top of `6e19e62`. Run 2 included the replay scheduling changes on top of `35f04a7`.",
+    "Docker ran mini-swe-agent from an offline bundle with dependency lock SHA-256 `b8fdd936cf268987b34bdd34cd0af987d7396776c5f92cfe2285b94e7e4fa962`. Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application of each setting was not independently verified.",
+    "Each saved patch ran through the pinned verifier in a fresh container. All replay verdicts matched the original scores. The required-test audit checks report completeness separately. Incomplete reports occurred only on verifier failures, which count as failures.",
+    "The Recovered column includes every scored replay. Trial timing and result hashes come from the selected agent attempts. Verdict hashes identify the replay results. Dates use UTC.",
+    "[Original and replay outcomes, audit status and evidence hashes](../../replays/2026-12-23-muse-glimmer-1.5-30b-gufo-c4.csv) \u00b7 SHA-256 `714f50f63ff2df6d73d9e72c95b7f4586588b82a03d7cad28c81416a0d0cfc0d`."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "4 GiB prefix cache with four sessions",
+      "cohort": "2026-12-23-xhigh-offline-c4-r1",
+      "concurrency": 4,
+      "date": "2026-12-23",
+      "engine": "Gufo 0.44.0 (6162ae2)",
+      "group": "xhigh",
+      "harness_sha": "35f04a7a864b2cc7173066d2ee3f0ba7f97e0e8b",
+      "id": "2026-12-23-xhigh-offline-c4-r1",
+      "notes": [
+        "After an interruption, the runner retained four completed trials, restarted four interrupted tasks and ran the 43 remaining tasks with the original seeds. Timing covers the 51 selected attempts.",
+        "Three workers replayed the patches. A setup failure required one verifier-only retry for qutebrowser `3e21c82`. Three of the eight failures had incomplete required-test reports."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "reasoning_effort": "xhigh",
+        "temperature": 1.0,
+        "top_k": 64,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (35f04a7a864b2cc7173066d2ee3f0ba7f97e0e8b)"
+    },
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "4 GiB prefix cache with four sessions",
+      "cohort": "2026-12-23-xhigh-offline-c4-r2",
+      "concurrency": 4,
+      "date": "2026-12-23",
+      "engine": "Gufo 0.44.0 (6162ae2)",
+      "group": "xhigh",
+      "harness_sha": "4a16b08125a928c84092306ef594f53b58146aea",
+      "id": "2026-12-23-xhigh-offline-c4-r2",
+      "notes": [
+        "Harbor rejected six launches during network policy validation. A four-worker continuation on 24 December ran only those six tasks with the original seeds. All six passed.",
+        "The initial four-worker replay scored 40 patches. Verifier-only retries scored five more. A separate serial replay scored the six continuation patches. Two of the six failures had incomplete required-test reports."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "reasoning_effort": "xhigh",
+        "temperature": 1.0,
+        "top_k": 64,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (4a16b08125a928c84092306ef594f53b58146aea)"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Muse Glimmer 1.5 30B at xhigh effort on Gufo with four workers"
+}
