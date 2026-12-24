@@ -66,7 +66,7 @@ class CumulativeTests(unittest.TestCase):
             xhigh: {"task": [(True, None)]},
         }
         runs = {ht4: [{}], nvfp4: [{}, {}], xhigh: [{}]}
-        html, readme = cumulative.summary_tables([ht4, nvfp4, xhigh], runs, scores)
+        html, readme = cumulative.summary_tables(cumulative.display_groups(scores), runs, scores)
         for table in (html, readme):
             self.assertEqual(table.count("<summary>Q4</summary>"), 2)
             self.assertIn("HT4", table)
@@ -75,6 +75,27 @@ class CumulativeTests(unittest.TestCase):
         self.assertIn("| 3 | 1/3 | 33.33% |", readme)
         self.assertIn("<td>200<span> avg. output tokens", html)
         self.assertIn("<td>—<span> avg. output tokens", html)
+
+    def test_ranking_and_repository_pool_trials_but_keep_exact_formats(self):
+        self.meta["model"]["quantization"] = "HT4"
+        runs, scores = self.collect()
+        groups = cumulative.display_groups(scores)
+        ranking = cumulative.leaderboard_rows(runs, groups)
+        self.assertEqual(ranking.count('class="local"'), 1)
+        self.assertIn("Qwen4-35B-A3B · Q4 (high)", ranking)
+        self.assertIn("114/154 trials passed", ranking)
+        self.assertIn("68.63–100.00%", ranking)
+        self.assertIn("<td>HT4</td>", ranking)
+        self.assertIn("<td>NVFP4</td>", ranking)
+
+        with patch.object(cumulative, "OUT", self.root):
+            repositories = cumulative.repository_rows(scores, groups)
+        for label in ("NodeBB", "8168c6c"):
+            self.assertRegex(repositories, f"<span>{label}</span><span[^>]*>3/4</span>")
+        with (self.root / "cumulative.csv").open() as stream:
+            results = [(r["quantization"], r["passed"], r["scored"])
+                       for r in csv.DictReader(stream) if r["task_id"] == self.task]
+        self.assertEqual(results, [("HT4", "1", "1"), ("NVFP4", "2", "3")])
 
     def test_reject_incompatible_runs(self):
         for target, field, value in [

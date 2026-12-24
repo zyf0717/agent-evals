@@ -124,24 +124,27 @@ and [per-task CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv).
 It reads the current study IDs from the benchmark index, so superseded revisions
 are excluded. Regenerate the index before refreshing the charts.
 
-The README and chart summaries group scored mini-swe-agent trials by model,
-reasoning effort and approximate weight precision. Expand Q4 to see the
-individual quantizations and checkpoints. Each scored attempt carries equal
-weight. Q4 includes mixed-precision checkpoints such as
+The README, summary table, leaderboard and repository view group scored
+mini-swe-agent trials by model, reasoning effort and approximate weight
+precision. Each scored attempt carries equal weight. Leaderboard whiskers
+span the individual run rates in each group. Q4 includes mixed-precision
+checkpoints such as
 [Halogen v2](https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next#precision)
 at 4.16 bits per weight on average. Add new precision labels to `QUANT_GROUPS`
 in the generator. Unmapped checkpoints keep their original labels.
 
-The leaderboard, repository view and CSVs retain exact quantizations and
-checkpoints. Select **Show all models** to include Scale scores. A new
-Basalt study using the same Qwen4 NVFP4 pack and protocol joins the existing
-Basalt-Ada results automatically. Keep each study's original ID and evidence.
-The leaderboard breaks each score down by engine build, hardware and concurrency.
+Expand Q4 in the summary to see individual checkpoints. Expand a leaderboard
+row for results by exact quantization, engine build, hardware and concurrency.
+Both CSVs retain exact quantizations. Select **Show all models** to include
+Scale scores. A new Basalt study using the same Qwen4 NVFP4 pack and protocol
+joins the existing Basalt-Ada results automatically. Keep each study's
+original ID and evidence.
 The [run CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
 identifies each run by study and run ID.
 
-The generator checks the artifact URL, context size, benchmark revision, task
-set, agent, runner, requested sampling (including any token cap) and verifier.
+For runs with the same model, exact quantization and effort, the generator checks the
+artifact URL, context size, benchmark revision, task set, agent, runner,
+requested sampling (including any token cap) and verifier.
 Reuse the pinned artifact URL and verifier description for matching runs.
 Replay harness revisions may differ. The historical Flash-Next xhigh and
 Qwen4 UD-IQ4_XS high pools include both direct and replay grades.
