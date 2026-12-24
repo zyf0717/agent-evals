@@ -49,6 +49,21 @@ def write_journal(run, rows):
 
 
 class AggregateHard51Tests(unittest.TestCase):
+    def test_turn_without_draft_rounds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            row = make_attempt(run, "short", 1, 0, 15, tokens=1)
+            path = (run / row["result_path"]).parent / "agent/mini-swe-agent.trajectory.json"
+            trajectory = json.loads(path.read_text())
+            timings = trajectory["messages"][0]["extra"]["response"]["timings"]
+            del timings["draft_n"], timings["draft_n_accepted"]
+            path.write_text(json.dumps(trajectory))
+            write_journal(run, [row])
+            attempts = dict(aggregate_hard51.collected_results(run.parent, [run.name]))
+            report = aggregate_hard51.summarize(attempts)
+            self.assertEqual(report["drafted_tokens"], 0)
+            self.assertIsNone(report["draft_acceptance_percent"])
+
     def test_compares_shared_attempts_and_uses_reviewed_verdicts(self):
         with tempfile.TemporaryDirectory() as directory:
             runs = Path(directory)

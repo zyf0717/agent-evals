@@ -8,6 +8,7 @@ import sys
 COMMANDS = {
     "aggregate-hard51": "summarize HARD-51 attempts",
     "build-manifest": "build a run manifest",
+    "capture-engine": "record host and engine telemetry on the inference host",
     "capture-strata": "save native Strata telemetry while running a wave",
     "collect": "collect Harbor trial results",
     "fetch-tasks": "fetch or validate task IDs",

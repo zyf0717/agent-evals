@@ -83,11 +83,13 @@ class MetricsTests(unittest.TestCase):
             write(run / "agent/mini-swe-agent.trajectory.json", {"messages": [
                 {"role": "assistant", "extra": {"response": {"timings": timing}}},
             ]})
-            journal = run / "journal.jsonl"
+            (run / "telemetry").mkdir()
+            (run / "telemetry/halogen-samples.jsonl").touch()
+            journal = run / "telemetry/halogen.jsonl"
             completion = {"__REALTIME_TIMESTAMP": "8000000",
                           "MESSAGE": "serve_api: stop 20 tok in 1.00s = 20.00 t/s | prompt 10, prefill 2.00s"}
             write_rows(journal, [completion])
-            report = metrics.summarize_wave(run, halogen_journal=journal)
+            report = metrics.summarize_wave(run)
             write_rows(journal, [])
             incomplete = metrics.summarize_wave(run, halogen_journal=journal)
 
