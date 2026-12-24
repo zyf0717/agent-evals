@@ -4,6 +4,7 @@ import csv
 import json
 import re
 from collections import defaultdict
+from datetime import date
 from html import escape
 from itertools import groupby
 from operator import itemgetter
@@ -11,6 +12,17 @@ from operator import itemgetter
 from common import BENCHMARK, OUT, ROOT, scored_rows, write_chart
 from leaderboard import chart_row, local_entry, scale_entries
 from repositories import manifest
+
+# First public release of the named model, shared by all its checkpoints.
+MODEL_RELEASES = {
+    # https://research.meta.ai/blog/muse-glimmer-1-5
+    "Muse Glimmer 1.5 30B": date(2026, 12, 18),
+    # https://mistral.ai/news/mistral-5/
+    "Mistral 5 Nano": date(2026, 12, 17),
+    # https://github.com/QwenLM/Qwen4#news
+    "Qwen4-35B-A3B": date(2026, 12, 4),
+    "Qwen3.8-Flash-Next": date(2026, 8, 26),
+}
 
 # Display groups only. Keep the exact checkpoint in comparison keys and exports.
 QUANT_GROUPS = {
@@ -91,9 +103,13 @@ def output_stats(trials):
 
 
 def display_groups(scores):
-    """Share one display order across views while keeping exact CSV keys."""
+    """Show newest models first in the tables, with undated models last."""
+    def release_order(key):
+        model, quant, effort = key
+        return -MODEL_RELEASES.get(model, date.min).toordinal(), model, effort, quant
+
     groups = defaultdict(list)
-    for key in sorted(scores, key=itemgetter(0, 2, 1)):
+    for key in sorted(scores, key=release_order):
         model, quant, effort = key
         groups[model, QUANT_GROUPS.get(quant, quant), effort].append(key)
     return groups
