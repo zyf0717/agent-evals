@@ -78,6 +78,8 @@ class CumulativeTests(unittest.TestCase):
         }
         runs = {ht4: [{}], nvfp4: [{}, {}], xhigh: [{}]}
         html, readme = cumulative.summary_tables(cumulative.display_groups(scores), runs, scores)
+        self.assertIn('<tbody data-effort="xhigh">', html)
+        self.assertIn('<tbody data-effort="high">', html)
         for table in (html, readme):
             self.assertEqual(table.count("<summary>Q4</summary>"), 2)
             self.assertIn("HT4", table)
@@ -93,6 +95,7 @@ class CumulativeTests(unittest.TestCase):
         groups = cumulative.display_groups(scores)
         ranking = cumulative.leaderboard_rows(runs, groups)
         self.assertEqual(ranking.count('class="local"'), 1)
+        self.assertIn('class="local" data-effort="high"', ranking)
         self.assertIn("Qwen4-35B-A3B · Q4 (high)", ranking)
         self.assertIn("114/154 trials passed", ranking)
         self.assertIn("68.63–100.00%", ranking)

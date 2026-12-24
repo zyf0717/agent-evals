@@ -117,10 +117,11 @@ def display_groups(scores):
 
 def score_row(label, counts, groups):
     cells = []
-    for keys in groups.values():
+    for (_, _, effort), keys in groups.items():
         p = sum(counts[key][0] for key in keys)
         n = sum(counts[key][1] for key in keys)
-        cells.append(f'<span style="--rate:{100 * p / n:.2f}%">{p}/{n}</span>' if n else '<span>—</span>')
+        cells.append(f'<span data-effort="{escape(effort)}" style="--rate:{100 * p / n:.2f}%">{p}/{n}</span>'
+                     if n else '<span>—</span>')
     return f'<span>{escape(label)}</span>' + "".join(cells)
 
 
@@ -165,14 +166,13 @@ def breakdown(runs):
 
 
 def leaderboard_rows(runs, groups):
-    entries = [(entry, "") for entry in scale_entries()]
+    entries = [(entry[1], chart_row(*entry)) for entry in scale_entries()]
     for (model, label, effort), keys in groups.items():
         pooled = sorted((run for key in keys for run in runs[key]), key=itemgetter("date"))
         counts = [(run["passed"], run["scored"]) for run in pooled]
         entry = local_entry(f"{model} · {label}", effort, counts)
-        entries.append((entry, breakdown(pooled)))
-    ranked = sorted(entries, key=lambda pair: pair[0][1], reverse=True)
-    return "\n".join(chart_row(*entry, breakdown_html=html) for entry, html in ranked)
+        entries.append((entry[1], chart_row(*entry, breakdown_html=breakdown(pooled), effort=effort)))
+    return "\n".join(html for _, html in sorted(entries, key=itemgetter(0), reverse=True))
 
 
 def write_runs(runs):
@@ -196,8 +196,12 @@ def group_sizes(order, by):
 
 
 def group_headings(sizes, field):
-    return "".join(f'<span style="grid-column:span {n}"><b>{escape(key[field])}</b></span>'
-                   for key, n in sizes.items())
+    headings = []
+    for key, n in sizes.items():
+        label = escape(key[field])
+        attribute = f' data-effort="{label}"' if field == 2 else ""
+        headings.append(f'<span{attribute} style="grid-column:span {n}"><b>{label}</b></span>')
+    return "".join(headings)
 
 
 def summary_stats(keys, runs, scores):
@@ -245,7 +249,7 @@ def summary_tables(groups, runs, scores):
         bold = f"**{model}**" if model_label else ""
         overview.append(f"| {bold} | {effort} | {markdown} | {count} | {fraction} | {rate} |")
         results.append(
-            f'<tbody><tr><th scope="rowgroup" rowspan="0">{escape(model_label)}</th>'
+            f'<tbody data-effort="{escape(effort)}"><tr><th scope="rowgroup" rowspan="0">{escape(model_label)}</th>'
             f'<th class="effort" rowspan="0" data-model="{escape(model)}"><span>{escape(effort)}</span></th>'
             f'<th scope="row">{cell}</th>{summary_cells(*stats)}</tr>'
             + "".join(details) + "</tbody>")
@@ -255,14 +259,15 @@ def summary_tables(groups, runs, scores):
 
 def main():
     runs, scores = cumulative_runs()
-    latest = max(run["date"] for group in runs.values() for run in group)
+    all_runs = [run for group in runs.values() for run in group]
     groups = display_groups(scores)
     models = group_sizes(groups, itemgetter(0))
     efforts = group_sizes(groups, itemgetter(0, 2))
     results, overview = summary_tables(groups, runs, scores)
     OUT.mkdir(exist_ok=True)
     write_runs(runs)
-    write_chart("cumulative.html", "cumulative.html", latest=latest,
+    write_chart("cumulative.html", "cumulative.html", latest=max(run["date"] for run in all_runs),
+                runs=len(all_runs), scored=f'{sum(run["scored"] for run in all_runs):,}',
                 count=len(groups), models=group_headings(models, 0), efforts=group_headings(efforts, 2),
                 columns="".join(f"<span>{escape(label)}</span>" for _, label, _ in groups),
                 results=results,

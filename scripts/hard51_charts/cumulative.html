@@ -6,54 +6,86 @@
   <meta name="color-scheme" content="light dark">
   <title>HARD-51 · Cumulative results</title>
   <script defer src="frame.js"></script>
+  <script>
+    const root = document.documentElement;
+    const preference = 'hard51-theme';
+    if (window === window.parent) {
+      try {
+        const saved = localStorage.getItem(preference);
+        if (saved === 'light' || saved === 'dark') root.style.colorScheme = saved;
+      } catch { /* Storage may be disabled. */ }
+    }
+  </script>
   <style>
     :root {
-      --ink: light-dark(#142d3b, #e5eff8);
-      --muted: light-dark(#526576, #a9becd);
-      --teal: light-dark(#087568, #66daca);
-      --line: light-dark(#d7e1e7, #374954);
-      --wash: light-dark(#dcf2ec, #17433f);
+      --paper: light-dark(#fff, #202020);
+      --heading: light-dark(#eef3f5, #2c2c2c);
+      --ink: light-dark(#142e42, #f2f2f2);
+      --muted: light-dark(#416072, #c2c2c2);
+      --line: light-dark(#d0dce2, #484848);
+      --blue: light-dark(#2458c2, #acd2ff);
+      --track: light-dark(#e2eaf0, #5b5b5b);
+      --mark: light-dark(#00659e, #72d1ff);
+      --wash: light-dark(#d8effd, #25485d);
     }
-    body { margin: 0; color: var(--ink); background: light-dark(#fafcfd, #101d26);
-      font: 15px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-    main { max-width: 1120px; margin: auto; padding: clamp(14px, 4vw, 42px); }
+    [data-effort="high"] { --mark: light-dark(#4e65c7, #97adff); --wash: light-dark(#f0f3ff, #313958); }
+    body { margin: 0; color: var(--ink); background: light-dark(#eff3f5, #161616);
+      font: 16px/1.45 Arial, sans-serif; font-variant-numeric: tabular-nums; }
+    main { max-width: 1190px; margin: auto; background: var(--paper); }
+    header, section, footer, .top { padding: 22px 3%; }
     nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .9rem; }
-    a, header summary, .local, .scores strong { color: var(--teal); }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+      background: light-dark(#142e42, var(--heading)); color: white; padding-block: 5px; }
+    .top a { color: inherit; }
+    #theme { flex: none; width: 44px; height: 44px; background: transparent; border: 0; border-radius: 5px;
+      font: 26px/1 "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif;
+      font-variant-emoji: text; color: inherit; cursor: pointer; }
+    #theme:hover, #theme:focus-visible { background: light-dark(#25455f, var(--line)); color: #acd2ff; }
+    a, header > details summary { color: var(--blue); }
     a { text-underline-offset: .2em; }
-    h1, h2 { margin: .4em 0; line-height: 1.15; letter-spacing: -.03em; }
-    h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
-    h2 { margin-top: 1.5em; scroll-margin-top: 1rem; }
+    h1, h2 { margin: 0; line-height: 1.12; letter-spacing: -.03em; }
+    h1 { font-size: clamp(28px, 3.6vw, 42px); letter-spacing: -.04em; }
+    h2 { scroll-margin-top: 1rem; }
+    .kicker { font-size: 13px; font-weight: bold; letter-spacing: 1.8px; text-transform: uppercase; }
+    .kicker time { white-space: nowrap; }
+    .headline, .legend, .legend span { display: flex; align-items: center; }
+    .headline { justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 6px 0 8px; }
+    .legend { gap: 9px 19px; font-weight: bold; font-size: 14px; flex-wrap: wrap; }
+    .legend span::before { content: ""; width: 27px; height: 5px; margin-right: 7px; background: var(--mark); }
+    .legend .interval::before { height: 12px; box-sizing: border-box; color: light-dark(black, white);
+      border-inline: 2px solid; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
     p { max-width: 85ch; margin: .5rem 0 1rem; color: var(--muted); }
-    header { border-top: 3px solid var(--teal); padding-top: 1rem; }
-    .scores { margin: 1.4rem 0 .8rem; }
-    .scores th, .scores td { padding: .65rem .6rem; }
-    .scores thead th { color: var(--muted); font-size: .8rem; font-weight: 600; }
+    header > p, section > p { margin: 4px 0; font-size: 15px; }
+    section { border-top: 1px solid var(--line); }
+    .scores { margin: 18px 0 9px; font-size: 15px; }
+    .scores th, .scores td { padding: .54rem .6rem; }
+    thead th { color: var(--muted); background: var(--heading); font-size: 13px; line-height: 1.2; }
     .scores thead th:nth-child(-n+3), .scores tbody th { text-align: left; }
-    .scores tbody { border-top: 2px solid var(--line); }
+    .scores tbody { border-top: 1px solid var(--line); }
     .scores tbody th { vertical-align: baseline; }
     .scores th[scope=rowgroup] { font-size: 1rem; }
     .scores th[scope=row] { font-weight: 500; }
     .scores tbody:has(details:not([open])) tr + tr { display: none; }
     .scores tr + tr th { padding-left: 1.6rem; }
-    .effort span, .levels span:not(:first-child) { background: var(--wash); color: var(--teal);
-      border-radius: .3rem; padding: .15rem .55rem; font-weight: 650; }
-    .scores .rate { width: 22%; font-size: 1.05rem; }
+    .effort span, .levels [data-effort] { background: var(--wash); color: var(--mark);
+      border-radius: 4px; padding: .15rem .55rem; font-size: 14px; font-weight: bold; }
+    .scores .rate { width: 22%; font-size: 1rem; }
     .rate strong { display: flex; align-items: center; gap: .8rem; }
-    .rate strong::before { content: ""; flex: 1; height: .45rem; border-radius: .3rem;
-      background: linear-gradient(to right, var(--teal) var(--rate), var(--line) var(--rate)); }
+    .rate strong::before { content: ""; flex: 1; height: 7px; border-radius: 2px;
+      background: linear-gradient(to right, var(--mark) var(--rate), var(--track) var(--rate)); }
     .scores td span { display: none; }
     summary { display: grid; cursor: pointer; align-items: center; padding: .32rem 0; }
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible, details[open] summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
     header summary { display: flex; gap: .4rem; font-weight: 600; }
-    #show-all { accent-color: var(--teal); margin: 0 .4rem 0 0; }
-    #show-all + label { color: var(--teal); font-weight: 600; cursor: pointer; }
+    #show-all { accent-color: var(--blue); margin: 0 .4rem 0 0; }
+    #show-all + label { color: var(--blue); font-size: 14px; font-weight: 600; cursor: pointer; }
     #show-all:not(:checked) ~ .ranking .published,
     #show-all:not(:checked) ~ .source { display: none; }
     .ranking { margin-top: .5rem; }
-    .ranking summary { grid-template-columns: clamp(8rem, 33%, 15rem) 1fr; gap: .6rem; }
+    .ranking summary { grid-template-columns: clamp(8rem, 33%, 16rem) 1fr; font-size: 15px; gap: .6rem; }
     .track, .ranking strong { grid-area: 1 / 2; }
-    .ranking strong { z-index: 1; padding-left: .5rem; color: light-dark(white, #101d26); font-size: .875rem; }
+    .ranking strong { z-index: 1; padding-left: .5rem; color: light-dark(white, #161616); font-size: .875rem; }
     .local { font-weight: 650; }
     details p { margin: .25rem 0 .75rem; font-size: .9rem; font-weight: normal; }
     .breakdown, .repos { overflow-x: auto; }
@@ -62,35 +94,36 @@
     th, td { padding: .45rem .65rem; text-align: right; border-bottom: 1px solid var(--line); }
     .breakdown th { color: var(--muted); white-space: nowrap; }
     .breakdown th:nth-child(-n+3), .breakdown td:nth-child(-n+3) { text-align: left; min-width: 10rem; }
-    .track { position: relative; background: var(--line); }
-    .bar { display: block; height: 1.5rem; background: var(--muted); }
-    .local .bar { background: var(--teal); }
-    .range { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--ink); }
-    .range::before, .range::after { position: absolute; content: ""; height: 1.2rem; width: 2px;
-      top: 50%; transform: translateY(-50%); background: var(--ink); }
-    .range::after { right: 0; }
-    .repos { --label: 10rem; }
+    .track { position: relative; background: var(--track); border-radius: 2px; }
+    .bar { display: block; height: 1.5rem; border-radius: 2px; background: light-dark(#69717b, #abb1ba); }
+    .local .bar { background: var(--mark); }
+    .range { position: absolute; top: calc(50% - 1px); height: 2px; background: black; }
+    .range::before, .range::after { position: absolute; content: ""; width: 2px; height: 1rem;
+      top: 50%; transform: translateY(-50%); background: inherit; }
+    .range::before { left: -1px; }
+    .range::after { right: -1px; }
+    .repos { --label: 10rem; margin-top: 22px; }
     .repos summary, .repos div { display: grid; grid-template-columns: var(--label) repeat($count, 1fr);
       align-items: center; gap: .35rem; padding: .4rem 0; text-align: center; }
     .repos > * { min-width: calc(var(--label) + $count * 8.5rem); }
     .repos span:first-child {
       align-self: stretch; align-content: center; text-align: left; overflow-wrap: anywhere;
       position: sticky; left: 0; z-index: 1;
-      background: light-dark(#fafcfd, #101d26); }
+      background: var(--paper); }
     .repos details { border-top: 1px solid var(--line); }
-    header summary::before, .repos summary span:first-child::before { content: "+ "; color: var(--teal); }
+    header summary::before, .repos summary span:first-child::before { content: "+ "; color: var(--blue); }
     header details[open] summary::before, .repos details[open] summary span:first-child::before { content: "− "; }
     .repos details span[style] { background: linear-gradient(to right, var(--wash) var(--rate), transparent var(--rate)); }
     .repos > div { font-size: .85rem; }
     .repos > .models { font-size: .95rem; align-items: stretch; }
     .repos b { display: inline-block; position: sticky; left: var(--label); right: 0; }
     .models span { align-content: center; }
-    .models span + span { border-bottom: 2px solid var(--teal); padding-bottom: .3rem; }
+    .models span + span { border-bottom: 2px solid var(--line); padding-bottom: .3rem; }
     .repos > .levels { padding: .1rem 0; }
     .repos > div, .repos summary { font-weight: 600; }
     .repos details div { font-size: .9em; }
     .repos details div span:first-child { padding-left: 1em; font-family: monospace; }
-    footer { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
+    footer { border-top: 1px solid var(--line); background: var(--heading); }
     @media (max-width: 56rem) {
       .scores, .scores tbody { display: block; }
       .scores thead { display: none; }
@@ -117,26 +150,35 @@
     }
     @media (max-width: 42rem) {
       body { font-size: 14px; line-height: 1.4; }
-      header { padding-top: .25rem; }
+      .kicker { font-size: clamp(10px, 2.8vw, 11px); letter-spacing: .6px; }
+      .legend { font-size: 13px; gap: 12px; }
+      .legend span::before { width: 21px; }
+      .top nav { column-gap: .75rem; }
+      .ranking strong { font-size: 12px; padding-left: 5px; }
       nav { column-gap: .65rem; font-size: .82rem; }
       h1 { font-size: clamp(1.25rem, 6vw, 1.75rem); }
-      h2 { margin-top: 1rem; }
       .scores { margin: .8rem 0 .25rem; }
       .repos { --label: 7rem; font-size: clamp(13px, 3.6vw, 14px); }
       .repos summary, .repos div { gap: .2rem; }
       .repos details div { font-size: 1em; }
       .repos details div span:first-child { padding-left: .4em; }
-      .ranking summary { gap: .35rem; }
+      .ranking summary { gap: .35rem; font-size: 13px; }
     }
   </style>
 </head>
 <body>
 <main>
-  <header>
+  <div class="top">
     <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Repositories</a><a href="cumulative.csv" download>Task CSV</a><a href="cumulative-runs.csv" download>Run CSV</a></nav>
-    <h1>HARD-51 cumulative results</h1>
-    <p>SWE-bench Pro v2 · Independent mini-swe-agent runs through $latest</p>
-    <p>Tables show the newest model releases first. The leaderboard ranks models by pass rate.</p>
+    <button id="theme" type="button" hidden></button>
+  </div>
+  <header>
+    <p class="kicker">SWE-bench Pro v2 &nbsp; / &nbsp; HARD-51 &nbsp; / &nbsp; <time>$latest</time></p>
+    <div class="headline">
+      <h1>Cumulative results</h1>
+      <div class="legend"><span data-effort="xhigh">xhigh</span><span data-effort="high">high</span><span class="interval">Run range</span></div>
+    </div>
+    <p>$runs runs across 51 tasks &nbsp; · &nbsp; $scored scored trials</p>
     <table class="scores" aria-label="Results by model and reasoning effort">
       <thead><tr><th>Model</th><th>Effort</th><th>Quantization</th>
         <th>Pass rate</th><th>Passed / scored</th><th>Runs</th><th>Avg. output<br>tokens/task</th></tr></thead>
@@ -144,10 +186,11 @@
     </table>
     <details>
       <summary>Methodology and model settings</summary>
-      <p>Pass rates and token averages cover the same 51 tasks. Each scored attempt counts once,
+      <p>Pass rates and token averages for mini-swe-agent cover the same 51 tasks. Each scored attempt counts once,
         pass or fail. Output tokens include all model turns in that attempt.
         Runs vary in engine version, worker count and verification method.</p>
-      <p>The summary, leaderboard and repository table pool local attempts by model, effort and approximate weight precision across engines.
+      <p>The tables show the newest model releases first. The leaderboard ranks models by pass rate.
+        All three views pool attempts by model, effort and approximate weight precision across engines.
         Expand Q4 to see individual quantizations and checkpoints, including mixed-precision formats.
         Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
         Mistral 5 Nano runs vary in token budgets and cache settings.</p>
@@ -155,7 +198,7 @@
   </header>
   <section>
     <h2 id="leaderboard">Leaderboard</h2>
-    <p>Teal bars show local scores. Whiskers show the range across runs.
+    <p>Bars show the pooled pass rate. A thin line spans the lowest and highest run scores.
       Expand a local row for results by quantization, engine, hardware and worker count.</p>
     <input type="checkbox" id="show-all"><label for="show-all">Show all models</label>
     <p class="source">Gray bars show
@@ -178,5 +221,29 @@
     <a href="https://github.com/zyf0717/agent-evals/tree/main/benchmarks/swe-bench-pro-v2-hard51">Studies and methods</a>
     <a href="#leaderboard">Back to leaderboard</a></nav></footer>
 </main>
+<script>
+  const toggle = document.getElementById('theme');
+  function isDark() {
+    const scheme = root.style.colorScheme;
+    return scheme ? scheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function showToggle() {
+    const dark = isDark();
+    toggle.textContent = dark ? '\u2600\uFE0E' : '\u263E';
+    toggle.title = dark ? 'Switch to Light' : 'Switch to Dark';
+    toggle.setAttribute('aria-label', toggle.title);
+  }
+  toggle.addEventListener('click', () => {
+    root.style.colorScheme = isDark() ? 'light' : 'dark';
+    showToggle();
+    if (window === window.parent) {
+      try { localStorage.setItem(preference, root.style.colorScheme); }
+      catch { /* Keep the selection for this page. */ }
+    }
+  });
+  document.addEventListener('chart-theme-change', showToggle);
+  showToggle();
+  toggle.hidden = false;
+</script>
 </body>
 </html>

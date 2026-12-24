@@ -126,9 +126,9 @@ are excluded. Regenerate the index before refreshing the charts.
 
 The README, summary table, leaderboard and repository view group scored
 mini-swe-agent trials by model, reasoning effort and approximate weight
-precision. Each scored attempt carries equal weight. Leaderboard whiskers
-span the individual run rates in each group. Q4 includes mixed-precision
-checkpoints such as
+precision. Each scored attempt carries equal weight. Thin lines on the
+leaderboard span the lowest and highest individual run rates in each group.
+Q4 includes mixed-precision checkpoints such as
 [Halogen v2](https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next#precision)
 at 4.16 bits per weight on average. Add new precision labels to `QUANT_GROUPS`
 in the generator. Unmapped checkpoints keep their original labels.
@@ -138,6 +138,10 @@ summary and left to right in the repository view. Add each model's first
 public release date and source to `MODEL_RELEASES` in the generator.
 Undated models follow in alphabetical order. Later checkpoints and runs
 keep the model's position. The leaderboard bars rank by pass rate.
+
+The cumulative report uses sky blue for xhigh and royal blue for high.
+The sun or moon switches between Light and Dark. The standalone
+page follows the system appearance until the reader chooses a theme.
 
 Expand Q4 in the summary to see individual checkpoints. Expand a leaderboard
 row for results by exact quantization, engine build, hardware and concurrency.
