@@ -28,12 +28,13 @@ def local_entry(model, effort, counts):
     return (f"{model} ({effort})", 100 * passes / scored, detail, (low, high))
 
 
-def chart_row(name, score, detail, observed, *, breakdown_html=""):
+def chart_row(name, score, detail, observed, *, breakdown_html="", effort=""):
     whisker = ""
     if observed:
         low, high = observed
         whisker = f'<span class="range" style="left: {low:.5f}%; width: {high - low:.5f}%"></span>'
-    return (f'<details class="{"local" if observed else "published"}"><summary title="{escape(detail)}">'
+    attribute = f' data-effort="{escape(effort)}"' if effort else ""
+    return (f'<details class="{"local" if observed else "published"}"{attribute}><summary title="{escape(detail)}">'
             f'<span>{escape(name)}</span><span class="track" aria-hidden="true">'
             f'<span class="bar" style="width: {score:.5f}%"></span>{whisker}</span>'
             f'<strong>{score:.2f}%</strong></summary><p>{escape(detail)}</p>{breakdown_html}</details>')
