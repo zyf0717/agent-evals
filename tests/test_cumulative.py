@@ -56,6 +56,17 @@ class CumulativeTests(unittest.TestCase):
         self.meta["model"]["quantization"] = "HT4"
         self.assertEqual(len(self.collect()[0]), 2)
 
+    def test_tables_order_models_by_first_release_then_effort(self):
+        expected = [
+            ("Muse Glimmer 1.5 30B", "Q4", "xhigh"),
+            ("Mistral 5 Nano", "Q4", "high"),
+            ("Qwen4-35B-A3B", "Q4", "high"),
+            ("Qwen4-35B-A3B", "Q4", "xhigh"),
+            ("Qwen3.8-Flash-Next", "Q4", "xhigh"),
+            ("A model without a date", "Q4", "high"),
+        ]
+        self.assertEqual(list(cumulative.display_groups(reversed(expected))), expected)
+
     def test_summary_pools_by_attempt_and_preserves_checkpoint_details(self):
         ht4 = ("Model", "HT4", "high")
         nvfp4 = ("Model", "NVFP4", "high")

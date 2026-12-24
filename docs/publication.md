@@ -133,6 +133,12 @@ checkpoints such as
 at 4.16 bits per weight on average. Add new precision labels to `QUANT_GROUPS`
 in the generator. Unmapped checkpoints keep their original labels.
 
+The cumulative tables show the newest models first, top to bottom in the
+summary and left to right in the repository view. Add each model's first
+public release date and source to `MODEL_RELEASES` in the generator.
+Undated models follow in alphabetical order. Later checkpoints and runs
+keep the model's position. The leaderboard bars rank by pass rate.
+
 Expand Q4 in the summary to see individual checkpoints. Expand a leaderboard
 row for results by exact quantization, engine build, hardware and concurrency.
 Both CSVs retain exact quantizations. Select **Show all models** to include

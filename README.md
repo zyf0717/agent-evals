@@ -2,8 +2,9 @@
 
 Independent coding-agent evaluations on self-hosted model endpoints. Each
 row pools scored attempts on the 51-task HARD subset of SWE-bench Pro v2
-by model, reasoning effort and approximate weight precision. Expand **Q4**
-to see individual quantizations and checkpoints. The leaderboard shows
+by model, reasoning effort and approximate weight precision. Tables show
+the newest model releases first. Expand **Q4** to see individual
+quantizations and checkpoints. The leaderboard shows
 local results by default. Select **Show all models** to include Scale scores.
 
 [Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv) · [Per-run CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
@@ -11,11 +12,11 @@ local results by default. Select **Show all models** to include Scale scores.
 <!-- cumulative:start -->
 | Model | Effort | Quantization | Runs | Passed / scored | Pass rate |
 | --- | --- | --- | ---: | ---: | ---: |
-| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · 1 run · 43/51 (84.31%)<br>MXFP4 + Q4/Q5/Q6 · 3 runs · 122/153 (79.74%)</details> | 4 | 165/204 | 80.88% |
 | **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 2 | 88/102 | 86.27% |
-| **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 5 | 212/255 | 83.14% |
+| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · 1 run · 43/51 (84.31%)<br>MXFP4 + Q4/Q5/Q6 · 3 runs · 122/153 (79.74%)</details> | 4 | 165/204 | 80.88% |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · 1 run · 31/51 (60.78%)<br>NVFP4 · 3 runs · 113/153 (73.86%)<br>UD-IQ4_XS · 16 runs · 564/816 (69.12%)</details> | 20 | 708/1020 | 69.41% |
 |  | xhigh | <details><summary>Q4</summary>NVFP4 · 1 run · 39/51 (76.47%)<br>UD-IQ4_XS · 4 runs · 171/204 (83.82%)</details> | 5 | 210/255 | 82.35% |
+| **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 5 | 212/255 | 83.14% |
 <!-- cumulative:end -->
 
 The [study index](benchmarks/swe-bench-pro-v2-hard51/) groups the original
