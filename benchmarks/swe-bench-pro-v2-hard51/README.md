@@ -13,10 +13,12 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 
 - MXFP4 + Q4/Q5/Q6 · [Mistral 5 Nano on Crucible with four workers](studies/2026-12-21-mistral-5-nano-crucible-c4/)
 - MXFP4 · [Mistral 5 Nano at high effort on Basalt with four workers](studies/2026-12-23-mistral-5-nano-basalt-c4/)
+- MXFP4 · [Mistral 5 Nano at high effort on Basalt with four workers (24 December 2026)](studies/2026-12-24-mistral-5-nano-basalt-c4/)
 
 ### Muse Glimmer 1.5 30B
 
 - INT4 · [Muse Glimmer 1.5 30B at xhigh effort on Gufo with four workers](studies/2026-12-23-muse-glimmer-1.5-30b-gufo-c4/)
+- INT4 · [Muse Glimmer 1.5 30B at xhigh effort on Gufo with four workers (24 December 2026)](studies/2026-12-24-muse-glimmer-1.5-30b-gufo-c4/)
 
 ### Qwen3.8-Flash-Next
 
@@ -74,3 +76,5 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-23-mistral-5-nano-basalt-c4](studies/2026-12-23-mistral-5-nano-basalt-c4/) | 2026-12-23-high-offline-c4-r1 | 43/51 | 0 | 51 | 84.31% |
 | [2026-12-23-muse-glimmer-1.5-30b-gufo-c4](studies/2026-12-23-muse-glimmer-1.5-30b-gufo-c4/) | 2026-12-23-xhigh-offline-c4-r1 | 43/51 | 0 | 51 | 84.31% |
 | [2026-12-23-muse-glimmer-1.5-30b-gufo-c4](studies/2026-12-23-muse-glimmer-1.5-30b-gufo-c4/) | 2026-12-23-xhigh-offline-c4-r2 | 45/51 | 0 | 51 | 88.24% |
+| [2026-12-24-mistral-5-nano-basalt-c4](studies/2026-12-24-mistral-5-nano-basalt-c4/) | 2026-12-24-high-offline-c4-r1 | 42/51 | 0 | 51 | 82.35% |
+| [2026-12-24-muse-glimmer-1.5-30b-gufo-c4](studies/2026-12-24-muse-glimmer-1.5-30b-gufo-c4/) | 2026-12-24-xhigh-offline-c4-r1 | 45/51 | 0 | 51 | 88.24% |
