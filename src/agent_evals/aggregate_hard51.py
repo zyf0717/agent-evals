@@ -353,8 +353,11 @@ def summarize(results, journal=None, *, strata_completions=None, strict_halogen=
             if "speculation" in timings:
                 head = timings["speculation"]["head"]
                 drafted, accepted = head["drafted"], head["accepted"]
-            else:
+            elif "draft_n" in timings or "draft_n_accepted" in timings:
                 drafted, accepted = timings["draft_n"], timings["draft_n_accepted"]
+            else:
+                # Crucible omits the pair on turns without a speculative round.
+                drafted = accepted = 0
             totals["drafted"] += drafted
             totals["accepted"] += accepted
             index = bisect_left(DECODE_CONTEXT_LIMITS, fresh + timings["cache_n"])

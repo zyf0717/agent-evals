@@ -1,4 +1,4 @@
-"""Read Strata admission and completion telemetry saved by a wave recorder."""
+"""Read native inference telemetry and match requests to Harbor trajectories."""
 
 from collections import Counter, defaultdict
 import gzip
@@ -6,6 +6,7 @@ import json
 from statistics import median
 
 from .aggregate_hard51 import read_json, read_jsonl
+from .harbor import crucible_trial_id
 
 
 def optional_snapshot(run, name):
@@ -170,3 +171,94 @@ def strata_metrics(run, bounds, responses):
         "queue_wait_seconds": latencies(waits),
         "queue_wait_after_short_tools_seconds": short_tool_waits(responses, records.values(), events),
     }
+
+
+def engine_completions(directory, engine, requests):
+    """Index completions by total prompt, reused prompt and generated tokens."""
+    candidates = defaultdict(list)
+    if engine == "basalt":
+        for row in requests.values():
+            if row["path"] == "/v1/chat/completions":
+                key = row["prompt_tokens"], row["reused"], row["output_tokens"]
+                candidates[key].append((row["time"], {"ttft_s": row["ttft_s"], "prompt_ms": row["prompt_ms"]}))
+    else:
+        for entry in read_jsonl(directory / f"{engine}.jsonl"):
+            text = entry["MESSAGE"]
+            if engine == "crucible" and text.startswith("crucible_turn "):
+                row = json.loads(text.removeprefix("crucible_turn "))
+                key = row["prompt_tokens"], row["cached_tokens"], row["completion_tokens"]
+            elif engine == "gufo" and "event=completed " in text and "generated_tokens=" in text:
+                fields = dict(field.split("=", 1) for field in text.split() if "=" in field)
+                key = tuple(int(fields[name]) for name in ("prompt_tokens", "cached_tokens", "generated_tokens"))
+                row = {"ttft_s": float(fields["ttft_ms"]) / 1000, "queue_s": float(fields["queue_ms"]) / 1000,
+                       "restore_s": float(fields["cache_restore_ms"]) / 1000}
+            else:
+                continue
+            candidates[key].append((int(entry["__REALTIME_TIMESTAMP"]) / 1e6, row))
+
+    return candidates
+
+
+def matched_completions(run, responses, engine, candidates):
+    """Require unique matches in both directions. Native times are rounded to 0.1 ms."""
+    trial_ids = {}
+    if engine == "crucible":
+        trial_ids = {entry["output_dir"]: crucible_trial_id(entry) for entry in read_jsonl(run / "manifest.jsonl")}
+    claims = Counter()
+    for trial, execution, response, _, _ in responses:
+        if not execution:
+            continue
+        t = response["timings"]
+        key = t["cache_n"] + t["prompt_n"], t["cache_n"], t["predicted_n"]
+        matches = []
+        for index, (at, row) in enumerate(candidates.get(key, ())):
+            if not execution[0] <= at <= execution[1]:
+                continue
+            if engine == "crucible" and (
+                row.get("client_request_id") != trial_ids[trial]
+                or abs(row["decode_s"] * 1000 - t["predicted_ms"]) > 0.051
+            ):
+                continue
+            if engine == "basalt" and abs(row["prompt_ms"] - t["prompt_ms"]) > 0.051:
+                continue
+            matches.append(index)
+        if len(matches) == 1:
+            claims[key, matches[0]] += 1
+    return [candidates[key][index][1] for (key, index), count in claims.items() if count == 1]
+
+
+def engine_metrics(run, responses):
+    """Summarize host samples separately from uniquely matched model requests."""
+    directory = run / "telemetry"
+    files = list(directory.glob("*-samples.jsonl"))
+    if not files:
+        return None
+    if len(files) != 1:
+        raise ValueError(f"{directory}: expected one engine capture")
+    samples = files[0]
+    engine = samples.name.removesuffix("-samples.jsonl")
+    host = defaultdict(list)
+    requests = {}
+    errors = count = 0
+    for row in read_jsonl(samples):
+        count += 1
+        errors += "metrics_error" in row
+        for key in ("gpu_busy_pct", "temp_mc", "power_uw", "clock_hz", "gtt_bytes", "vram_bytes", "MemAvailable_kib"):
+            if key in row:
+                host[key].append(row[key])
+        if engine == "basalt" and "metrics" in row:
+            data = row["metrics"]
+            for request in data["requests"]:
+                requests[data["started"], request["id"]] = request
+    report = {"engine": engine, "samples": count, "metrics_errors": errors,
+              "host": {key: {"min": min(values), "median": median(values), "max": max(values)}
+                       for key, values in host.items()}}
+    if engine == "halogen":
+        return report  # Completion coverage and occupancy use the existing Halogen matcher.
+
+    candidates = engine_completions(directory, engine, requests)
+    matched = matched_completions(run, responses, engine, candidates)
+    report["coverage"] = {"matched_requests": len(matched), "trajectory_requests": len(responses)}
+    report["seconds"] = {name: latencies(row[name] for row in matched if row.get(name) is not None)
+                         for name in ("queue_s", "restore_s", "prefill_s", "ttft_s", "decode_s", "stall_s")}
+    return report

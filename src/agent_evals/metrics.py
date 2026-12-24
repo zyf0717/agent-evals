@@ -17,7 +17,7 @@ from .aggregate_hard51 import (
 )
 from .harbor import recorded_reward
 from .occupancy import occupancy, distribution
-from .telemetry import optional_snapshot, strata_metrics
+from .telemetry import engine_metrics, optional_snapshot, strata_metrics
 
 
 class Trial(NamedTuple):
@@ -200,6 +200,11 @@ def summarize_wave(run, *, halogen_journal=None, workers=None, as_of=None, clock
     report["throughput"] = throughput(totals, wall, "completed_trial_trajectories")
     report["trajectory_requests"] = len(responses)
     report["missing_trajectories"] = missing_trajectories
+
+    if capture := engine_metrics(run, responses):
+        report["telemetry"] = capture
+        if capture["engine"] == "halogen" and not halogen_journal:
+            halogen_journal = run / "telemetry" / "halogen.jsonl"
 
     if (run / "native-events.jsonl").is_file():
         native = strata_metrics(run, bounds, responses)

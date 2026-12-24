@@ -134,6 +134,15 @@ class TestBuildRunCommand(unittest.TestCase):
                            "chat_template_kwargs": {"preserve_thinking": False}},
         })
 
+    def test_crucible_telemetry_groups_by_trial(self):
+        bench = bench_cfg()
+        bench["protocol"]["crucible_telemetry"] = True
+        argv = harbor.build_run_command(ENTRY, model_cfg(), bench, JOBS_ROOT)
+        config, = [json.loads(arg[7:]) for arg in shlex.split(harbor.command_string(argv)) if arg.startswith("config=")]
+        header = config["model"]["model_kwargs"]["extra_headers"]["X-Client-Request-Id"]
+        self.assertEqual(header, harbor.crucible_trial_id(ENTRY))
+        self.assertNotEqual(header, harbor.crucible_trial_id(ENTRY | {"seed": "other"}))
+
     def test_missing_effort_refused(self):
         with self.assertRaises(harbor.BuilderError):
             harbor.build_run_command(ENTRY, model_cfg(sampling={}), bench_cfg(), JOBS_ROOT)

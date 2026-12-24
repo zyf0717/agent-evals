@@ -8,6 +8,7 @@ import urllib.request
 from . import config as config_mod
 
 USER_AGENT = "agent-evals/0.1 (+local)"
+GLIMMER_MODEL = "muse-glimmer-1.5-30b"
 
 
 def http_get_text(url, timeout=10):
@@ -68,6 +69,21 @@ def _gufo_cache(url, timeout):
     return counters
 
 
+def _glimmer_cache(url, timeout):
+    """Glimmer exposes its non-paged cache budget, but no pool counters."""
+    identity = http_get_json(url, timeout=timeout)
+    try:
+        model = identity["model"]
+        flags = identity["effective_runtime_flags"]
+        budget = flags["conversation_cache_mib"]
+        if (model["arch"] != "muse_glimmer" or model["id"] != GLIMMER_MODEL
+                or flags["paged_kv_pool"] is not False or type(budget) is not int or budget < 0):
+            raise ValueError("unexpected Glimmer cache configuration")
+        return {"kv_pool_supported": False, "conversation_cache_mib": budget}
+    except (TypeError, KeyError) as exc:
+        raise ValueError("invalid Crucible identity") from exc
+
+
 def build_receipt(model_cfg, timeout=10):
     """Probe /health, /v1/models, and cache counters, recording any errors."""
     root = api_base_to_root(model_cfg["base_url"])
@@ -80,7 +96,11 @@ def build_receipt(model_cfg, timeout=10):
         cache_source = "/v1/crucible/kv-pool"
         cache, cache_err = tolerant_get(f"{root}{cache_source}", timeout)
         pages = cache.get("pages") if isinstance(cache, dict) and cache.get("supported") else None
-        if cache_err is None and not isinstance(pages, dict):
+        if (model_cfg.get("model") == GLIMMER_MODEL
+                and isinstance(cache, dict) and cache.get("supported") is False):
+            cache_source = "/v1/identity"
+            cache, cache_err = tolerant_get(f"{root}{cache_source}", timeout, fetch=_glimmer_cache)
+        elif cache_err is None and not isinstance(pages, dict):
             cache_err = "Crucible KV pool counters unavailable"
     elif any(m.get("owned_by") == "gufo" for m in entries):
         settings, props_err = tolerant_get(f"{root}/props", timeout, fetch=_gufo_settings)
@@ -165,6 +185,8 @@ def check_receipt(receipt, expect_version=None):
 def check_recovery_receipt(live, original):
     """Check settings captured by both the original run and the recovery."""
     problems = check_receipt(live, health_version(original))
+    if original.get("cache_source") == "/v1/identity" and live.get("prompt_cache") != original["prompt_cache"]:
+        problems.append("live conversation cache differs from the original run")
     for field in ("resolved_model", "sampling_fingerprint"):
         if live.get(field) != original.get(field):
             problems.append(f"{field} differs from the original run")

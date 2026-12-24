@@ -176,6 +176,22 @@ class TestCrucibleReceipt(unittest.TestCase):
         receipt = self.probe({"supported": False})
         self.assertTrue(receipt["cache_error"])
 
+    def test_nonpaged_glimmer_cache_requires_identity(self):
+        model = "muse-glimmer-1.5-30b"
+        flags = {"conversation_cache_mib": 4096, "paged_kv_pool": False}
+        identity = {"model": {"arch": "muse_glimmer", "id": model}, "effective_runtime_flags": flags}
+        for value in (identity, {}, identity | {"model": {"arch": "other"}}):
+            with patch.object(receipts, "http_get_json", side_effect=[
+                {}, {"crucible_version": "0.57.0", "data": [{"id": model}]}, {"supported": False}, value,
+            ]):
+                receipt = receipts.build_receipt({"base_url": "http://host/v1", "model": model, "sampling": {}})
+            if value == identity:
+                self.assertEqual(receipts.check_receipt(receipt), [])
+                self.assertEqual(receipt["prompt_cache"], {"kv_pool_supported": False, "conversation_cache_mib": 4096})
+                self.assertTrue(receipts.check_recovery_receipt(receipt | {"prompt_cache": {}}, receipt))
+            else:
+                self.assertTrue(receipt["cache_error"])
+
     def test_wrong_model_on_shared_port(self):
         receipt = self.probe({"supported": True, "pages": {"total_pages": 2048}}, "other")
         self.assertIn("configured model is not served by the live endpoint",

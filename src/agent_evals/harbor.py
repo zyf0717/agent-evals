@@ -98,6 +98,11 @@ def mini_swe_setup(protocol):
     return ["--mounts", json.dumps([mount], separators=(",", ":")), *args]
 
 
+def crucible_trial_id(entry):
+    """Stable client ID for grouping Crucible journal events by trial."""
+    return "trial-" + hashlib.sha256(entry["seed"].encode()).hexdigest()[:24]
+
+
 def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
     """argv list for one (task, trial). The single harbor command path — the
     render CLI is the only caller that stringifies (join; whitespace-checked).
@@ -149,7 +154,10 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         sampling = model_cfg["sampling"]
         if "max_tokens" in sampling:
             agent_args += ["--ak", f"max_tokens={sampling['max_tokens']}"]
-        if kwargs := mini_swe_kwargs(sampling):
+        kwargs = mini_swe_kwargs(sampling)
+        if protocol.get("crucible_telemetry"):
+            kwargs["extra_headers"] = {"X-Client-Request-Id": crucible_trial_id(entry)}
+        if kwargs:
             # Harbor requires an explicit format to preserve base_url with a native config.
             config = json.dumps({"model": {"model_kwargs": kwargs}}, separators=(",", ":"))
             agent_args += ["--api-format", "openai_chat_completions", "--ak", f"config={config}"]

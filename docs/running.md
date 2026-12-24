@@ -367,6 +367,61 @@ duration over which the peak is measured.
 
 ### Capture inference telemetry
 
+Harbor saves agent trajectories. For native timings and host samples, run
+`capture-engine` on the Linux inference host alongside the wave. This is opt-in.
+The collector makes read-only requests and follows the engine's user journal
+where available. It can run independently of the connection to the runner.
+
+| Engine | Capture | Request timing in `metrics` |
+| --- | --- | --- |
+| Crucible | Identity, KV pool response, Prometheus, progress, turns and errors | Queue, restore, prefill, first token, decode and stalls |
+| Gufo | Properties, Prometheus, HTTP and cache events | Queue, restore and first token |
+| Basalt | JSON metrics with rolling request history | First token, deduplicated by server start and request ID |
+| Halogen | Cache, Prometheus and completion journal | Estimated inference windows from matched completions |
+| Strata | Existing `capture-strata` wrapper below | Native admissions and phase windows |
+
+For Crucible, set `protocol.crucible_telemetry` to `true` in the wave's bench
+config **before rendering** mini-swe-agent commands. Each trial sends an opaque
+`X-Client-Request-Id` derived from its manifest seed. Pair the server request ID
+with the systemd invocation ID across restarts. Glimmer reports its non-paged
+cache budget through identity. Pool occupancy and evictions remain unavailable.
+The client prompt duration includes waiting. Use native `prefill_s` for engine work.
+
+On the inference host, use a new directory per wave. Set `ENGINE` to
+`crucible`, `gufo`, `halogen` or `basalt` and `UNIT` to the serving user unit.
+Omit `--unit` for Basalt. Set `HTTP_ROOT` to the local endpoint without `/v1`.
+
+```bash
+stats="stats-$RUN"
+out="$HOME/.local/state/agent-evals/$RUN/telemetry"
+systemd-run --user --unit="$stats" --property=KillMode=mixed --property=UMask=0077 \
+  /usr/bin/python3 "$PWD/src/agent_evals/capture_engine.py" "$out" \
+  --engine "$ENGINE" --unit "$UNIT" --endpoint "$HTTP_ROOT"
+# Wait for the first sample before starting the wave.
+until test -s "$out/$ENGINE-samples.jsonl"
+do
+  systemctl --user is-active --quiet "$stats" || exit 1
+  sleep 1
+done
+head -1 "$out/$ENGINE-samples.jsonl"
+# After the wave finishes, flush the final snapshots.
+systemctl --user stop "$stats"
+```
+
+Copy the private `telemetry` directory into `runs/$RUN/` on the runner and run
+`uv run --locked agent-evals metrics "runs/$RUN"`. Samples include Linux memory
+pressure, available RAM, swap and available AMD GPU counters. Override
+`--device /sys/class/drm/card1/device` for a different card. Sampling runs
+every two seconds, or every 0.5 seconds for Halogen. Host samples cover all
+work on the server. Keep raw snapshots and journals out of published studies.
+
+Check `telemetry.metrics_errors` and request coverage before comparing runs.
+Native latencies use unique matches within the agent execution window by token
+counts, plus the trial header and decode duration on Crucible or prompt duration
+on Basalt. Keep host clocks synchronized. Ambiguous and missing matches are
+excluded. Unsupported durations are null. Halogen reports coverage under
+`inference` and still needs a separate slot log for exact occupancy.
+
 Capture Strata telemetry by wrapping the existing wave command. Run preparation
 must already have created the run directory.
 
@@ -377,9 +432,9 @@ uv run --locked agent-evals capture-strata --endpoint "$STRATA_HTTP_ROOT" "runs/
 
 Strata admission events provide queue wait percentiles. Joining request
 records to trial trajectories also provides p95 for requests after tool blocks
-under 250 ms. Both backends report token-weighted KV reuse.
+under 250 ms. The trajectory report includes token-weighted KV reuse.
 
-On Evo x2, export the Halogen journal as JSON Lines and specify the tag used by
+For older runs, export the Halogen journal as JSON Lines and specify the tag used by
 that run. For example, the Dec 9 run logged to `sg` and the Dec 6 run to
 `halogen-flash`. Constrain the export to the wave to minimize unrelated entries.
 
