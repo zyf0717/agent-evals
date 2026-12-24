@@ -51,6 +51,8 @@ def prepare(source, output, trials, confirmed, *, relay_image=None, workspace=No
         if argv is None or Path(argv[argv.index("-p") + 1]).name != entry["task_id"]:
             raise ValueError(f"{trial}: no matching rendered command")
 
+        if harbor.has_trial_output(jobs):
+            raise ValueError(f"{trial}: agent or verifier output already exists")
         result = harbor.find_result(jobs)
         if result is None:
             evidence = confirmed.get(trial)

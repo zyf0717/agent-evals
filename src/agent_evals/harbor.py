@@ -292,6 +292,11 @@ def pre_agent_failure(data):
                 and all(data.get(field, False) is None for field in phases))
 
 
+def has_trial_output(jobs):
+    """Agent or verifier artifacts contradict a reported pre-agent failure."""
+    return any(jobs.rglob("agent/*")) or any(jobs.rglob("verifier/*"))
+
+
 def _failed_policy_check(jobs, log):
     # Harbor 0.27 can fail while constructing the environment, before writing
     # any trial result. Require the job's pending state as well as the traceback.
@@ -302,7 +307,7 @@ def _failed_policy_check(jobs, log):
         if b"ValueError: The execution phase network policy differs" not in stream.read():
             return False
     files = list(jobs.glob("*/result.json"))
-    if len(files) != 1 or any(jobs.glob("*/*/result.json")) or any(jobs.glob("*/*/agent/*")):
+    if len(files) != 1 or any(jobs.glob("*/*/result.json")) or has_trial_output(jobs):
         return False
     job = json.loads(files[0].read_bytes())
     stats = job.get("stats") or {}
@@ -359,7 +364,7 @@ def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_rewar
             outcome.update(reward=reward, status="scored")
         else:
             outcome["failure_kind"] = "timeout" if returncode == 124 else _failure_kind(data)
-            if pre_agent_failure(data):
+            if pre_agent_failure(data) and not has_trial_output(Path(jobs_dir)):
                 outcome["pre_agent"] = True
     except (OSError, ResultAmbiguousError, json.JSONDecodeError, UnicodeDecodeError) as error:
         outcome.update(error=str(error), failure_kind="invalid_result")

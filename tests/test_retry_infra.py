@@ -97,6 +97,11 @@ class InfraRetryTests(unittest.TestCase):
         log.touch()
         with self.assertRaisesRegex(ValueError, "review the failure log"):
             retry_infra.prepare(self.source, self.output, ["first/t1"], {})
+        patch_path = self.source / "jobs/second/t1/job/trial/agent/model.patch"
+        patch_path.parent.mkdir(parents=True)
+        patch_path.touch()
+        with self.assertRaisesRegex(ValueError, "output already exists"):
+            retry_infra.prepare(self.source, self.output, [], {"second/t1": log})
         for phase in ({"agent_execution": {"started_at": "recorded"}},
                       {"verifier_result": {"rewards": {"reward": 0}}}):
             with self.subTest(phase=phase):

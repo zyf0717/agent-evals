@@ -41,6 +41,14 @@ def write_result(job, task, exception=None):
     }))
 
 
+def write_start_timeout(path):
+    path.write_text(json.dumps({
+        "task_name": "task", "finished_at": "done", "environment_setup": {"started_at": "t"},
+        "exception_info": {"exception_type": "EnvironmentStartTimeoutError"},
+        "agent_execution": None, "agent_result": None, "verifier": None, "verifier_result": None,
+    }))
+
+
 def recorded_tasks(root):
     return [json.loads(line)["task_id"]
             for line in (root / "attempts.jsonl").read_text().splitlines()]
@@ -90,6 +98,32 @@ class DockerWaveTests(unittest.TestCase):
                 self.assertEqual(row["failure_kind"], "egress_policy" if pending else "missing_result")
                 self.assertEqual("previous_attempt" in row, bool(pending))
 
+    def test_start_timeout_with_verifier_output_cannot_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            job = Path(directory)
+            (job / "verifier").mkdir()
+            (job / "verifier/output.json").write_text("{}")
+            write_start_timeout(job / "result.json")
+            self.assertFalse(run_wave.retryable_start(harbor.trial_outcome(job)))
+
+    def test_failed_retry_probe_stops_dispatch_and_records_original_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {"first": "image", "second": "image"})
+            self.egress.side_effect = [None, ValueError("egress probe failed")]
+            failure = dict(status="infra_error", reward=None, failure_kind="egress_policy", pre_agent=True)
+            with (
+                patch.object(run_wave, "prefetch_task_image"),
+                patch.object(run_wave, "launch_harbor", return_value=failure) as launch,
+                patch.object(run_wave.time, "sleep"),
+                self.assertRaisesRegex(RuntimeError, "egress probe failed"),
+            ):
+                run_wave.run(root)
+            launch.assert_called_once()
+            row = json.loads((root / "attempts.jsonl").read_text())
+            self.assertEqual(row["retry_blocked"], "egress probe failed")
+            self.assertFalse((root / "results.json").exists())
+
     def test_start_timeout_preserves_evidence_and_collects_retry(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -98,11 +132,7 @@ class DockerWaveTests(unittest.TestCase):
             def launch(argv, **kwargs):
                 path = root / "jobs/task/t1/result.json"
                 if not (root / "pre-agent").exists():
-                    path.write_text(json.dumps({
-                        "task_name": "task", "finished_at": "done", "environment_setup": {"started_at": "t"},
-                        "exception_info": {"exception_type": "EnvironmentStartTimeoutError"},
-                        "agent_execution": None, "agent_result": None, "verifier": None, "verifier_result": None,
-                    }))
+                    write_start_timeout(path)
                 else:
                     write_result(path.parent, "task")
                 return subprocess.CompletedProcess(argv, 0)
