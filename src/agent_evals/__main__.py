@@ -17,6 +17,7 @@ COMMANDS = {
     "publish-study": "export a sanitized benchmark study",
     "receipt": "capture endpoint settings",
     "render-commands": "render reviewable Harbor commands",
+    "replay": "stage, run and compare saved patches without inference",
     "retry-infra": "stage or run pre-agent infrastructure retries",
     "run-wave": "execute reviewed trial commands",
     "smoke": "check the model endpoint",

@@ -1,5 +1,23 @@
 # Wave and trial recovery
 
+## Automatic startup retries
+
+The wave runner records `failure_kind` on infrastructure errors and groups them
+under `infra_errors_by_kind` in the scorecard. Only two failures qualify for
+one automatic retry.
+
+- `docker_startup` requires a completed `EnvironmentStartTimeoutError` with
+  explicit evidence that agent execution and verification never started.
+- `egress_policy` requires Harbor's network-policy traceback, a single pending
+  job with no prior attempts, and no trial result or agent output.
+
+After two seconds the runner repeats the Docker egress probe. If it fails,
+the runner records `retry_blocked` and stops new dispatches. If it passes,
+the runner archives the original jobs, log and outcome under
+`pre-agent/<task>/t<n>/` and repeats the same command once. The journal
+links the first outcome as `previous_attempt`. Only the final attempt counts.
+Endpoint, relay and ambiguous failures stay unscored for review.
+
 ## Resume a stopped wave
 
 Stage the original `manifest.jsonl` and reviewed `run_commands.sh` in a fresh
@@ -54,6 +72,44 @@ when reporting scores.
 Generated recovery artifacts and local notification scripts live under the
 gitignored `runs/` directory. For an example of a container runtime outage
 and retry, see the [December Flipt incident](../records/hard51-20261206-flipt.md).
+
+## Replay saved patches
+
+Stage a fresh directory from a completed model wave. Review the generated
+commands and `inputs.json` before launching the verifier.
+
+```sh
+python3 scripts/replay.py prepare runs/replay --source-run runs/original
+python3 scripts/replay.py run runs/replay --concurrency 4
+python3 scripts/replay.py compare runs/replay
+```
+
+`prepare` and `compare` work offline. Use `--tasks-root PATH` with `prepare`
+if the pinned task checkout moved. The generated commands use the exact
+patch agent and carry over memory, verifier environment and timeout overrides.
+`run` checks commands and patch hashes before using the
+[wave runner](running.md#configure-replays-per-ubuntu-host). A zero-byte patch
+runs normally. A missing patch stays unscored without starting Harbor.
+
+To fill gaps after a retry, stage a new directory. Supply `--recovery-run`
+once per retry wave and `--previous-replay` to reuse accepted verifier results.
+
+```sh
+python3 scripts/replay.py prepare runs/combined --source-run runs/original \
+  --recovery-run runs/retry --previous-replay runs/replay
+python3 scripts/replay.py run runs/combined
+```
+
+Recovery entries must match the original manifest, including seed, and can
+only fill slots without a score or patch. When the source has a receipt,
+the resolved model and sampling fingerprint must match. Reuse checks the
+source run, trial, result path, patch hash and prior verifier evidence.
+
+`run` writes `comparison.json` automatically. Use `compare` to rebuild it
+from completed results. Both return status 2 if any replay remains unscored.
+The report tracks flips separately from missing scores. For tasks with
+`tests/config.json`, the required-test audit can be inconclusive without
+changing Harbor's recorded reward.
 
 ## Verify a recovered patch
 

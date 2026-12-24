@@ -184,6 +184,14 @@ class NotifyTelegramTests(unittest.TestCase):
         deliver.assert_called_once_with(expected)
         self.assertEqual(notify_telegram.preview(self.run, "C4", 4), expected)
 
+    def test_replay_reports_flips_by_trial_for_repeated_tasks(self):
+        rows = [{"task_id": "same", "trial": i, "reward": 0} for i in (1, 2)]
+        write_rows(self.run / "attempts.jsonl", rows)
+        inputs = {notify_telegram.attempt_key(row): {"source_reward": 1} for row in rows}
+        (self.run / "inputs.json").write_text(json.dumps(inputs))
+        message = notify_telegram.replay_message(self.run, "wave", 2)
+        self.assertIn("Pass → fail (2) · same t1, same t2", message)
+
     def test_automatic_observer_requires_local_settings_only(self):
         settings = self.run / ".local/state/agent-evals/telegram/default.json"
         settings.parent.mkdir(parents=True)

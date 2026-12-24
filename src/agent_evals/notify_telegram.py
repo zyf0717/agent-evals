@@ -52,10 +52,11 @@ def replay_message(run, label, total):
     inputs = read_json(run / "inputs.json")
     reviews = reviewed_attempts(run)
     rows = [apply_review(run, row, reviews) for row in read_jsonl(run / "attempts.jsonl")]
-    if (len(rows) != total or len({row["task_id"] for row in rows}) != total
+    if (len(rows) != total or len(inputs) != total
             or {attempt_key(row) for row in rows} != inputs.keys()):
         raise ValueError("expected one complete replay set matching inputs.json")
 
+    repeated = len({row["task_id"] for row in rows}) < total
     original, replay = Counter(), Counter()
     lost, gained, unscored = [], [], []
     for row in rows:
@@ -63,11 +64,14 @@ def replay_message(run, label, total):
         after = harbor.recorded_reward(row)
         original[before] += 1
         replay[after] += 1
+        name = task_name(row["task_id"])
+        if repeated:
+            name += f" t{row['trial']}"
         if before is None or after is None:
-            unscored.append(task_name(row["task_id"]))
+            unscored.append(name)
         elif before != after:
             changes = lost if before else gained
-            changes.append(task_name(row["task_id"]))
+            changes.append(name)
 
     lines = [label]
     for title, counts in (("In-run", original), ("Replay", replay)):

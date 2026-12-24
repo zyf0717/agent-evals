@@ -90,9 +90,11 @@ python3 scripts/run_wave.py "runs/$RUN" --concurrency 3
 ```
 
 Before starting a wave with pending jobs, the runner checks Harbor's Docker
-egress capability. A failed check leaves the wave unstarted. Parallel workers
-prepare one Docker image at a time within a wave. Harbor trials still run
-concurrently and share an image until its last trial finishes.
+egress capability. A failed check leaves the wave unstarted. Waves under the
+same Linux account serialize preflight checks, image inspections and prefetches
+through `~/.cache/agent-evals/docker-prepare.lock`. Harbor trials still run
+concurrently. See [startup retries](recovery.md#automatic-startup-retries)
+for failure handling after dispatch.
 
 After an infrastructure error, a model wave with work left to dispatch
 checks `/v1/models` at the original endpoint in `receipt.json`. It checks for
@@ -104,6 +106,9 @@ trials in `attempts.jsonl` and exits with status 2 without writing
 Waves without a recorded endpoint skip this check.
 
 ### Configure replays per Ubuntu host
+
+Use [the replay command](recovery.md#replay-saved-patches) to stage a wave,
+merge recovery results and compare scores without calling the model.
 
 Independent patch replays (`"agent": "recovery_agents:ExactReplayAgent"` in
 `run.json`) check each pending command's `patch_path` before budgeting memory
