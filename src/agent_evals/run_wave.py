@@ -343,7 +343,7 @@ def run_parallel(run_dir, plan, images, image_registry, concurrency, record, *, 
         raise recording_error
 
 
-def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, telegram=False):
+def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, telegram=True):
     if concurrency is not None and concurrency < 1:
         raise ValueError("concurrency must be at least 1")
     workspace = workspace or Path.cwd()

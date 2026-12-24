@@ -119,7 +119,7 @@ def preflight(output, *, relay_image=None):
     return live
 
 
-def run(output, plan, live, *, relay_image=None, workspace=None, telegram=False):
+def run(output, plan, live, *, relay_image=None, workspace=None, telegram=True):
     # Reserve the output once, including after a partial or interrupted run.
     (output / "jobs").mkdir()
     relay = model_relay.listen(live["base_url"]) if relay_image else nullcontext()
@@ -129,7 +129,7 @@ def run(output, plan, live, *, relay_image=None, workspace=None, telegram=False)
         return run_trials(output, plan, live, workspace=workspace, telegram=telegram)
 
 
-def run_trials(output, plan, live, *, workspace=None, telegram=False):
+def run_trials(output, plan, live, *, workspace=None, telegram=True):
     (output / "logs").mkdir()
     receipts.write_receipt(live, output / "receipt.json")
     outcomes = []

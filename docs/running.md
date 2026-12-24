@@ -397,8 +397,10 @@ aggregate, even when its score comparison is restricted to a shared task set.
 
 ## Telegram trial alerts
 
-`run-wave` and `retry-infra run` start a Telegram observer when a chat ID
-and bot token are configured. Pass `--no-telegram` to skip it for one run.
+`run-wave`, `retry-infra run` and `replay run` start a Telegram observer when a
+chat ID and bot token are configured. Pass `--no-telegram` to skip it for one
+run. Python calls to `run_wave.run()` and `retry_infra.run()` use the same
+default. Pass `telegram=False` to opt out.
 The runner checks only local settings. It never contacts Telegram at startup.
 
 Put `{"chat_id": 123456789}` with your chat ID in

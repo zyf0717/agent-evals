@@ -59,6 +59,7 @@ class DockerWaveTests(unittest.TestCase):
         temp = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch.object(run_wave, "DOCKER_LOCK", Path(temp) / "docker.lock"))
         self.egress = self.enterContext(patch.object(run_wave, "check_docker_egress"))
+        self.observer = self.enterContext(patch.object(run_wave.notify_telegram, "start_observer"))
 
     def test_failed_egress_check_leaves_wave_unstarted(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -313,23 +314,28 @@ class DockerWaveTests(unittest.TestCase):
                     with self.assertRaises(config.ConfigError):
                         config.replay_settings()
 
-    def test_cli_starts_one_observer_by_default_after_reserving_journal(self):
-        for args in ([], ["--no-telegram"]):
-            with self.subTest(args=args), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
+    def test_launchers_start_one_observer_by_default_after_reserving_journal(self):
+        def start(run):
+            self.assertTrue((run / "attempts.jsonl").is_file())
+            self.assertFalse((run / "results.json").exists())
+
+        self.observer.side_effect = start
+        for launcher, muted in (("cli", False), ("cli", True), ("python", False), ("python", True)):
+            with self.subTest(launcher=launcher, muted=muted), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
                 stage_wave(root, {"old": "registry/suite:old"})
                 write_result(root / "jobs/old/t1", "old")
-
-                def start(run):
-                    self.assertTrue((run / "attempts.jsonl").is_file())
-                    self.assertFalse((run / "results.json").exists())
-
-                with patch.object(run_wave.notify_telegram, "start_observer", side_effect=start) as observer:
+                self.observer.reset_mock()
+                if launcher == "cli":
+                    args = ["--no-telegram"] if muted else []
                     self.assertEqual(run_wave.main([str(root), *args]), 0)
-                if args:
-                    observer.assert_not_called()
                 else:
-                    observer.assert_called_once_with(root.resolve())
+                    kwargs = {"telegram": False} if muted else {}
+                    self.assertEqual(run_wave.run(root, **kwargs), 0)
+                if muted:
+                    self.observer.assert_not_called()
+                else:
+                    self.observer.assert_called_once_with(root)
 
     def test_prefetches_next_pending_trial_and_cleans_up_even_on_failure(self):
         with tempfile.TemporaryDirectory() as directory:

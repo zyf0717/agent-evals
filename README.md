@@ -81,7 +81,8 @@ uv run --locked agent-evals run-wave "runs/$RUN"
 ```
 
 If [Telegram alerts](docs/running.md#telegram-trial-alerts) are configured,
-the runner starts them automatically. Pass `--no-telegram` to skip them for one run.
+the CLI and Python runners start them automatically. To skip alerts for one
+run, pass `--no-telegram` on the CLI or `telegram=False` in Python.
 
 Use `python -m agent_evals --help` from an environment with the package installed.
 Existing `python3 scripts/...` commands and imports still work from the checkout.

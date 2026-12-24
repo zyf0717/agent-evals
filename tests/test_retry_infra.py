@@ -135,9 +135,13 @@ class InfraRetryTests(unittest.TestCase):
                               verifier_result={"rewards": {"reward": 1}})
             return subprocess.CompletedProcess(argv, 0)
 
-        with patch("scripts.retry_infra.subprocess.run", side_effect=launch) as process:
+        with (
+            patch("scripts.retry_infra.subprocess.run", side_effect=launch) as process,
+            patch.object(retry_infra.notify_telegram, "start_observer") as observer,
+        ):
             self.assertEqual(retry_infra.run(self.output, plan, self.receipt), 2)
             self.assertEqual(process.call_count, 2)
+            observer.assert_called_once_with(self.output)
         results = json.loads((self.output / "results.json").read_text())
         self.assertEqual([r["reward"] for r in results["trials"]], [None, 1])
         self.assertEqual(results["summary"]["n_infra_errors"], 1)
@@ -145,6 +149,12 @@ class InfraRetryTests(unittest.TestCase):
         self.assertEqual(len((self.output / "attempts.jsonl").read_text().splitlines()), 2)
         with self.assertRaises(FileExistsError):
             retry_infra.run(self.output, plan, self.receipt)
+
+    def test_python_retry_can_disable_telegram(self):
+        self.output.mkdir()
+        with patch.object(retry_infra.notify_telegram, "start_observer") as observer:
+            self.assertEqual(retry_infra.run(self.output, [], self.receipt, telegram=False), 0)
+        observer.assert_not_called()
 
     def test_cli_observer_launch_failure_only_warns(self):
         self.output.mkdir()
