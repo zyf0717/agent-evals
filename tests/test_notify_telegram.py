@@ -76,7 +76,7 @@ class NotifyTelegramTests(unittest.TestCase):
         failed = {**self.row, "reward": 0}
         actual = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
         self.assertEqual(actual.splitlines()[2], "❌ example · 1m 40s")
-        self.assertIn("Queue · 20.0s total (20% of wall) · p95 20.0s", actual)
+        self.assertIn("Queue · 20.0s (20% of wall) · p95 20.0s", actual)
         write_rows(self.run / "native-events.jsonl", events[:2])
         self.assertNotIn("Queue", notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1)))
 
@@ -92,7 +92,7 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertNotIn("Queue", ambiguous)
         write_rows(self.run / "native-events.jsonl", events[:3])
         matched = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
-        self.assertIn("Queue · 20.0s total (20% of wall) · p95 20.0s", matched)
+        self.assertIn("Queue · 20.0s (20% of wall) · p95 20.0s", matched)
 
     def test_wave_workers_and_serving_slots_are_separate_on_second_line(self):
         (self.run / "manifest.jsonl").touch()

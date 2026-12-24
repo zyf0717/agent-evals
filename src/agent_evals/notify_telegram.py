@@ -164,7 +164,7 @@ def message(run, label, total, row, counts):
                 seconds = sum(waits)
                 elapsed = f"{seconds:.1f}s" if seconds < 60 else duration(seconds)
                 share = f" ({seconds / wall:.0%} of wall)" if wall else ""
-                details.append(f"Queue · {elapsed} total{share} · p95 {latencies(waits)['p95']:.1f}s")
+                details.append(f"Queue · {elapsed}{share} · p95 {latencies(waits)['p95']:.1f}s")
     except (OSError, ValueError, KeyError) as error:
         print(f"Optional metrics unavailable for {attempt_key(row)} ({type(error).__name__}).",
               file=sys.stderr, flush=True)
