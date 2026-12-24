@@ -11,7 +11,8 @@ local results by default. Select **Show all models** to include Scale scores.
 <!-- cumulative:start -->
 | Model | Effort | Quantization | Runs | Passed / scored | Pass rate |
 | --- | --- | --- | ---: | ---: | ---: |
-| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 + Q4/Q5/Q6</details> | 3 | 122/153 | 79.74% |
+| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · 1 run · 43/51 (84.31%)<br>MXFP4 + Q4/Q5/Q6 · 3 runs · 122/153 (79.74%)</details> | 4 | 165/204 | 80.88% |
+| **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 2 | 88/102 | 86.27% |
 | **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 5 | 212/255 | 83.14% |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · 1 run · 31/51 (60.78%)<br>NVFP4 · 3 runs · 113/153 (73.86%)<br>UD-IQ4_XS · 16 runs · 564/816 (69.12%)</details> | 20 | 708/1020 | 69.41% |
 |  | xhigh | <details><summary>Q4</summary>NVFP4 · 1 run · 39/51 (76.47%)<br>UD-IQ4_XS · 4 runs · 171/204 (83.82%)</details> | 5 | 210/255 | 82.35% |
@@ -21,6 +22,10 @@ The [study index](benchmarks/swe-bench-pro-v2-hard51/) groups the original
 studies by model and links to their methods, trials and checksums.
 [Replay CSVs](benchmarks/swe-bench-pro-v2-hard51/replays/) compare original
 and independent verifier outcomes.
+
+Muse Glimmer 1.5 30B INT4 passed [43 and 45 tasks on Gufo](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-23-muse-glimmer-1.5-30b-gufo-c4/)
+at xhigh effort. Mistral 5 Nano MXFP4 passed [43 tasks on Basalt](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-23-mistral-5-nano-basalt-c4/)
+at high effort. Independent replays matched all 153 verdicts.
 
 Flash-Next passed [39/51 on Halogen 0.23.5](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
 and [43/51 on Halogen 0.23.11](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen3.8-flash-next-halogen-c4/)
