@@ -483,8 +483,17 @@ uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
 The second line shows the engine, serving slots and trial workers, for example
 `Basalt 0.11.0 · 1 slot · 4 workers`. Missing engine or slot details are omitted.
 Alerts also show the verdict, wall time, generated tokens, active decode speed
-and running score. They include queue time and p95 when Strata telemetry
-matches every recorded request for the trial.
+and running score. When local Strata, Crucible or Gufo telemetry uniquely
+matches every recorded request for the trial, alerts show total queue time,
+its share of wall time and p95.
+
+When workers outnumber slots, alerts always include a queue line. Without
+complete native timings, Basalt (including Basalt-Ada) and Strata show
+`Queue (est.)` with the number of requests covered. The estimate subtracts
+prefill and decode time from the interval between the last tool result and
+the next reply. It includes client and network overhead and skips the first
+request and intervals with missing or inconsistent timings. Other engines
+or trials without usable intervals show `Queue · unavailable`.
 
 For independent verification, run one source set at a time in separate run
 directories. A wave with `"agent": "recovery_agents:ExactReplayAgent"` in

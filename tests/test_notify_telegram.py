@@ -60,6 +60,33 @@ class NotifyTelegramTests(unittest.TestCase):
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, counts)
         self.assertEqual(actual.splitlines()[3], "Run total · 2 passed · 3 failed · 1 infra · 33.33%")
 
+    def test_estimate_excludes_tools_and_inference_and_shows_coverage(self):
+        (self.run / "run.json").write_text('{"engine":"Basalt 0.11.0","serving_slots":1}')
+        trajectory = self.run / "agent" / "mini-swe-agent.trajectory.json"
+        first = json.loads(trajectory.read_text())["messages"][0]
+        messages = [first]
+        for tool, reply in [(45, 61.75), (64, 90.75)]:
+            messages.append({"role": "tool", "extra": {"timestamp": tool}})
+            messages.append({"role": "assistant", "extra": {**first["extra"], "timestamp": reply}})
+        trajectory.write_text(json.dumps({"messages": messages}))
+        self.assertNotIn("Queue", notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1)))
+
+        (self.run / "wave.json").write_text('{"concurrency":4}')
+        actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
+        self.assertEqual(actual.splitlines()[-1], "Queue (est.) · 30.0s (30% of wall) · p95 20.0s · 2/3 requests")
+
+    def test_oversubscribed_gufo_uses_native_queue_or_reports_unavailable(self):
+        (self.run / "run.json").write_text('{"engine":"Gufo","serving_slots":1,"concurrency":4}')
+        actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
+        self.assertEqual(actual.splitlines()[-1], "Queue · unavailable")
+        directory = self.run / "telemetry"
+        directory.mkdir()
+        msg = ("event=completed prompt_tokens=80 cached_tokens=30 generated_tokens=1000 "
+               "ttft_ms=1550 queue_ms=1000 cache_restore_ms=2")
+        write_rows(directory / "gufo.jsonl", [{"MESSAGE": msg, "__REALTIME_TIMESTAMP": 42000000}])
+        actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
+        self.assertEqual(actual.splitlines()[-1], "Queue · 1.0s (1% of wall) · p95 1.0s")
+
     def test_concurrent_message_uses_only_matched_requests(self):
         native = {"id": "target", "engine_generated": 1000, "decode_ms": 6250,
                   "reused": 30, "prompt_read": 50, "prompt_ms": 500}
@@ -106,7 +133,9 @@ class NotifyTelegramTests(unittest.TestCase):
     def test_receipt_supplies_missing_engine_name_and_slots(self):
         (self.run / "run.json").write_text('{"engine": "0.1.79", "concurrency": 4}')
         (self.run / "receipt.json").write_text('{"health": {"service": "strata", "slots": 1}}')
-        self.assertEqual(notify_telegram.run_details(self.run), "Strata 0.1.79 · 1 slot · 4 workers")
+        actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
+        self.assertEqual(actual.splitlines()[1], "Strata 0.1.79 · 1 slot · 4 workers")
+        self.assertEqual(actual.splitlines()[-1], "Queue · unavailable")
 
     def test_applies_review_to_scorecard_when_observer_finishes(self):
         (self.run / "result.json").write_text(json.dumps({

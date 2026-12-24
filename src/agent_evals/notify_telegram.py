@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from contextlib import contextmanager
 import fcntl
 from http.client import HTTPException
+from itertools import pairwise
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,9 @@ from . import harbor
 from .aggregate_hard51 import rate, read_json, read_jsonl, time_window
 from .manifest import read_manifest
 from .metrics import response_records
-from .telemetry import latencies, match_strata_requests, optional_snapshot
+from .telemetry import (
+    engine_completions, latencies, match_strata_requests, matched_completions, optional_snapshot,
+)
 
 
 def attempt_key(row):
@@ -52,7 +55,7 @@ def worker_count(run, metadata):
     return optional_snapshot(run, "wave.json").get("concurrency", metadata.get("concurrency", 1))
 
 
-def run_details(run):
+def run_config(run):
     metadata = optional_snapshot(run, "run.json")
     receipt = optional_snapshot(run, "receipt.json")
     health = receipt.get("health") or {}
@@ -63,6 +66,10 @@ def run_details(run):
     # Older Strata runs recorded only the version in run.json.
     if service and engine[0].isdigit():
         engine = f"{service} {engine}"
+    return engine, slots, workers
+
+
+def run_details(engine, slots, workers):
     parts = [engine] if engine else []
     if slots is not None:
         parts.append(f"{slots} slot{'s' if slots != 1 else ''}")
@@ -119,10 +126,20 @@ def task_metrics(run, row):
     return window, time_window(result.get("agent_execution")), list(response_records(path))
 
 
-def queue_waits(run, trial, execution, responses):
+def queue_waits(run, trial, execution, responses, engine):
+    if not execution or not responses:
+        return []
+    records = ((trial, execution, *record) for record in responses)
+    directory = run / "telemetry"
+    if engine in ("crucible", "gufo") and (directory / f"{engine}.jsonl").is_file():
+        candidates = engine_completions(directory, engine, {})
+        matched = matched_completions(run, records, engine, candidates)
+        waits = [row["queue_s"] for row in matched if row.get("queue_s") is not None]
+        return waits if len(waits) == len(responses) else []
+
     request_path = run / "native-requests.jsonl"
     event_path = run / "native-events.jsonl"
-    if not execution or not responses or not (request_path.is_file() and event_path.is_file()):
+    if not (request_path.is_file() and event_path.is_file()):
         return []
     # Restrict the join to this trial's agent lifetime. A native record can
     # describe the other worker's request even when its timestamp overlaps.
@@ -130,14 +147,37 @@ def queue_waits(run, trial, execution, responses):
     for row in read_jsonl(event_path):
         if execution[0] <= row["at"] <= execution[1]:
             events[row["request_id"]][row["event"]] = row["at"]
-    records = (row for row in read_jsonl(request_path) if row["id"] in events)
-    matches = match_strata_requests(
-        ((trial, execution, response, observed_at, tool_seconds)
-         for response, observed_at, tool_seconds in responses),
-        records, events,
-    )
+    requests = (row for row in read_jsonl(request_path) if row["id"] in events)
+    matches = match_strata_requests(records, requests, events)
     waits = [wait for _, _, wait in matches]
     return waits if len(waits) == len(responses) else []
+
+
+def estimated_waits(responses):
+    """Time from the last tool result to the next reply, less prefill and decode."""
+    waits = []
+    for (_, previous, _), (response, observed, tool) in pairwise(responses):
+        if previous is None or observed is None or tool is None or tool < 0:
+            continue
+        timing = response["timings"]
+        if timing.get("prompt_ms") is None:
+            continue
+        work = (timing["prompt_ms"] + timing["predicted_ms"]) / 1000
+        wait = observed - previous - tool - work
+        if wait >= 0:
+            waits.append(wait)
+    return waits
+
+
+def queue_summary(waits, wall, *, estimated_requests=None):
+    seconds = sum(waits)
+    elapsed = f"{seconds:.1f}s" if seconds < 60 else duration(seconds)
+    share = f" ({seconds / wall:.0%} of wall)" if wall else ""
+    label = "Queue (est.)" if estimated_requests else "Queue"
+    text = f"{label} · {elapsed}{share} · p95 {latencies(waits)['p95']:.1f}s"
+    if estimated_requests:
+        text += f" · {len(waits)}/{estimated_requests} requests"
+    return text
 
 
 def message(run, label, total, row, counts):
@@ -147,6 +187,9 @@ def message(run, label, total, row, counts):
     wall = row.get("elapsed_s")
     completed = counts.total()
     title = f"{label} · {completed}/{total}"
+    engine, slots, workers = run_config(run)
+    oversubscribed = slots is not None and workers > slots
+    queue = "Queue · unavailable" if oversubscribed else None
     details = []
     try:
         window, execution, responses = task_metrics(run, row)
@@ -159,16 +202,20 @@ def message(run, label, total, row, counts):
             tokens = f"{generated / 1000:.1f}k" if generated >= 1000 else str(generated)
             text = f"Output · {tokens} generated"
             details.append(f"{text} · {speed:.0f} tok/s decode" if speed is not None else text)
-            waits = queue_waits(run, attempt_key(row), execution, responses)
+            service = engine.lower().partition(" ")[0]
+            waits = queue_waits(run, attempt_key(row), execution, responses, service)
             if waits:
-                seconds = sum(waits)
-                elapsed = f"{seconds:.1f}s" if seconds < 60 else duration(seconds)
-                share = f" ({seconds / wall:.0%} of wall)" if wall else ""
-                details.append(f"Queue · {elapsed}{share} · p95 {latencies(waits)['p95']:.1f}s")
+                queue = queue_summary(waits, wall)
+            elif oversubscribed and service in ("basalt", "basalt-ada", "strata"):
+                # Only estimate on engines whose prompt clock excludes queuing.
+                if waits := estimated_waits(responses):
+                    queue = queue_summary(waits, wall, estimated_requests=len(responses))
     except (OSError, ValueError, KeyError) as error:
         print(f"Optional metrics unavailable for {attempt_key(row)} ({type(error).__name__}).",
               file=sys.stderr, flush=True)
 
+    if queue:
+        details.append(queue)
     line = f"{icon} {task}"
     if row["trial"] != 1:
         line += f" t{row['trial']}"
@@ -180,7 +227,7 @@ def message(run, label, total, row, counts):
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
     pass_percent = f"{100 * counts['passed'] / completed:.2f}".rstrip("0").rstrip(".")
-    return "\n".join((title, run_details(run), line, f"{totals} · {pass_percent}%", *details))
+    return "\n".join((title, run_details(engine, slots, workers), line, f"{totals} · {pass_percent}%", *details))
 
 
 def reviewed_attempts(run):
@@ -356,7 +403,7 @@ def watch(run, state, label, total, deliver, active=None):
         if replay:
             return
         if not saved.get("early_exit") or offset != saved["offset"]:
-            deliver(f"{label} · RUN ENDED EARLY\n{run_details(run)}\n{count}/{total} attempts recorded.")
+            deliver(f"{label} · RUN ENDED EARLY\n{run_details(*run_config(run))}\n{count}/{total} attempts recorded.")
             checkpoint(state, offset, early_exit=True)
 
     while not journal.is_file():
