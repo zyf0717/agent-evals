@@ -51,14 +51,14 @@ class NotifyTelegramTests(unittest.TestCase):
             "HARD-51 · 1/51",
             "Basalt 0.11.0 · 1 slot · 1 worker",
             "✅ example · 1m 40s",
-            "Output · 1.0k generated · 160 tok/s decode",
             "Run total · 1 passed · 0 failed · 100%",
+            "Output · 1.0k generated · 160 tok/s decode",
         )))
 
     def test_pass_percentage_uses_all_completed_attempts(self):
         counts = Counter(passed=2, failed=3, infra=1)
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, counts)
-        self.assertEqual(actual.splitlines()[-1], "Run total · 2 passed · 3 failed · 1 infra · 33.33%")
+        self.assertEqual(actual.splitlines()[3], "Run total · 2 passed · 3 failed · 1 infra · 33.33%")
 
     def test_concurrent_message_uses_only_matched_requests(self):
         native = {"id": "target", "engine_generated": 1000, "decode_ms": 6250,
@@ -76,7 +76,7 @@ class NotifyTelegramTests(unittest.TestCase):
         failed = {**self.row, "reward": 0}
         actual = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
         self.assertEqual(actual.splitlines()[2], "❌ example · 1m 40s")
-        self.assertIn("Queue · 20.0s (20% of wall) · p95 20.0s", actual)
+        self.assertEqual(actual.splitlines()[-1], "Queue · 20.0s (20% of wall) · p95 20.0s")
         write_rows(self.run / "native-events.jsonl", events[:2])
         self.assertNotIn("Queue", notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1)))
 

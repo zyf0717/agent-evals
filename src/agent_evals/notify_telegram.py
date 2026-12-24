@@ -180,7 +180,7 @@ def message(run, label, total, row, counts):
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
     pass_percent = f"{100 * counts['passed'] / completed:.2f}".rstrip("0").rstrip(".")
-    return "\n".join((title, run_details(run), line, *details, f"{totals} · {pass_percent}%"))
+    return "\n".join((title, run_details(run), line, f"{totals} · {pass_percent}%", *details))
 
 
 def reviewed_attempts(run):
