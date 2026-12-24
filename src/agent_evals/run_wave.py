@@ -12,6 +12,7 @@ from heapq import nlargest
 from itertools import accumulate
 import json
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -22,7 +23,6 @@ from urllib.parse import urlsplit
 
 from . import harbor, manifest, notify_telegram, receipts
 from .config import ConfigError, REPLAY_DEFAULTS, replay_settings
-from .retry_infra import check_docker_egress
 from .telemetry import optional_snapshot
 
 
@@ -104,6 +104,34 @@ def replay_concurrency(memory_limits, available_mib, settings=REPLAY_DEFAULTS):
     return max(1, sum(peak <= budget for peak in peaks))
 
 
+DOCKER_LOCK = Path.home() / ".cache/agent-evals/docker-prepare.lock"
+
+
+@contextmanager
+def docker_preparation():
+    """Coordinate local waves even when they use different run directories."""
+    DOCKER_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with DOCKER_LOCK.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield lock
+
+
+def check_docker_egress():
+    harbor_path = shutil.which("harbor")
+    if harbor_path is None:
+        raise ValueError("Harbor 0.27 is required on PATH")
+    harbor_python = Path(harbor_path).resolve().with_name("python")
+    probe = (
+        "from harbor.environments.docker.docker import DockerEnvironment; "
+        "raise SystemExit(not DockerEnvironment._egress_control_kernel_support())"
+    )
+    with docker_preparation():
+        completed = subprocess.run([harbor_python, "-c", probe], timeout=40)
+    if completed.returncode:
+        raise ValueError("docker: Harbor egress capability probe failed")
+    print("docker: Harbor egress capability probe passed")
+
+
 PULL_WITH_RETRIES = r"""
 if [ -n "${2:-}" ] && docker image pull --quiet -- "$2"; then
     docker image tag -- "$2" "$1"
@@ -125,7 +153,9 @@ exit 1
 @contextmanager
 def prefetch_task_image(image, image_registry=None):
     pull = None
-    try:
+    # The asynchronous pull inherits the lock. Closing our descriptor before
+    # yield releases it as soon as the pull exits, even during a long trial.
+    with docker_preparation() as lock:
         cached = subprocess.run(
             ["docker", "image", "inspect", "--", image],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -136,11 +166,8 @@ def prefetch_task_image(image, image_registry=None):
             pull = subprocess.Popen(
                 ["timeout", "--kill-after=10s", "30m",
                  "sh", "-c", PULL_WITH_RETRIES, "prefetch", image, cache_image],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, pass_fds=(lock.fileno(),),
             )
-    except OSError as error:
-        print(f"Could not prefetch Docker task image {image}: {error}",
-              file=sys.stderr, flush=True)
 
     try:
         yield
@@ -201,7 +228,7 @@ def run_serial(run_dir, plan, images, image_registry, record, *, workspace=None)
     first_image = next(upcoming, None)
     seen = set()
     with ExitStack() as prefetch:
-        if image_registry and first_image is not None:
+        if first_image is not None:
             prefetch.enter_context(prefetch_task_image(first_image, image_registry))
 
         def prepare(current_image):

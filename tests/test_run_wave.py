@@ -48,6 +48,8 @@ def recorded_tasks(root):
 
 class DockerWaveTests(unittest.TestCase):
     def setUp(self):
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(run_wave, "DOCKER_LOCK", Path(temp) / "docker.lock"))
         self.egress = self.enterContext(patch.object(run_wave, "check_docker_egress"))
 
     def test_failed_egress_check_leaves_wave_unstarted(self):
@@ -77,6 +79,7 @@ class DockerWaveTests(unittest.TestCase):
 
             with (
                 patch.object(run_wave, "remove_task_image") as cleanup,
+                patch.object(run_wave, "prefetch_task_image"),
                 patch.object(subprocess, "run", side_effect=simulate) as launch,
             ):
                 self.assertEqual(run_wave.run(root, workspace=root), 2)
@@ -135,6 +138,7 @@ class DockerWaveTests(unittest.TestCase):
 
             with (
                 patch.object(run_wave, "run_trial", side_effect=failed),
+                patch.object(run_wave, "prefetch_task_image"),
                 patch.object(run_wave, "remove_task_image"),
                 patch.object(run_wave.receipts, "http_get_json", side_effect=[
                     {"data": [{"id": "other"}]}, {"data": [{"id": "original"}]},
@@ -251,7 +255,7 @@ class DockerWaveTests(unittest.TestCase):
                     action, image = argv[2], argv[-1]
                     events.append((action, image))
                     if action == "inspect":
-                        return subprocess.CompletedProcess(argv, 1)
+                        return subprocess.CompletedProcess(argv, int(image.endswith(":third")))
                     rows = (root / "attempts.jsonl").read_text().splitlines()
                     self.assertEqual(json.loads(rows[-1])["task_id"], image.split(":")[1])
                     return subprocess.CompletedProcess(argv, 0, "", "")
@@ -278,6 +282,7 @@ class DockerWaveTests(unittest.TestCase):
             ):
                 self.assertEqual(run_wave.run(root), 2)
             self.assertEqual(events, [
+                ("inspect", "registry/suite:first"),
                 ("inspect", "registry/suite:third"), ("pull", "registry/suite:third"),
                 "first", ("rm", "registry/suite:first"), "wait for pull",
                 "third", ("rm", "registry/suite:third"),
@@ -461,6 +466,24 @@ class DockerWaveTests(unittest.TestCase):
                     self.assertEqual(attempts.read_text().splitlines(), [
                         "image pull --quiet -- registry/suite:next",
                     ] * expected_attempts)
+
+    def test_prefetch_child_holds_shared_lock_only_until_pull_exits(self):
+        root = run_wave.DOCKER_LOCK.parent
+        gate = root / "gate"
+        os.mkfifo(gate)
+        writer = os.open(gate, os.O_RDWR)
+        self.addCleanup(os.close, writer)
+        docker = root / "docker"
+        docker.write_text('#!/bin/sh\n[ "$2" = pull ] || exit 1\nread ok < "$GATE"\n')
+        docker.chmod(0o755)
+        with patch.dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", GATE=str(gate)):
+            with run_wave.prefetch_task_image("image"):
+                with run_wave.DOCKER_LOCK.open() as other:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.write(writer, b"done\n")
+            with run_wave.DOCKER_LOCK.open() as other:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_interrupted_trial_stops_pending_prefetch(self):
         pull = Mock(poll=Mock(return_value=None))

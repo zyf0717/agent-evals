@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-from . import harbor, manifest, model_relay, notify_telegram, receipts
+from . import harbor, manifest, model_relay, notify_telegram, receipts, run_wave
 
 
 def read_json(path):
@@ -95,21 +95,6 @@ def prepare(source, output, trials, confirmed, *, relay_image=None, workspace=No
     print(f"Prepared {len(plan)} retries. Review {output / 'plan.json'}")
 
 
-def check_docker_egress():
-    harbor_path = shutil.which("harbor")
-    if harbor_path is None:
-        raise ValueError("Harbor 0.27 is required on PATH")
-    harbor_python = Path(harbor_path).resolve().with_name("python")
-    probe = (
-        "from harbor.environments.docker.docker import DockerEnvironment; "
-        "raise SystemExit(not DockerEnvironment._egress_control_kernel_support())"
-    )
-    completed = subprocess.run([harbor_python, "-c", probe], timeout=40)
-    if completed.returncode:
-        raise ValueError("docker: Harbor egress capability probe failed")
-    print("docker: Harbor egress capability probe passed")
-
-
 def preflight(output, *, relay_image=None):
     original = read_json(output / "original-receipt.json")
     live = receipts.build_receipt({
@@ -120,7 +105,7 @@ def preflight(output, *, relay_image=None):
     if problems := receipts.check_recovery_receipt(live, original):
         raise ValueError(", ".join(problems))
 
-    check_docker_egress()
+    run_wave.check_docker_egress()
     if relay_image:
         model_relay.upstream(live["base_url"])
         if not shutil.which("socat"):
