@@ -1,0 +1,54 @@
+{
+  "article": "https://github.com/jesdga95/basalt/releases/tag/v0.11.0",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-24-mistral-5-nano-basalt-c4",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/blob/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt",
+    "context_tokens": 262144,
+    "hardware": "24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",
+    "kv_cache": "INT8",
+    "name": "Mistral 5 Nano",
+    "quantization": "MXFP4"
+  },
+  "notes": [
+    "Four workers shared one inference slot on Basalt 0.11.0 (build `14a54d7236`). The endpoint reported MXFP4 and the filename of the [published pack](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/blob/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt). The local pack checksum was unavailable.",
+    "This run repeated the [23 December configuration](../2026-12-23-mistral-5-nano-basalt-c4/) with new seeds. Basalt used a 262,144-token context, INT8 KV and a 32 GiB conversation cache. The initial receipt reported four parked conversations across four cache slots.",
+    "The [three Crucible runs](../2026-12-21-mistral-5-nano-crucible-c4/) used mixed precision, a larger context and different inference settings. The cumulative Q4 result pools scored trials across both deployments.",
+    "Docker ran mini-swe-agent from an offline bundle with dependency lock SHA-256 `b8fdd936cf268987b34bdd34cd0af987d7396776c5f92cfe2285b94e7e4fa962`. Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application of each setting was not independently verified.",
+    "Each saved patch ran through the pinned verifier in a fresh container. All replay verdicts matched the original scores. The required-test audit checks report completeness separately. Incomplete reports occurred only on verifier failures, which count as failures.",
+    "The Recovered column includes every scored replay. Trial timing and result hashes come from the selected agent attempts. Verdict hashes identify the replay results. Dates use UTC.",
+    "[Original and replay outcomes, audit status and evidence hashes](../../replays/2026-12-24-mistral-5-nano-basalt-c4.csv) \u00b7 SHA-256 `57dd8efaf284e914e2f957a8b5c8ac8cb3a4c046ba84ac1ea78c4c5d44d12de0`."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "32 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-24-high-offline-c4-r1",
+      "concurrency": 4,
+      "date": "2026-12-24",
+      "engine": "Basalt 0.11.0",
+      "group": "high",
+      "harness_sha": "4010f41b7b8f8879da63f3cece4c9aa817f2e3fd",
+      "id": "2026-12-24-high-offline-c4-r1",
+      "notes": [
+        "Three of the nine failures had incomplete required-test reports."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.005,
+        "reasoning_effort": "high",
+        "temperature": 1.0,
+        "top_k": 0,
+        "top_p": 1.0
+      },
+      "speculation": "MTP (spec 4) and lookup (3)",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (4010f41b7b8f8879da63f3cece4c9aa817f2e3fd)"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Mistral 5 Nano at high effort on Basalt with four workers (24 December 2026)"
+}
