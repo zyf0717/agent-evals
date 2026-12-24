@@ -48,6 +48,28 @@ def is_replay(run):
     return optional_snapshot(run, "run.json").get("agent") == "recovery_agents:ExactReplayAgent"
 
 
+def worker_count(run, metadata):
+    return optional_snapshot(run, "wave.json").get("concurrency", metadata.get("concurrency", 1))
+
+
+def run_details(run):
+    metadata = optional_snapshot(run, "run.json")
+    receipt = optional_snapshot(run, "receipt.json")
+    health = receipt.get("health") or {}
+    workers = worker_count(run, metadata)
+    slots = metadata.get("serving_slots") or health.get("sessions") or health.get("slots")
+    service = "Crucible" if receipt.get("crucible_version") else (health.get("service") or "").capitalize()
+    engine = metadata.get("engine") or service
+    # Older Strata runs recorded only the version in run.json.
+    if service and engine[0].isdigit():
+        engine = f"{service} {engine}"
+    parts = [engine] if engine else []
+    if slots is not None:
+        parts.append(f"{slots} slot{'s' if slots != 1 else ''}")
+    parts.append(f"{workers} worker{'s' if workers != 1 else ''}")
+    return " · ".join(parts)
+
+
 def replay_message(run, label, total):
     inputs = read_json(run / "inputs.json")
     reviews = reviewed_attempts(run)
@@ -73,7 +95,8 @@ def replay_message(run, label, total):
             changes = lost if before else gained
             changes.append(name)
 
-    lines = [label]
+    workers = worker_count(run, optional_snapshot(run, "run.json"))
+    lines = [f"{label} · {workers} workers" if workers > 1 else label]
     for title, counts in (("In-run", original), ("Replay", replay)):
         line = f"{title} · {counts[1]}/{total} passed · {counts[0]} failed"
         if counts[None]:
@@ -157,7 +180,7 @@ def message(run, label, total, row, counts):
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
     pass_percent = f"{100 * counts['passed'] / completed:.2f}".rstrip("0").rstrip(".")
-    return "\n".join((title, line, *details, f"{totals} · {pass_percent}%"))
+    return "\n".join((title, run_details(run), line, *details, f"{totals} · {pass_percent}%"))
 
 
 def reviewed_attempts(run):
@@ -206,10 +229,6 @@ def identity(run, label):
         effort = metadata.get("reasoning_effort") or metadata.get("effort")
         model = " ".join(part for part in (drafting, effort) if part)
         label = f"{name} · {model}" if model else name
-    wave = optional_snapshot(run, "wave.json")
-    workers = wave.get("concurrency", metadata.get("concurrency", 1))
-    if workers > 1:
-        label += f" · {workers} workers"
     return label, total, metadata.get("unit")
 
 
@@ -337,7 +356,7 @@ def watch(run, state, label, total, deliver, active=None):
         if replay:
             return
         if not saved.get("early_exit") or offset != saved["offset"]:
-            deliver(f"{label} · RUN ENDED EARLY\n{count}/{total} attempts recorded.")
+            deliver(f"{label} · RUN ENDED EARLY\n{run_details(run)}\n{count}/{total} attempts recorded.")
             checkpoint(state, offset, early_exit=True)
 
     while not journal.is_file():

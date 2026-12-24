@@ -480,10 +480,11 @@ and needs no credentials.
 uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
 ```
 
-Alerts show the verdict, wall time, generated tokens, active decode speed, and
-running score. Concurrent alerts show the worker count. They include queue
-time and p95 when Strata telemetry matches every recorded request for the
-trial.
+The second line shows the engine, serving slots and trial workers, for example
+`Basalt 0.11.0 · 1 slot · 4 workers`. Missing engine or slot details are omitted.
+Alerts also show the verdict, wall time, generated tokens, active decode speed
+and running score. They include queue time and p95 when Strata telemetry
+matches every recorded request for the trial.
 
 For independent verification, run one source set at a time in separate run
 directories. A wave with `"agent": "recovery_agents:ExactReplayAgent"` in

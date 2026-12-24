@@ -45,9 +45,11 @@ class NotifyTelegramTests(unittest.TestCase):
         ]}))
 
     def test_serial_message_uses_trajectory_without_native_capture(self):
+        (self.run / "run.json").write_text('{"engine": "Basalt 0.11.0", "serving_slots": 1}')
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
         self.assertEqual(actual, "\n".join((
             "HARD-51 · 1/51",
+            "Basalt 0.11.0 · 1 slot · 1 worker",
             "✅ example · 1m 40s",
             "Output · 1.0k generated · 160 tok/s decode",
             "Run total · 1 passed · 0 failed · 100%",
@@ -73,7 +75,7 @@ class NotifyTelegramTests(unittest.TestCase):
         write_rows(self.run / "native-events.jsonl", events)
         failed = {**self.row, "reward": 0}
         actual = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
-        self.assertEqual(actual.splitlines()[1], "❌ example · 1m 40s")
+        self.assertEqual(actual.splitlines()[2], "❌ example · 1m 40s")
         self.assertIn("Queue · 20.0s total (20% of wall) · p95 20.0s", actual)
         write_rows(self.run / "native-events.jsonl", events[:2])
         self.assertNotIn("Queue", notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1)))
@@ -92,12 +94,19 @@ class NotifyTelegramTests(unittest.TestCase):
         matched = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
         self.assertIn("Queue · 20.0s total (20% of wall) · p95 20.0s", matched)
 
-    def test_concurrent_wave_adds_workers_to_label(self):
+    def test_wave_workers_and_serving_slots_are_separate_on_second_line(self):
         (self.run / "manifest.jsonl").touch()
-        (self.run / "run.json").write_text('{"concurrency": 1}')
-        self.assertEqual(notify_telegram.identity(self.run, "HARD-51")[0], "HARD-51")
+        (self.run / "run.json").write_text('{"concurrency": 1, "engine": "Crucible 0.57.0", "serving_slots": 4}')
         (self.run / "wave.json").write_text('{"concurrency": 2}')
-        self.assertEqual(notify_telegram.identity(self.run, "HARD-51")[0], "HARD-51 · 2 workers")
+        write_rows(self.run / "attempts.jsonl", [self.row])
+        label, _, _ = notify_telegram.identity(self.run, "HARD-51")
+        actual = notify_telegram.preview(self.run, label, 51)
+        self.assertEqual(actual.splitlines()[:2], ["HARD-51 · 1/51", "Crucible 0.57.0 · 4 slots · 2 workers"])
+
+    def test_receipt_supplies_missing_engine_name_and_slots(self):
+        (self.run / "run.json").write_text('{"engine": "0.1.79", "concurrency": 4}')
+        (self.run / "receipt.json").write_text('{"health": {"service": "strata", "slots": 1}}')
+        self.assertEqual(notify_telegram.run_details(self.run), "Strata 0.1.79 · 1 slot · 4 workers")
 
     def test_applies_review_to_scorecard_when_observer_finishes(self):
         (self.run / "result.json").write_text(json.dumps({
@@ -153,7 +162,7 @@ class NotifyTelegramTests(unittest.TestCase):
         deliver = Mock()
         for _ in range(2):
             notify_telegram.watch(self.run, state, "HARD-51", 3, deliver, active=lambda: False)
-        deliver.assert_called_once_with("HARD-51 · RUN ENDED EARLY\n0/3 attempts recorded.")
+        deliver.assert_called_once_with("HARD-51 · RUN ENDED EARLY\n1 worker\n0/3 attempts recorded.")
 
     def test_replay_sends_one_comparison_after_all_tasks_and_resumes_without_duplicates(self):
         (self.run / "run.json").write_text('{"agent":"recovery_agents:ExactReplayAgent"}')
