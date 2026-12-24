@@ -6,9 +6,10 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from threading import Event
+from threading import Barrier, Event
+import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import _bootstrap  # noqa: F401
 
@@ -46,6 +47,104 @@ def recorded_tasks(root):
 
 
 class DockerWaveTests(unittest.TestCase):
+    def setUp(self):
+        self.egress = self.enterContext(patch.object(run_wave, "check_docker_egress"))
+
+    def test_failed_egress_check_leaves_wave_unstarted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {"task": "image"})
+            self.egress.side_effect = ValueError("egress probe failed")
+            with self.assertRaisesRegex(ValueError, "egress probe failed"):
+                run_wave.run(root)
+            self.assertFalse((root / "attempts.jsonl").exists())
+            self.assertFalse((root / "jobs").exists())
+
+    def test_replay_skips_only_missing_patch_before_docker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {"empty": "image", "missing": "unused"})
+            (root / "run.json").write_text('{"agent":"recovery_agents:ExactReplayAgent"}')
+            (root / "empty.patch").touch()
+            commands = root / "run_commands.sh"
+            lines = [f"{line} -a recovery_agents:ExactReplayAgent --ak patch_path={name}.patch"
+                     for name, line in zip(("empty", "missing"), commands.read_text().splitlines())]
+            commands.write_text("\n".join(lines))
+
+            def simulate(argv, **kwargs):
+                write_result(Path(argv[argv.index("--jobs-dir") + 1]), "empty")
+                return subprocess.CompletedProcess(argv, 0)
+
+            with (
+                patch.object(run_wave, "remove_task_image") as cleanup,
+                patch.object(subprocess, "run", side_effect=simulate) as launch,
+            ):
+                self.assertEqual(run_wave.run(root, workspace=root), 2)
+            launch.assert_called_once()
+            cleanup.assert_called_once_with("image")
+            self.assertFalse((root / "jobs/missing").exists())
+            self.assertEqual(recorded_tasks(root), ["empty", "missing"])
+            results = json.loads((root / "results.json").read_text())
+            self.assertEqual(results["summary"]["n_scored"], 1)
+            self.assertEqual(results["trials"][1]["error"], "missing source patch")
+            self.assertIsNone(results["trials"][1]["reward"])
+
+    def test_model_outage_drains_active_trials_and_leaves_rest_pending(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {task: task for task in ("first", "second", "third")})
+            (root / "receipt.json").write_text('{"base_url":"http://127.0.0.1:1234/v1"}')
+            started, checked = Event(), Event()
+
+            def launch(run, index, total, entry, *args, **kwargs):
+                if index == 1:
+                    self.assertTrue(started.wait(5))
+                    return {**entry, "status": "infra_error", "reward": None, "exception": "RuntimeError"}
+                self.assertEqual(index, 2)
+                started.set()
+                self.assertTrue(checked.wait(5))
+                return {**entry, "status": "scored", "reward": 1}
+
+            def unavailable(url, timeout):
+                checked.set()
+                raise TimeoutError("unreachable")
+
+            with (
+                patch.object(run_wave, "run_trial", side_effect=launch),
+                patch.object(run_wave, "remove_task_image"),
+                patch.object(run_wave.receipts, "http_get_json", side_effect=unavailable) as probe,
+                patch.object(run_wave.time, "sleep") as backoff,
+                self.assertRaisesRegex(RuntimeError, "model endpoint unavailable"),
+            ):
+                run_wave.run(root, concurrency=2)
+            self.assertEqual(probe.call_args_list, [call("http://127.0.0.1:1234/v1/models", timeout=5)] * 4)
+            self.assertEqual(backoff.call_args_list, [call(1), call(2), call(4)])
+            self.assertEqual(recorded_tasks(root), ["first", "second"])
+            self.assertFalse((root / "results.json").exists())
+
+    def test_serial_wave_continues_when_original_model_returns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {"first": "a", "last": "b"})
+            (root / "receipt.json").write_text(
+                '{"base_url":"http://127.0.0.1:1234", "resolved_model":"original"}'
+            )
+
+            def failed(run, index, total, entry, *args, **kwargs):
+                return {**entry, "status": "infra_error", "reward": None}
+
+            with (
+                patch.object(run_wave, "run_trial", side_effect=failed),
+                patch.object(run_wave, "remove_task_image"),
+                patch.object(run_wave.receipts, "http_get_json", side_effect=[
+                    {"data": [{"id": "other"}]}, {"data": [{"id": "original"}]},
+                ]) as probe,
+                patch.object(run_wave.time, "sleep"),
+            ):
+                self.assertEqual(run_wave.run(root), 2)
+            self.assertEqual(probe.call_count, 2)
+            self.assertTrue((root / "results.json").exists())
+
     def test_replay_memory_budget(self):
         limits = [4096] * 5 + [8192]
         for available, expected in ((None, 1), (0, 1), (16383, 1), (16384, 2),
@@ -192,6 +291,36 @@ class DockerWaveTests(unittest.TestCase):
             rebuilt = json.loads(collected.read_text())
             self.assertEqual(rebuilt["summary"], summary)
             self.assertEqual([row["reward"] for row in rebuilt["trials"]], [None, 1, 1])
+
+    def test_parallel_workers_serialize_distinct_image_pulls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {"first": "a", "second": "b"})
+            workers = Barrier(2, timeout=5)
+            pulling = Event()
+
+            @contextmanager
+            def prefetch(image, registry):
+                self.assertFalse(pulling.is_set())
+                pulling.set()
+                yield
+                # Give the other worker a chance to enter before this pull finishes.
+                time.sleep(0.02)
+                pulling.clear()
+
+            def launch(run, index, total, entry, command, output, prepare, **kwargs):
+                workers.wait()
+                prepare()
+                workers.wait()
+                return {**entry, "status": "scored", "reward": 1}
+
+            with (
+                patch.object(run_wave, "run_trial", side_effect=launch),
+                patch.object(run_wave, "prefetch_task_image", side_effect=prefetch) as pulls,
+                patch.object(run_wave, "remove_task_image"),
+            ):
+                self.assertEqual(run_wave.run(root, concurrency=2), 0)
+            self.assertEqual(pulls.call_count, 2)
 
     def test_parallel_slots_refill_and_keep_shared_image_until_last_trial(self):
         with tempfile.TemporaryDirectory() as directory:

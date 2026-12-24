@@ -89,14 +89,28 @@ that fits the available model slots and host resources.
 python3 scripts/run_wave.py "runs/$RUN" --concurrency 3
 ```
 
-The runner fills slots as trials finish. Each slot prepares its task image
-before launching Harbor. Trials sharing an image reuse the preparation and
-keep the image until the last trial using it finishes.
+Before starting a wave with pending jobs, the runner checks Harbor's Docker
+egress capability. A failed check leaves the wave unstarted. Parallel workers
+prepare one Docker image at a time within a wave. Harbor trials still run
+concurrently and share an image until its last trial finishes.
+
+After an infrastructure error, a model wave with work left to dispatch
+checks `/v1/models` at the original endpoint in `receipt.json`. It checks for
+the recorded model ID when available. Each request has a five-second timeout.
+After the first failure it retries with delays of 1, 2 and 4 seconds. If all
+four checks fail, the runner stops dispatching, records the remaining active
+trials in `attempts.jsonl` and exits with status 2 without writing
+`results.json`. [Resume in a fresh directory](recovery.md#resume-a-stopped-wave).
+Waves without a recorded endpoint skip this check.
 
 ### Configure replays per Ubuntu host
 
 Independent patch replays (`"agent": "recovery_agents:ExactReplayAgent"` in
-`run.json`) use the following defaults on GTi13, Evo x2 and other Ubuntu hosts.
+`run.json`) check each pending command's `patch_path` before budgeting memory
+or preparing images. A missing file stays unscored in the journal and scorecard
+without launching Harbor. A zero-byte patch still runs the verifier.
+
+Replays use the following defaults on GTi13, Evo x2 and other Ubuntu hosts.
 Both configuration files are optional. Set machine defaults in
 `/etc/agent-evals/replay.json`. The runner account can override individual
 keys in `~/.config/agent-evals/replay.json` (or under `$XDG_CONFIG_HOME`).

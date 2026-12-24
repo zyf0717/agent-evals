@@ -20,8 +20,9 @@ import time
 import tomllib
 from urllib.parse import urlsplit
 
-from . import harbor, manifest, notify_telegram
+from . import harbor, manifest, notify_telegram, receipts
 from .config import ConfigError, REPLAY_DEFAULTS, replay_settings
+from .retry_infra import check_docker_egress
 from .telemetry import optional_snapshot
 
 
@@ -55,6 +56,32 @@ def wave_gate(run_dir, replay):
             print("Checking for active local inference waves", flush=True)
             fcntl.flock(lock, fcntl.LOCK_EX)
     yield
+
+
+def check_model_endpoint(receipt):
+    """Confirm a model outage before stopping dispatch. Never generate tokens."""
+    root = receipts.api_base_to_root(receipt["base_url"])
+    model = receipt.get("resolved_model")
+    for delay in (0, 1, 2, 4):
+        if delay:
+            time.sleep(delay)
+        response, error = receipts.tolerant_get(f"{root}/v1/models", timeout=5)
+        models = response.get("data") if isinstance(response, dict) else None
+        if isinstance(models, list) and any(
+            isinstance(item, dict) and item.get("id") and (not model or item["id"] == model)
+            for item in models
+        ):
+            return
+        reason = error or "expected model unavailable"
+        print(f"Endpoint probe failed: {reason}", file=sys.stderr, flush=True)
+    raise RuntimeError("model endpoint unavailable after four probes, stopping wave")
+
+
+def missing_replay_patch(command, workspace):
+    for arg in command:
+        if arg.startswith("patch_path="):
+            return not (workspace / arg.removeprefix("patch_path=")).is_file()
+    return False
 
 
 def available_memory_mib():
@@ -184,19 +211,20 @@ def run_serial(run_dir, plan, images, image_registry, record, *, workspace=None)
                 if next_image := next(upcoming, None):
                     prefetch.enter_context(prefetch_task_image(next_image, image_registry))
 
+        undispatched = images.total()
         for index, (entry, command, output, existing, image) in enumerate(plan, 1):
             if existing is not None:
                 attempt = existing
             else:
+                undispatched -= 1
                 attempt = run_trial(
                     run_dir, index, len(plan), entry, command, output, lambda: prepare(image),
                     workspace=workspace,
                 )
-            record(index, image, attempt)
+            record(index, image, attempt, pending=undispatched > 0)
 
 
-def image_preparer(image, image_registry):
-    lock = Lock()
+def image_preparer(image, image_registry, lock):
     prepared = False
 
     def prepare():
@@ -211,8 +239,11 @@ def image_preparer(image, image_registry):
 
 
 def run_parallel(run_dir, plan, images, image_registry, concurrency, record, *, workspace=None):
-    prepare = {image: image_preparer(image, image_registry) for image in images}
+    # Serialize image pulls across this wave, leaving Harbor execution concurrent.
+    lock = Lock()
+    prepare = {image: image_preparer(image, image_registry, lock) for image in images}
     remaining = iter(enumerate(plan, 1))
+    undispatched = images.total()
     active = {}
     recording_error = None
     print(f"Running up to {concurrency} Harbor trials concurrently", flush=True)
@@ -231,6 +262,7 @@ def run_parallel(run_dir, plan, images, image_registry, concurrency, record, *, 
                         workspace=workspace,
                     )
                     active[future] = (index, image)
+                    undispatched -= 1
             if not active:
                 break
             finished, _ = wait(active, return_when=FIRST_COMPLETED)
@@ -238,7 +270,8 @@ def run_parallel(run_dir, plan, images, image_registry, concurrency, record, *, 
                 index, image = active.pop(future)
                 attempt = future.result()
                 try:
-                    record(index, image, attempt)
+                    pending = recording_error is None and undispatched > 0
+                    record(index, image, attempt, pending=pending)
                 except (OSError, RuntimeError) as error:
                     # Preserve outcomes from active jobs before stopping the wave.
                     recording_error = recording_error or error
@@ -274,6 +307,9 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
                 detail = verdict.get("error", verdict.get("exception") or "no verifier reward")
                 raise ValueError(f"{output} already exists without an accepted result ({detail})")
             existing = {**entry, **verdict, "reused": True}
+        elif replay is not None and missing_replay_patch(command, workspace):
+            existing = {**entry, "status": "infra_error", "reward": None,
+                        "error": "missing source patch"}
         else:
             config = tomllib.loads((workspace / task_dir / "task.toml").read_text())
             image = config.get("environment", {}).get("docker_image")
@@ -288,7 +324,11 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
 
     outcomes_by_index = {}
     images = Counter(image for *_, image in plan if image is not None)
-    with wave_gate(run_dir, replay), (run_dir / "attempts.jsonl").open("x", buffering=1) as journal:
+    receipt = optional_snapshot(run_dir, "receipt.json") if replay is None else {}
+    with wave_gate(run_dir, replay), ExitStack() as stack:
+        if images:
+            check_docker_egress()
+        journal = stack.enter_context((run_dir / "attempts.jsonl").open("x", buffering=1))
         wave = {}
         if replay is not None:
             available = available_memory_mib()
@@ -304,7 +344,7 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
         if telegram:
             notify_telegram.start_observer(run_dir)
 
-        def record(index, image, attempt):
+        def record(index, image, attempt, *, pending=False):
             journal.write(json.dumps(attempt) + "\n")
             outcomes_by_index[index] = attempt
             if image is not None:
@@ -313,6 +353,8 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
                 images[image] -= 1
                 if images[image] == 0:
                     remove_task_image(image)
+                if pending and attempt["status"] == "infra_error" and receipt.get("base_url"):
+                    check_model_endpoint(receipt)
 
         if concurrency == 1:
             run_serial(run_dir, plan, images, image_registry, record, workspace=workspace)
@@ -340,7 +382,8 @@ def main(argv=None, *, workspace=None):
     try:
         return run(args.run_dir.resolve(), image_registry=args.image_registry,
                    concurrency=args.concurrency, workspace=workspace, telegram=not args.no_telegram)
-    except (OSError, ValueError, RuntimeError, ConfigError, harbor.ResultAmbiguousError) as error:
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired,
+            ConfigError, harbor.ResultAmbiguousError) as error:
         print(f"run_wave: {error}", file=sys.stderr)
         return 2
 
