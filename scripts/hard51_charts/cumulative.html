@@ -61,7 +61,7 @@
     table { width: 100%; border-collapse: collapse; font-size: .875rem; font-weight: 400; }
     th, td { padding: .45rem .65rem; text-align: right; border-bottom: 1px solid var(--line); }
     .breakdown th { color: var(--muted); white-space: nowrap; }
-    .breakdown th:nth-child(-n+2), .breakdown td:nth-child(-n+2) { text-align: left; min-width: 10rem; }
+    .breakdown th:nth-child(-n+3), .breakdown td:nth-child(-n+3) { text-align: left; min-width: 10rem; }
     .track { position: relative; background: var(--line); }
     .bar { display: block; height: 1.5rem; background: var(--muted); }
     .local .bar { background: var(--teal); }
@@ -146,7 +146,7 @@
       <p>Pass rates and token averages cover the same 51 tasks. Each scored attempt counts once,
         pass or fail. Output tokens include all model turns in that attempt.
         Runs vary in engine version, worker count and verification method.</p>
-      <p>Each summary row pools attempts by model, effort and approximate weight precision across engines.
+      <p>The summary, leaderboard and repository table pool local attempts by model, effort and approximate weight precision across engines.
         Expand Q4 to see individual quantizations and checkpoints, including mixed-precision formats.
         Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
         Mistral 5 Nano runs vary in token budgets and cache settings.</p>
@@ -155,7 +155,7 @@
   <section>
     <h2 id="leaderboard">Leaderboard</h2>
     <p>Teal bars show local scores. Whiskers show the range across runs.
-      Expand a local row for results by engine, hardware and worker count.</p>
+      Expand a local row for results by quantization, engine, hardware and worker count.</p>
     <input type="checkbox" id="show-all"><label for="show-all">Show all models</label>
     <p class="source">Gray bars show
       <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard">Scale scores (7 Dec 2026)</a>
@@ -164,7 +164,8 @@
   </section>
   <section>
     <h2 id="repositories">Repository outcomes</h2>
-    <p>Each cell shows passes / scored trials. Shading shows the pass rate. Expand a repository to see each task.</p>
+    <p>Each cell shows passes / scored trials. Shading shows the pass rate. Expand a repository to see each task.
+      The <a href="cumulative.csv" download>task CSV</a> lists exact quantizations.</p>
     <div class="repos">
       <div class="models"><span>Model</span>$models</div>
       <div class="levels"><span>Effort</span>$efforts</div>
