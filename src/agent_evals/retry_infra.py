@@ -142,19 +142,15 @@ def run_trials(output, plan, live, *, workspace=None, telegram=False):
             attempt = {**entry, "log": str(log.relative_to(output))}
             print(f"Retrying {trial}", flush=True)
             try:
-                with log.open("x", encoding="utf-8") as stream:
-                    completed = subprocess.run(
-                        ["timeout", "--signal=INT", "--kill-after=90s", "4h", *argv],
-                        cwd=workspace, stdin=subprocess.DEVNULL, stdout=stream,
-                        stderr=subprocess.STDOUT,
-                    )
-                attempt.update(harbor.trial_outcome(
-                    output / "jobs" / trial, relative_to=output, returncode=completed.returncode, log=log,
+                attempt.update(run_wave.launch_harbor(
+                    output, argv, output / "jobs" / trial, log, workspace,
                 ))
             except OSError as error:
                 attempt.update(error=str(error), reward=None, status="infra_error", failure_kind="runner")
             journal.write(json.dumps(attempt) + "\n")
             outcomes.append(attempt)
+            if len(outcomes) < len(plan) and attempt["status"] == "infra_error" and live.get("base_url"):
+                run_wave.check_model_endpoint(live)
     summary = harbor.scorecard(outcomes)
     (output / "results.json").write_text(
         json.dumps({"summary": summary, "trials": outcomes}, indent=2) + "\n",

@@ -399,6 +399,9 @@ def harvest(jobs_root, manifest_entries, *, run_dir=None):
         )
         if outcome.get("error") == _MISSING_RESULT:
             missing.append(f"{key[0]}:t{key[1]}")
+        for field in ("previous_attempt", "retry_blocked"):
+            if field in recorded:
+                outcome[field] = recorded[field]
         if error := recorded.get("error"):
             outcome.update(error=error, reward=None, status="infra_error")
             if recorded.get("failure_kind"):

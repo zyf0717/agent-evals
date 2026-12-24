@@ -198,6 +198,38 @@ def remove_task_image(image):
     raise RuntimeError(f"could not remove {image}: {error}")
 
 
+def launch_harbor(run_dir, command, output, log, workspace):
+    output.mkdir(parents=True)
+    with log.open("x") as stream:
+        completed = subprocess.run(
+            ["timeout", "--signal=INT", "--kill-after=90s", "4h", *command],
+            cwd=workspace, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+        )
+    return harbor.trial_outcome(output, relative_to=run_dir, returncode=completed.returncode, log=log)
+
+
+def retryable_start(outcome):
+    if not outcome.get("pre_agent"):
+        return False
+    return outcome["failure_kind"] == "egress_policy" or (
+        outcome["failure_kind"] == "docker_startup"
+        and outcome.get("exception") == "EnvironmentStartTimeoutError"
+    )
+
+
+def archive_start_failure(run_dir, trial, output, log, outcome):
+    # Keep the final jobs tree unambiguous for collect and resumed waves.
+    archive = run_dir / "pre-agent" / trial
+    archive.mkdir(parents=True)
+    if "result_path" in outcome:
+        relative = (run_dir / outcome["result_path"]).relative_to(output)
+        outcome["result_path"] = str((archive / "jobs" / relative).relative_to(run_dir))
+    outcome["log"] = str((archive / "harbor.log").relative_to(run_dir))
+    output.rename(archive / "jobs")
+    log.rename(archive / "harbor.log")
+    (archive / "outcome.json").write_text(json.dumps(outcome) + "\n")
+
+
 def run_trial(run_dir, index, total, entry, command, output, prepare, *, workspace=None):
     trial = entry["output_dir"]
     log = run_dir / "logs" / f"{trial.replace('/', '--')}.log"
@@ -209,14 +241,19 @@ def run_trial(run_dir, index, total, entry, command, output, prepare, *, workspa
     attempt = {**entry, "started_at": started, "log": str(log.relative_to(run_dir))}
     try:
         prepare()
-        output.mkdir(parents=True)
-        with log.open("x") as stream:
-            completed = subprocess.run(
-                ["timeout", "--signal=INT", "--kill-after=90s", "4h", *command],
-                cwd=workspace, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
-            )
-        attempt.update(harbor.trial_outcome(output, relative_to=run_dir,
-                                            returncode=completed.returncode, log=log))
+        outcome = launch_harbor(run_dir, command, output, log, workspace)
+        if retryable_start(outcome):
+            time.sleep(2)
+            try:
+                check_docker_egress()
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                outcome["retry_blocked"] = str(error)
+            else:
+                print(f"Retrying {trial} once after {outcome['failure_kind']}", flush=True)
+                archive_start_failure(run_dir, trial, output, log, outcome)
+                attempt["previous_attempt"] = outcome
+                outcome = launch_harbor(run_dir, command, output, log, workspace)
+        attempt.update(outcome)
     except OSError as error:
         attempt.update(error=str(error), reward=None, status="infra_error", failure_kind="runner")
     attempt["elapsed_s"] = time.monotonic() - start
@@ -380,6 +417,8 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
                 images[image] -= 1
                 if images[image] == 0:
                     remove_task_image(image)
+                if pending and attempt.get("retry_blocked"):
+                    raise RuntimeError(attempt["retry_blocked"])
                 if pending and attempt["status"] == "infra_error" and receipt.get("base_url"):
                     check_model_endpoint(receipt)
 

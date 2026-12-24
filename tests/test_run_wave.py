@@ -62,6 +62,68 @@ class DockerWaveTests(unittest.TestCase):
             self.assertFalse((root / "attempts.jsonl").exists())
             self.assertFalse((root / "jobs").exists())
 
+    def test_policy_failure_retries_once_only_for_a_confirmed_pending_job(self):
+        def fail_policy(argv, stdout, **kwargs):
+            job = Path(argv[argv.index("--jobs-dir") + 1]) / "job"
+            job.mkdir()
+            (job / "result.json").write_text(json.dumps({
+                "n_total_trials": 1, "stats": {"n_pending_trials": pending, "n_retries": 0,
+                    "n_completed_trials": 0, "n_running_trials": 0, "n_errored_trials": 0},
+            }))
+            stdout.write("ValueError: The execution phase network policy differs from a broader setup")
+            return subprocess.CompletedProcess(argv, 1)
+
+        for pending in (0, 1):
+            with self.subTest(pending=pending), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                stage_wave(root, {"task": "image"})
+                with (
+                    patch.object(run_wave, "prefetch_task_image"),
+                    patch.object(run_wave, "remove_task_image"),
+                    patch.object(run_wave.time, "sleep"),
+                    patch.object(subprocess, "run", side_effect=fail_policy) as launch,
+                ):
+                    self.assertEqual(run_wave.run(root), 2)
+                self.assertEqual(launch.call_count, 1 + pending)
+                self.assertEqual(recorded_tasks(root), ["task"])
+                row, = json.loads((root / "results.json").read_text())["trials"]
+                self.assertEqual(row["failure_kind"], "egress_policy" if pending else "missing_result")
+                self.assertEqual("previous_attempt" in row, bool(pending))
+
+    def test_start_timeout_preserves_evidence_and_collects_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stage_wave(root, {"task": "image"})
+
+            def launch(argv, **kwargs):
+                path = root / "jobs/task/t1/result.json"
+                if not (root / "pre-agent").exists():
+                    path.write_text(json.dumps({
+                        "task_name": "task", "finished_at": "done", "environment_setup": {"started_at": "t"},
+                        "exception_info": {"exception_type": "EnvironmentStartTimeoutError"},
+                        "agent_execution": None, "agent_result": None, "verifier": None, "verifier_result": None,
+                    }))
+                else:
+                    write_result(path.parent, "task")
+                return subprocess.CompletedProcess(argv, 0)
+
+            with (
+                patch.object(run_wave, "prefetch_task_image"),
+                patch.object(run_wave, "remove_task_image"),
+                patch.object(run_wave.time, "sleep"),
+                patch.object(subprocess, "run", side_effect=launch) as process,
+            ):
+                self.assertEqual(run_wave.run(root), 0)
+            self.assertEqual(process.call_args_list[0].args, process.call_args_list[1].args)
+            self.assertEqual(self.egress.call_count, 2)
+            entries = manifest.read_manifest(root / "manifest.jsonl")
+            row, = harbor.harvest(root / "jobs", entries)["results"]
+            self.assertEqual(row["reward"], 1)
+            first = row["previous_attempt"]
+            self.assertTrue((root / first["log"]).is_file())
+            self.assertEqual(harbor.parse_trial_result(root / first["result_path"])["exception"],
+                             "EnvironmentStartTimeoutError")
+
     def test_replay_skips_only_missing_patch_before_docker(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
