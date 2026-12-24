@@ -5,6 +5,7 @@ task's binary verifier reward.
 Pure stdlib; nothing here executes anything.
 """
 
+from collections import Counter
 import hashlib
 import json
 import shlex
@@ -284,7 +285,56 @@ def find_result(jobs_dir):
 _MISSING_RESULT = "missing trial result"
 
 
-def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_reward=None):
+def pre_agent_failure(data):
+    """Missing phase fields are insufficient evidence for an automatic retry."""
+    phases = ("agent_execution", "agent_result", "verifier", "verifier_result")
+    return bool(data.get("finished_at") and data.get("exception_info")
+                and all(data.get(field, False) is None for field in phases))
+
+
+def _failed_policy_check(jobs, log):
+    # Harbor 0.27 can fail while constructing the environment, before writing
+    # any trial result. Require the job's pending state as well as the traceback.
+    if not log or not log.is_file():
+        return False
+    with log.open("rb") as stream:
+        stream.seek(max(0, log.stat().st_size - 4096))
+        if b"ValueError: The execution phase network policy differs" not in stream.read():
+            return False
+    files = list(jobs.glob("*/result.json"))
+    if len(files) != 1 or any(jobs.glob("*/*/result.json")) or any(jobs.glob("*/*/agent/*")):
+        return False
+    job = json.loads(files[0].read_bytes())
+    stats = job.get("stats") or {}
+    return (job.get("n_total_trials") == 1 and stats.get("n_pending_trials") == 1
+            and stats.get("n_completed_trials") == 0 and stats.get("n_running_trials") == 0
+            and stats.get("n_errored_trials") == 0 and stats.get("n_retries") == 0)
+
+
+def _failure_kind(data):
+    info = data.get("exception_info") or {}
+    name = info.get("exception_type") or ""
+    message = (info.get("exception_message") or "").lower()
+    if name == "FileNotFoundError" and "model.patch" in message:
+        return "missing_patch"
+    if "relay" in message and "is unhealthy" in message:
+        return "relay"
+    if "openaiexception - connection error" in message or name == "ApiConnectionError":
+        return "endpoint"
+    if name.startswith(("Verifier", "Reward")):
+        return "verifier"
+    if name.startswith(("Agent", "Api")) or name == AGENT_EXIT:
+        return "agent"
+    if data.get("verifier") or data.get("verifier_result"):
+        return "verifier"
+    if data.get("agent_execution") or data.get("agent_setup"):
+        return "agent"
+    if pre_agent_failure(data) and data.get("environment_setup"):
+        return "docker_startup"
+    return "harbor"
+
+
+def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_reward=None, log=None):
     """Apply the wave's verdict rules to one Harbor trial slot."""
     outcome = {"reward": None, "status": "infra_error"}
     if returncode is not None:
@@ -292,18 +342,27 @@ def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_rewar
     try:
         result = find_result(jobs_dir)
         if result is None:
-            return {**outcome, "error": _MISSING_RESULT}
+            if returncode == 1 and _failed_policy_check(Path(jobs_dir), log):
+                return {**outcome, "error": _MISSING_RESULT, "failure_kind": "egress_policy",
+                        "pre_agent": True}
+            kind = "timeout" if returncode == 124 else "missing_result"
+            return {**outcome, "error": _MISSING_RESULT, "failure_kind": kind}
         path = result if relative_to is None else result.relative_to(relative_to)
         outcome["result_path"] = str(path)
-        parsed = parse_trial_result(result)
+        data = json.loads(result.read_bytes())
+        parsed = verifier_result(data)
         if "verifier_metrics" in parsed:
             outcome["verifier_metrics"] = parsed["verifier_metrics"]
         outcome["exception"] = parsed["exception"]
         reward = accepted_reward(parsed, reviewed_reward=reviewed_reward)
         if returncode in (None, 0) and reward is not None:
             outcome.update(reward=reward, status="scored")
+        else:
+            outcome["failure_kind"] = "timeout" if returncode == 124 else _failure_kind(data)
+            if pre_agent_failure(data):
+                outcome["pre_agent"] = True
     except (OSError, ResultAmbiguousError, json.JSONDecodeError, UnicodeDecodeError) as error:
-        outcome["error"] = str(error)
+        outcome.update(error=str(error), failure_kind="invalid_result")
     return outcome
 
 
@@ -335,12 +394,15 @@ def harvest(jobs_root, manifest_entries, *, run_dir=None):
         outcome = trial_outcome(
             jobs_root / entry["output_dir"],
             returncode=recorded.get("returncode"),
+            log=run_dir / recorded["log"] if recorded.get("log") else None,
             reviewed_reward=reviewed.get(key),
         )
         if outcome.get("error") == _MISSING_RESULT:
             missing.append(f"{key[0]}:t{key[1]}")
         if error := recorded.get("error"):
             outcome.update(error=error, reward=None, status="infra_error")
+            if recorded.get("failure_kind"):
+                outcome["failure_kind"] = recorded["failure_kind"]
         results.append({**entry, **outcome})
     return {
         "n_entries": len(manifest_entries),
@@ -356,9 +418,12 @@ def scorecard(trials):
     is usually between them."""
     by_task = {}
     scored = resolved = 0
+    failures = Counter()
     for trial in trials:
         reward = recorded_reward(trial)
         by_task.setdefault(trial["task_id"], []).append(reward)
+        if reward is None:
+            failures[trial.get("failure_kind", "unknown")] += 1
         scored += reward is not None
         resolved += reward == 1
 
@@ -366,6 +431,7 @@ def scorecard(trials):
         "n_trials": len(trials),
         "n_scored": scored,
         "n_infra_errors": len(trials) - scored,
+        "infra_errors_by_kind": dict(failures),
         "resolved_trials": resolved,
         "resolved_rate_scored": resolved / scored if scored else None,
         "tasks_all_trials_resolved": sorted(task for task, values in by_task.items() if all(values)),

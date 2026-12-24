@@ -58,9 +58,7 @@ def prepare(source, output, trials, confirmed, *, relay_image=None, workspace=No
                 raise ValueError(f"{trial}: review the failure log and use --confirm-pre-agent")
         else:
             data = read_json(result)
-            later_phases = ("agent_execution", "agent_result", "verifier", "verifier_result")
-            if (not data.get("finished_at") or not data.get("exception_info")
-                    or any(data.get(field, False) is not None for field in later_phases)):
+            if not harbor.pre_agent_failure(data):
                 raise ValueError(f"{trial}: result does not establish a pre-agent failure")
             evidence = result
         argv = harbor.docker_command(argv)
@@ -166,10 +164,10 @@ def run_trials(output, plan, live, *, workspace=None, telegram=False):
                         stderr=subprocess.STDOUT,
                     )
                 attempt.update(harbor.trial_outcome(
-                    output / "jobs" / trial, relative_to=output, returncode=completed.returncode,
+                    output / "jobs" / trial, relative_to=output, returncode=completed.returncode, log=log,
                 ))
             except OSError as error:
-                attempt.update(error=str(error), reward=None, status="infra_error")
+                attempt.update(error=str(error), reward=None, status="infra_error", failure_kind="runner")
             journal.write(json.dumps(attempt) + "\n")
             outcomes.append(attempt)
     summary = harbor.scorecard(outcomes)

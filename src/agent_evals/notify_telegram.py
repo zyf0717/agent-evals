@@ -148,7 +148,7 @@ def message(run, label, total, row, counts):
     if wall is not None:
         line += f" · {duration(wall)}"
     if status == "infra":
-        line += f" · {row.get('exception') or 'infrastructure error'}"
+        line += f" · {row.get('failure_kind') or row.get('exception') or 'infrastructure error'}"
     totals = f"Run total · {counts['passed']} passed · {counts['failed']} failed"
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
@@ -171,7 +171,9 @@ def apply_review(run, row, reviews):
     grade = harbor.parse_trial_result(path)
     reward = harbor.accepted_reward(grade, reviewed_reward=review["reward"])
     if grade["exception"] == harbor.AGENT_EXIT and reward is not None:
-        return {**row, **grade, "status": "scored"}
+        scored = {**row, **grade, "status": "scored"}
+        scored.pop("failure_kind", None)
+        return scored
     return row
 
 

@@ -197,6 +197,26 @@ class TestParseTrialResult(unittest.TestCase):
 
 
 class TestFindAndHarvest(unittest.TestCase):
+    def test_failure_kind_preserves_harbor_exception_and_reward_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "result.json"
+            for name, message, expected in [
+                ("AgentAuthenticationError", "OpenAIException - Connection error.", "endpoint"),
+                ("RuntimeError", "container qwen-relay-1 is unhealthy", "relay"),
+                ("FileNotFoundError", "no such file: model.patch", "missing_patch"),
+                ("VerifierTimeoutError", "", "verifier"),
+                ("NonZeroAgentExitCodeError", "", "agent"),
+            ]:
+                with self.subTest(name=name):
+                    path.write_text(json.dumps({
+                        "task_name": "task", "verifier_result": {"rewards": {"reward": 1}},
+                        "exception_info": {"exception_type": name, "exception_message": message},
+                    }))
+                    row = harbor.trial_outcome(path.parent)
+                    self.assertEqual((row["exception"], row["failure_kind"]), (name, expected))
+                    self.assertIsNone(harbor.recorded_reward(row))
+                    self.assertNotIn("pre_agent", row)
+
     def test_deepswe_metrics_do_not_override_binary_reward(self):
         task = "aiomonitor-task-snapshots-diff"
         metrics = {"f2p_passed": 0, "f2p_total": 53, "p2p_passed": 8, "p2p_total": 8,

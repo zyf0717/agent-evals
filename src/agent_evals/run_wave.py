@@ -189,9 +189,9 @@ def run_trial(run_dir, index, total, entry, command, output, prepare, *, workspa
                 cwd=workspace, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
             )
         attempt.update(harbor.trial_outcome(output, relative_to=run_dir,
-                                            returncode=completed.returncode))
+                                            returncode=completed.returncode, log=log))
     except OSError as error:
-        attempt.update(error=str(error), reward=None, status="infra_error")
+        attempt.update(error=str(error), reward=None, status="infra_error", failure_kind="runner")
     attempt["elapsed_s"] = time.monotonic() - start
     return attempt
 
@@ -309,7 +309,7 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
             existing = {**entry, **verdict, "reused": True}
         elif replay is not None and missing_replay_patch(command, workspace):
             existing = {**entry, "status": "infra_error", "reward": None,
-                        "error": "missing source patch"}
+                        "error": "missing source patch", "failure_kind": "missing_patch"}
         else:
             config = tomllib.loads((workspace / task_dir / "task.toml").read_text())
             image = config.get("environment", {}).get("docker_image")
