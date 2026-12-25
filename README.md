@@ -14,6 +14,7 @@ local results by default. Select **Show all models** to include Scale scores.
 | --- | --- | --- | ---: | ---: | ---: |
 | **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 3 | 133/153 | 86.93% |
 | **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · 2 runs · 85/102 (83.33%)<br>MXFP4 + Q4/Q5/Q6 · 3 runs · 122/153 (79.74%)</details> | 5 | 207/255 | 81.18% |
+|  | xhigh | <details><summary>Q4</summary>MXFP4</details> | 1 | 43/51 | 84.31% |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · 1 run · 31/51 (60.78%)<br>NVFP4 · 3 runs · 113/153 (73.86%)<br>UD-IQ4_XS · 16 runs · 564/816 (69.12%)</details> | 20 | 708/1020 | 69.41% |
 |  | xhigh | <details><summary>Q4</summary>NVFP4 · 1 run · 39/51 (76.47%)<br>UD-IQ4_XS · 4 runs · 171/204 (83.82%)</details> | 5 | 210/255 | 82.35% |
 | **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 5 | 212/255 | 83.14% |
@@ -30,7 +31,9 @@ and [45 on 24 December](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-24-mu
 on Gufo. Mistral 5 Nano MXFP4 at high effort passed
 [43 tasks on 23 December](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-23-mistral-5-nano-basalt-c4/)
 and [42 on 24 December](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-24-mistral-5-nano-basalt-c4/)
-on Basalt. Independent replays matched all 255 verdicts across these five runs.
+on Basalt. At [xhigh effort](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-24-mistral-5-nano-basalt-xhigh-c4/),
+it passed 43/51 on the same deployment. Independent replays matched all
+306 verdicts across these six runs, including two reviewed agent exits.
 
 Flash-Next passed [39/51 on Halogen 0.23.5](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-17-qwen3.8-flash-next-halogen-c4/)
 and [43/51 on Halogen 0.23.11](benchmarks/swe-bench-pro-v2-hard51/studies/2026-12-22-qwen3.8-flash-next-halogen-c4/)
