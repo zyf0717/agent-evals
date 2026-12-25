@@ -1,0 +1,56 @@
+{
+  "article": "https://github.com/jesdga95/basalt/releases/tag/v0.11.0",
+  "benchmark_sha": "66f92766bba642462d4bbe5479e83f91f9211862",
+  "id": "2026-12-24-mistral-5-nano-basalt-xhigh-c4",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/blob/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt",
+    "context_tokens": 262144,
+    "hardware": "24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",
+    "kv_cache": "INT8",
+    "name": "Mistral 5 Nano",
+    "quantization": "MXFP4"
+  },
+  "notes": [
+    "Four workers shared one inference slot on Basalt 0.11.0 (build `14a54d7236`). The endpoint reported MXFP4 and the filename of the [published pack](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/blob/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt). The local pack checksum was unavailable.",
+    "This run used the [24 December high-effort configuration](../2026-12-24-mistral-5-nano-basalt-c4/) with fresh trial IDs and xhigh effort. Basalt rendered `xhigh` as `max` in the chat template probe. The context was 262,144 tokens with INT8 KV and a 32 GiB conversation cache across four slots.",
+    "Docker ran mini-swe-agent from an offline bundle with dependency lock SHA-256 `b8fdd936cf268987b34bdd34cd0af987d7396776c5f92cfe2285b94e7e4fa962`. Element `66d0b318` used an 8 GiB memory limit instead of 4 GiB.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application of each setting was not independently verified.",
+    "Each saved patch ran through the pinned verifier in a fresh container. The in-run scorecard initially recorded 42 passes, seven failures and two unscored agent exits. The replay CSV\u2019s original column includes both reviewed verdicts. All 51 matched the independent replays.",
+    "The Recovered column includes every scored replay. Trial timing and result hashes come from the selected agent attempts. Verdict hashes identify the replay results. Dates use UTC.",
+    "[Reviewed original and replay outcomes, audit status and evidence hashes](../../replays/2026-12-24-mistral-5-nano-basalt-xhigh-c4.csv) \u00b7 SHA-256 `4cb9551cdf9558cd3590b4b5b82d7e6a675433b17b4752fb45fc8fc58487c22e`."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 2.4.6",
+      "cache": "32 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-24-xhigh-offline-c4-r1",
+      "concurrency": 4,
+      "date": "2026-12-24",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "4010f41b7b8f8879da63f3cece4c9aa817f2e3fd",
+      "id": "2026-12-24-xhigh-offline-c4-r1",
+      "notes": [
+        "Basalt rejected prompts of 262,156 tokens on OpenLibrary `b67138b` and 262,772 on Tutanota `f373ac3`. Both agents exited with code 1. Harbor finished verification in each case. Review retained the OpenLibrary failure (63/64 required tests) and Tutanota pass (10/10). Both replays agreed. One non-required calendar test failed only on the Tutanota replay.",
+        "Three other tasks recorded responses with `finish_reason=length` at 262,136 total tokens. Ansible `40ade1f` failed, while Ansible `d72025b` and ProtonMail `e65cc5f` passed.",
+        "Harbor retried the Teleport `2b15263` replay after network policy validation failed before patch application. The retry used the same patch.",
+        "Three of the eight failures had incomplete required-test reports. All 43 passes cleared the required-test audit."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.27.0",
+      "sampling": {
+        "min_p": 0.005,
+        "reasoning_effort": "xhigh",
+        "temperature": 1.0,
+        "top_k": 0,
+        "top_p": 1.0
+      },
+      "speculation": "MTP (spec 4) and lookup (3)",
+      "verifier": "Pinned upstream verifier on an independent exact patch replay (4010f41b7b8f8879da63f3cece4c9aa817f2e3fd)"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "HARD-51",
+  "task_set_sha256": "6e35e84708a26443e1746ae928940555a3188654c90f3a2eb691f4f699482bd1",
+  "title": "Mistral 5 Nano at xhigh effort on Basalt with four workers (24 December 2026)"
+}
