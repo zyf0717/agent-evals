@@ -458,6 +458,11 @@ run. Python calls to `run_wave.run()` and `retry_infra.run()` use the same
 default. Pass `telegram=False` to opt out.
 The runner checks only local settings. It never contacts Telegram at startup.
 
+When the runner uses a frozen harness under `runs/`, the automatic observer
+loads the enclosing checkout's `src/agent_evals` at startup. Workers keep
+using the frozen code. Standalone copies without a checkout use their own
+package. Restart just the observer to pick up edits during a run.
+
 Put `{"chat_id": 123456789}` with your chat ID in
 `~/.local/state/agent-evals/telegram/default.json`, or set
 `TELEGRAM_SETTINGS` to another JSON file outside the checkout. Supply the
@@ -514,6 +519,19 @@ The notifier watches `attempts.jsonl`. It saves the byte offset in
 `runs/$RUN/telegram-progress.json` after Telegram acknowledges each alert.
 Pass `--state` to resume from a different checkpoint. Without a checkpoint
 the notifier starts from the first attempt.
+
+For older frozen harnesses that still launch their own notifier, the following
+one-time setup from the repository root directs `hard51-*-tg.service` units
+to this checkout. systemd expands `%j` to the last dash-separated component,
+so only the `tg` suffix has an environment override.
+
+```bash
+mkdir -p ~/.config/{agent-evals/observers,systemd/user/hard51-.service.d}
+printf 'PYTHONPATH=%s/src\nPYTHONSAFEPATH=1\n' "$PWD" > ~/.config/agent-evals/observers/tg.env
+printf '[Service]\nEnvironmentFile=-%%h/.config/agent-evals/observers/%%j.env\n' \
+  > ~/.config/systemd/user/hard51-.service.d/telegram.conf
+systemctl --user daemon-reload
+```
 
 A `unit` in `run.json`, or an explicit `--unit`, lets the notifier report an
 early runner exit. An `invocation_id` in the settings pins that launch of the

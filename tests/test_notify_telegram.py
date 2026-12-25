@@ -257,6 +257,16 @@ class NotifyTelegramTests(unittest.TestCase):
             self.assertNotIn("private-token", str(command))
             request.assert_not_called()
 
+    def test_frozen_harness_prefers_enclosing_checkout_for_alerts(self):
+        checkout = self.run / "src"
+        frozen = self.run / "runs/previous/harness/src"
+        module = Path("agent_evals/notify_telegram.py")
+        with patch.object(notify_telegram, "__file__", str(frozen / module)):
+            self.assertEqual(notify_telegram.observer_source(), frozen)
+            (checkout / module).parent.mkdir(parents=True)
+            (checkout / module).touch()
+            self.assertEqual(notify_telegram.observer_source(), checkout)
+
     def test_unit_observer_uses_external_config_and_does_not_restart_on_rejection(self):
         (self.run / "run.json").write_text('{"unit": "wave.service"}')
         settings = self.run / "settings.json"
@@ -269,6 +279,8 @@ class NotifyTelegramTests(unittest.TestCase):
             notify_telegram.start_observer(self.run)
             command, = launch.call_args.args
             self.assertIn("--unit=wave-tg", command)
+            self.assertIn(f"--setenv=PYTHONPATH={notify_telegram.observer_source()}", command)
+            self.assertIn("-P", command)
             self.assertIn("--property=Restart=on-abnormal", command)
             self.assertNotIn("private-token", str(command))
             self.assertIn(str(settings), command)

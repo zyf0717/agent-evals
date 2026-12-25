@@ -308,6 +308,17 @@ def delivery_settings(path):
     return settings, token.strip()
 
 
+def observer_source():
+    """Use the enclosing checkout for harnesses frozen under runs/."""
+    source = Path(__file__).resolve().parents[1]
+    for parent in source.parents:
+        if parent.name == "runs":
+            checkout = parent.parent / "src"
+            if (checkout / "agent_evals" / "notify_telegram.py").is_file():
+                return checkout
+    return source
+
+
 def start_observer(run):
     """Start one independent observer after the runner reserves its journal."""
     override = os.environ.get("TELEGRAM_SETTINGS")
@@ -322,8 +333,8 @@ def start_observer(run):
               "Continuing without alerts.", file=sys.stderr, flush=True)
         return
 
-    src = str(Path(__file__).resolve().parents[1])
-    command = [sys.executable, "-B", "-m", "agent_evals", "notify-telegram",
+    src = str(observer_source())
+    command = [sys.executable, "-B", "-P", "-m", "agent_evals", "notify-telegram",
                str(run), "--settings", str(path.absolute())]
     try:
         if unit:
