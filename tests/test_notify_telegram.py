@@ -60,6 +60,44 @@ class NotifyTelegramTests(unittest.TestCase):
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, counts)
         self.assertEqual(actual.splitlines()[3], "Run total · 2 passed · 3 failed · 1 infra · 33.33%")
 
+    def test_in_run_verdicts_survive_restart_without_changing_scores(self):
+        rows = []
+        for code, reward in (("NonZeroAgentExitCodeError", 1), ("NetworkConnectionError", 0)):
+            path = self.run / f"{code}.json"
+            path.write_text(json.dumps({"exception_info": {"exception_type": code},
+                                        "verifier_result": {"rewards": {"reward": reward}}}))
+            rows.append(dict(self.row, task_id=code, result_path=path.name, exception=code,
+                             status="infra_error", reward=None))
+        journal = self.run / "attempts.jsonl"
+        results = self.run / "results.json"
+        results.write_text(json.dumps({"trials": rows}))
+        state = self.run / "progress.json"
+        deliver = Mock()
+        write_rows(journal, rows[:1])
+        notify_telegram.watch(self.run, state, "wave", 1, deliver)
+        self.assertEqual(deliver.call_args.args[0].splitlines()[2], "✅ NonZeroAgentExitCodeError · 1m 40s")
+        write_rows(journal, rows)
+        notify_telegram.watch(self.run, state, "wave", 2, deliver)
+        alert = deliver.call_args.args[0]
+        self.assertEqual(alert.splitlines()[2], "❌ NetworkConnectionError · 1m 40s")
+        self.assertIn("Run total · 1 passed · 1 failed · 50%", alert)
+        self.assertEqual(notify_telegram.preview(self.run, "wave", 2), alert)
+        self.assertEqual(json.loads(results.read_text()), {"trials": rows})
+
+    def test_infra_when_no_binary_verifier_result_is_available(self):
+        row = dict(self.row, status="infra_error", reward=None, failure_kind="verifier")
+        for data in (None, "{", "[1]", "{}", '{"verifier_result":{"rewards":{"reward":true}}}'):
+            with self.subTest(data=data):
+                path = self.run / row["result_path"]
+                if data is None:
+                    path.unlink()
+                else:
+                    path.write_text(data)
+                write_rows(self.run / "attempts.jsonl", [row])
+                alert = notify_telegram.preview(self.run, "wave", 1)
+                self.assertIn("⚠️ example · 1m 40s · infra · verifier", alert)
+                self.assertIn("1 infra · 0%", alert)
+
     def test_estimate_excludes_tools_and_inference_and_shows_coverage(self):
         (self.run / "run.json").write_text('{"engine":"Basalt 0.11.0","serving_slots":1}')
         trajectory = self.run / "agent" / "mini-swe-agent.trajectory.json"
@@ -229,6 +267,20 @@ class NotifyTelegramTests(unittest.TestCase):
         (self.run / "inputs.json").write_text(json.dumps(inputs))
         message = notify_telegram.replay_message(self.run, "wave", 2)
         self.assertIn("Pass → fail (2) · same t1, same t2", message)
+
+    def test_replay_compares_against_unscored_source_verifier_result(self):
+        source = self.run / "original"
+        source.mkdir()
+        (source / "trial.json").write_text('{"verifier_result":{"rewards":{"reward":0}}}')
+        (self.run / "run.json").write_text(json.dumps({"source_run": str(source)}))
+        inputs = {notify_telegram.attempt_key(self.row): {
+            "source_reward": None, "source_run": source.name, "source_result": "trial.json",
+        }}
+        (self.run / "inputs.json").write_text(json.dumps(inputs))
+        write_rows(self.run / "attempts.jsonl", [self.row])
+        message = notify_telegram.replay_message(self.run, "wave", 1)
+        self.assertIn("In-run · 0/1 passed · 1 failed", message)
+        self.assertIn("Fail → pass (1) · example", message)
 
     def test_automatic_observer_requires_local_settings_only(self):
         settings = self.run / ".local/state/agent-evals/telegram/default.json"

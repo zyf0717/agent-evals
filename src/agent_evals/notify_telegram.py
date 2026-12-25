@@ -29,8 +29,19 @@ def attempt_key(row):
     return f"{row['task_id']}/t{row['trial']}"
 
 
-def outcome(row):
-    reward = harbor.recorded_reward(row)
+def in_run_reward(run, reward, result_path):
+    """Display a binary verifier result even when the attempt is unscored."""
+    if reward is not None or not result_path:
+        return reward
+    try:
+        raw = harbor.parse_trial_result(run / result_path)["reward"]
+    except (OSError, ValueError, AttributeError):
+        return None
+    return raw if type(raw) in (int, float) and raw in (0, 1) else None
+
+
+def outcome(run, row):
+    reward = in_run_reward(run, harbor.recorded_reward(row), row.get("result_path"))
     if reward is None:
         return "infra"
     return "passed" if reward >= 1 else "failed"
@@ -79,6 +90,8 @@ def run_details(engine, slots, workers):
 
 def replay_message(run, label, total):
     inputs = read_json(run / "inputs.json")
+    metadata = optional_snapshot(run, "run.json")
+    source = Path(metadata.get("source_run", run))
     reviews = reviewed_attempts(run)
     rows = [apply_review(run, row, reviews) for row in read_jsonl(run / "attempts.jsonl")]
     if (len(rows) != total or len(inputs) != total
@@ -89,7 +102,9 @@ def replay_message(run, label, total):
     original, replay = Counter(), Counter()
     lost, gained, unscored = [], [], []
     for row in rows:
-        before = inputs[attempt_key(row)]["source_reward"]
+        entry = inputs[attempt_key(row)]
+        origin = source.parent / entry.get("source_run", source.name)
+        before = in_run_reward(origin, entry["source_reward"], entry.get("source_result"))
         after = harbor.recorded_reward(row)
         original[before] += 1
         replay[after] += 1
@@ -102,12 +117,12 @@ def replay_message(run, label, total):
             changes = lost if before else gained
             changes.append(name)
 
-    workers = worker_count(run, optional_snapshot(run, "run.json"))
+    workers = worker_count(run, metadata)
     lines = [f"{label} · {workers} workers" if workers > 1 else label]
-    for title, counts in (("In-run", original), ("Replay", replay)):
+    for title, counts, missing in (("In-run", original, "infra"), ("Replay", replay, "unscored")):
         line = f"{title} · {counts[1]}/{total} passed · {counts[0]} failed"
         if counts[None]:
-            line += f" · {counts[None]} unscored"
+            line += f" · {counts[None]} {missing}"
         lines.append(line)
     if not lost and not gained:
         lines.append("No flips")
@@ -181,7 +196,7 @@ def queue_summary(waits, wall, *, estimated_requests=None):
 
 
 def message(run, label, total, row, counts):
-    status = outcome(row)
+    status = outcome(run, row)
     icon = {"passed": "✅", "failed": "❌", "infra": "⚠️"}[status]
     task = task_name(row["task_id"])
     wall = row.get("elapsed_s")
@@ -210,7 +225,7 @@ def message(run, label, total, row, counts):
                 # Only estimate on engines whose prompt clock excludes queuing.
                 if waits := estimated_waits(responses):
                     queue = queue_summary(waits, wall, estimated_requests=len(responses))
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, AttributeError) as error:
         print(f"Optional metrics unavailable for {attempt_key(row)} ({type(error).__name__}).",
               file=sys.stderr, flush=True)
 
@@ -222,7 +237,9 @@ def message(run, label, total, row, counts):
     if wall is not None:
         line += f" · {duration(wall)}"
     if status == "infra":
-        line += f" · {row.get('failure_kind') or row.get('exception') or 'infrastructure error'}"
+        line += " · infra"
+        if reason := row.get("failure_kind") or row.get("exception"):
+            line += f" · {reason}"
     totals = f"Run total · {counts['passed']} passed · {counts['failed']} failed"
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
@@ -430,13 +447,13 @@ def watch(run, state, label, total, deliver, active=None):
         history = stream.read(offset)
         if len(history) != offset or (history and not history.endswith(b"\n")):
             raise ValueError("attempt journal no longer matches the saved checkpoint")
-        counts = Counter(outcome(apply_review(run, json.loads(line), reviews)) for line in history.splitlines())
+        counts = Counter(outcome(run, apply_review(run, json.loads(line), reviews)) for line in history.splitlines())
         print(f"Watching {run.name} after {counts.total()} attempts.", flush=True)
         while True:
             finished = not active() if active else results.is_file()
             while (line := stream.readline()).endswith(b"\n"):
                 row = apply_review(run, json.loads(line), reviews)
-                counts[outcome(row)] += 1
+                counts[outcome(run, row)] += 1
                 text = None
                 if replay and counts.total() == total:
                     text = replay_message(run, label, total)
@@ -464,7 +481,7 @@ def preview(run, label, total):
     latest = None
     for entry in read_jsonl(run / "attempts.jsonl"):
         row = apply_review(run, entry, reviews)
-        counts[outcome(row)] += 1
+        counts[outcome(run, row)] += 1
         if not row.get("reused"):
             latest = row, counts.copy()
     if latest is None:

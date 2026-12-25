@@ -487,8 +487,13 @@ uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
 
 The second line shows the engine, serving slots and trial workers, for example
 `Basalt 0.11.0 · 1 slot · 4 workers`. Missing engine or slot details are omitted.
-Alerts also show the verdict, wall time, generated tokens, active decode speed
-and running score. When local Strata, Crucible or Gufo telemetry uniquely
+Alerts show the verdict, wall time, generated tokens, active decode speed
+and running score. If an attempt is unscored but Harbor saved a binary
+verifier reward, Telegram shows the pass or fail and includes it in the
+running total. Without a usable verdict it shows `infra`.
+This display rule leaves benchmark scores and review requirements unchanged.
+
+When local Strata, Crucible or Gufo telemetry uniquely
 matches every recorded request for the trial, alerts show total queue time,
 its share of wall time and p95.
 
@@ -503,9 +508,10 @@ or trials without usable intervals show `Queue · unavailable`.
 For independent verification, run one source set at a time in separate run
 directories. A wave with `"agent": "recovery_agents:ExactReplayAgent"` in
 `run.json` sends one comparison when the last manifest task finishes.
-`inputs.json` maps each `<task_id>/t<n>` to its in-run `source_reward`.
-The summary shows both scores and lists pass → fail and fail → pass tasks.
-Unscored tasks appear separately and never count as flips.
+The in-run column uses `source_reward` from `inputs.json` and falls back to
+the source trial's saved verifier reward. The replay column uses accepted
+replay verdicts. The summary lists pass → fail and fail → pass tasks.
+Tasks missing either verdict appear separately and never count as flips.
 
 After fixing credentials, restart delivery with the same settings file and
 checkpoint. Stop any existing observer first.
