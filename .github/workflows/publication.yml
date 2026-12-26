@@ -1,6 +1,6 @@
 name: Benchmark publication
 
-on: [pull_request, push]
+on: [pull_request, push, workflow_dispatch]
 
 permissions:
   contents: read
@@ -36,8 +36,21 @@ jobs:
               validator.validate(json.loads(path.read_bytes()))
           PY
 
+  # The Pages environment only accepts main. A release tag can arrive after
+  # the tagged commit's deployment, so request a fresh build of main.
+  publish-tag:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/hard51-') && github.event.created
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run publication.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   deploy-charts:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-24.04
     permissions:
@@ -50,6 +63,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
       - run: make hard51-chart-site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

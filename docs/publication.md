@@ -184,6 +184,27 @@ messages. Each frame reports `{hard51Height}` in pixels as rows expand or
 collapse and accepts `{hard51Theme: "light"}` or `{hard51Theme: "dark"}`
 from its parent.
 
+### Freeze a report for an article
+
+Use a release URL to keep the original text, styles, interactions and CSVs
+when the live report changes. The first snapshot is
+[hard51-2026-12-26-report](https://yifei.sg/agent-evals/snapshots/hard51-2026-12-26-report/cumulative.html).
+Append any of the three embed fragments to that URL. For example, in the blog
+
+```liquid
+{% include hard51-chart.html file="snapshots/hard51-2026-12-26-report/cumulative.html#embed-repositories" title="HARD-51 repository outcomes" %}
+```
+
+Push a new `hard51-*` tag on the merged publication commit. Tag creation
+requests a Pages rebuild from `main`. Each build copies the tagged
+`cumulative.html`, both CSVs and `frame.js` into `snapshots/<tag>/` without
+regenerating them. Both colour schemes remain available. External links
+still lead to their original destinations.
+
+Keep published tags immutable. Moving or deleting one changes or removes
+its snapshot on the next build. For local previews, use a full checkout
+with tags. Only tags merged into the checkout from `7aca8bb` onwards qualify.
+
 ### Qwen4 concurrency timelines
 
 The [LLM utilization](https://yifei.sg/agent-evals/qwen4-llm-timeline.html)
