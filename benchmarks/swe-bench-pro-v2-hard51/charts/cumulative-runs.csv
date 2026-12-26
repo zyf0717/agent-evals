@@ -1,6 +1,7 @@
 model,quantization,effort,study,run,date,engine,hardware,concurrency,passed,scored
 Mistral 5 Nano,MXFP4,high,2026-12-23-mistral-5-nano-basalt-c4,2026-12-23-high-offline-c4-r1,2026-12-23,Basalt 0.11.0,"24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",4,43,51
 Mistral 5 Nano,MXFP4,high,2026-12-24-mistral-5-nano-basalt-c4,2026-12-24-high-offline-c4-r1,2026-12-24,Basalt 0.11.0,"24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",4,42,51
+Mistral 5 Nano,MXFP4,high,2026-12-26-mistral-5-nano-basalt-c4,2026-12-26-high-offline-c4-r1,2026-12-26,Basalt 0.11.0,"24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",4,41,51
 Mistral 5 Nano,MXFP4,xhigh,2026-12-24-mistral-5-nano-basalt-xhigh-c4,2026-12-24-xhigh-offline-c4-r1,2026-12-24,Basalt 0.11.0,"24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",4,43,51
 Mistral 5 Nano,MXFP4,xhigh,2026-12-25-mistral-5-nano-basalt-xhigh-c4,2026-12-25-xhigh-offline-c4-r1,2026-12-25,Basalt 0.11.0,"24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",4,45,51
 Mistral 5 Nano,MXFP4,xhigh,2026-12-25-mistral-5-nano-basalt-xhigh-c4-r2,2026-12-25-xhigh-offline-c4-r2,2026-12-25,Basalt 0.11.0,"24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",4,45,51
