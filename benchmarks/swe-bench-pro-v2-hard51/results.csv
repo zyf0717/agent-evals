@@ -39,3 +39,4 @@ study,cohort,decode_tokens_per_second,end_to_end_tokens_per_second,expected,fail
 2026-12-24-mistral-5-nano-basalt-xhigh-c4,2026-12-24-xhigh-offline-c4-r1,117.056971,,51,8,995.290084,0,0,0.843137,43,0.983473,51,3434,0,51,51
 2026-12-24-muse-glimmer-1.5-30b-gufo-c4,2026-12-24-xhigh-offline-c4-r1,24.961707,,51,6,474.228611,0,0,0.882353,45,0.982264,51,2849,0,51,51
 2026-12-25-mistral-5-nano-basalt-xhigh-c4,2026-12-25-xhigh-offline-c4-r1,117.48767,,51,6,894.401885,0,0,0.882353,45,0.985438,51,3383,0,51,51
+2026-12-25-mistral-5-nano-basalt-xhigh-c4-r2,2026-12-25-xhigh-offline-c4-r2,116.706203,,51,6,869.852361,0,0,0.882353,45,0.985116,51,3208,0,51,51
