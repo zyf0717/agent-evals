@@ -6,6 +6,23 @@ contains [16 task IDs](../tasks/deepswe-mini.json) from
 independent **DeepSWE-mini** results. The subset was selected to approximate
 model rankings. Its pass rate is specific to these 16 tasks.
 
+## Published comparisons
+
+The [December 26 snapshot](../benchmarks/deepswe-mini/leaderboard-2026-12-26.json)
+contains 92 configurations with a scored outcome on every task. Five more
+are in `incomplete`, each missing one task. The `sources` object links to
+the original results and records how each was scored.
+
+For a HARD-51-style chart, map each row in `entries` to
+`(label, score_percent, setup, None)`. The label distinguishes configurations
+of the same model. Filter by `agent` or `source` to compare similar setups.
+
+`score_percent` gives each task equal weight, following LocalLLaMA.
+For local runs, average the 16 per-task pass rates and multiply by 100.
+`pooled_score_percent` weights each scored attempt equally, like
+`100 * summary.resolved_rate_scored`. These can differ when the number of
+scored attempts varies by task. The count arrays follow `task_ids` order.
+
 ## Prepare without inference
 
 Run from the repo root. The [benchmark config](../configs/deepswe-mini.json)
