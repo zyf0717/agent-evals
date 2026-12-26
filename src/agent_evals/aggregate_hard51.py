@@ -137,7 +137,7 @@ def harbor_results(jobs, replay_rewards=None):
         result = read_json(path)
         task = result["task_name"].rsplit("/", 1)[-1]
         if replay_rewards is None:
-            reward = harbor.accepted_reward(harbor.verifier_result(result))
+            reward = harbor.accepted_reward(harbor.verifier_result(result, path))
             if reward is None:
                 continue
         else:

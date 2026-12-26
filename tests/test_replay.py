@@ -46,7 +46,7 @@ class ReplayTests(unittest.TestCase):
         (root / "run_commands.sh").write_text("\n".join(commands))
         (root / "results.json").write_text(json.dumps({"trials": rows}))
 
-    def simulate(self, argv, **kwargs):
+    def simulate(self, argv, *, reward=0, **kwargs):
         self.assertNotIn("-m", argv)
         self.assertEqual(argv[argv.index("-a") + 1], replay.AGENT)
         self.assertEqual(argv[argv.index("--override-memory-mb") + 1], "8192")
@@ -55,7 +55,7 @@ class ReplayTests(unittest.TestCase):
         (path / "result.json").write_text(json.dumps({
             "task_name": Path(argv[argv.index("-p") + 1]).name,
             "config": {"agent": {"name": replay.AGENT}},
-            "verifier_result": {"rewards": {"reward": 0}},
+            "verifier_result": {"rewards": {"reward": reward}},
         }))
         (path / "verifier/output.json").write_text('{"tests":[]}')
         return subprocess.CompletedProcess(argv, 0)
@@ -83,6 +83,68 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(first["patch_bytes"], 0)
         self.assertIn("reused_result", first)
         self.assertEqual(second["source_run"], "recovery")
+
+    def test_compiler_crash_retries_only_the_same_patch_once(self):
+        for retry in ("passed", "crashed", "changed"):
+            with self.subTest(retry=retry):
+                target = self.root / retry
+                replay.prepare(self.source, target)
+                patch_path = target / "inputs/first/t1/model.patch"
+                job = target / "jobs/first/t1/job/trial"
+
+                def launch(argv, **kwargs):
+                    if retry == "passed" and (target / "compiler-crash").exists():
+                        result = self.simulate(argv, reward=1)
+                        (job / "verifier/output.json").write_text('{"tests":[{"name":"test","status":"PASSED"}]}')
+                        return result
+                    result = self.simulate(argv)
+                    (job / "verifier/run-script-stdout.txt").write_text(
+                        "# golang.org/x/crypto/ssh\npanic: runtime error: index out of range\n"
+                        "goroutine 684 [running]:\ncmd/compile/internal/ssagen.(*ssafn).AllocFrame()\n"
+                    )
+                    if retry == "changed":
+                        patch_path.write_bytes(b"changed")
+                    return result
+
+                with (
+                    patch.object(run_wave, "prefetch_task_image"),
+                    patch.object(run_wave, "check_docker_egress"),
+                    patch.object(run_wave, "remove_task_image"),
+                    patch.object(subprocess, "run", side_effect=launch) as process,
+                ):
+                    run_wave.run(target, telegram=False)
+                row = json.loads((target / "results.json").read_text())["trials"][0]
+                if retry == "changed":
+                    process.assert_called_once()
+                    self.assertIn("retry_blocked", row)
+                    continue
+                self.assertEqual(process.call_count, 2)
+                self.assertEqual(process.call_args_list[0].args, process.call_args_list[1].args)
+                first = row["previous_attempt"]
+                self.assertEqual(first["failure_kind"], "compiler_crash")
+                self.assertIsNone(first["reward"])
+                self.assertTrue((target / first["result_path"]).is_file())
+                replay.compare(target)
+                report = json.loads((target / "comparison.json").read_text())["trials"][0]
+                if retry == "passed":
+                    self.assertEqual(report["required_test_audit"]["verdict"], "passed")
+                else:
+                    self.assertEqual(row["status"], "infra_error")
+                    self.assertIsNone(report["replay_reward"])
+                    self.assertEqual(report["problem"], "compiler_crash")
+
+    def test_legacy_zero_with_compiler_crash_is_not_reused(self):
+        replay.prepare(self.source, self.target)
+        command = harbor.read_run_commands(self.target / "run_commands.sh")[0]
+        self.simulate(command)
+        result = harbor.find_result(self.target / "jobs")
+        (result.parent / "verifier/run-script-stderr.txt").write_text("cc1: internal compiler error: Segmentation fault")
+        record = json.loads((self.target / "inputs.json").read_text())["first/t1"]
+        prior = dict(record, replay_result=str(result.relative_to(self.target)), replay_reward=0)
+        job = self.root / "combined"
+        replay.reuse(self.target, prior, record, job)
+        self.assertFalse(job.exists())
+        self.assertNotIn("reused_result", record)
 
     def test_rejects_changed_patch_and_command_before_launch(self):
         replay.prepare(self.source, self.target)

@@ -8,6 +8,7 @@ Pure stdlib; nothing here executes anything.
 from collections import Counter
 import hashlib
 import json
+import re
 import shlex
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from .config import DEFAULT_AGENT
 PACKAGE_DIR = Path(__file__).resolve().parent
 CHECKOUT_SCRIPTS = PACKAGE_DIR.parent.parent / "scripts"
 AGENT_PATH = CHECKOUT_SCRIPTS if (CHECKOUT_SCRIPTS / "recovery_agents.py").is_file() else PACKAGE_DIR
+EXACT_REPLAY_AGENT = "recovery_agents:ExactReplayAgent"
 
 
 class BuilderError(Exception):
@@ -228,10 +230,29 @@ def read_run_commands(path):
 
 def parse_trial_result(path):
     """Read the binary grade and any supplementary verifier metrics."""
-    return verifier_result(json.loads(Path(path).read_bytes()))
+    path = Path(path)
+    return verifier_result(json.loads(path.read_bytes()), path)
 
 
-def verifier_result(data):
+def compiler_crashed(result):
+    """Require compiler evidence. A test panic or ordinary build error is a valid failure."""
+    for stream in ("stdout", "stderr"):
+        log = result.parent / "verifier" / f"run-script-{stream}.txt"
+        if not log.is_file():
+            continue
+        with log.open("rb") as lines:
+            panic = False
+            for line in lines:
+                if re.match(rb"(?:\S+:\d+(?::\d+)?|cc1(?:plus)?): internal compiler error:", line):
+                    return True
+                if line.startswith((b"panic:", b"fatal error:")):
+                    panic = True
+                if panic and line.startswith((b"cmd/compile/internal/", b"github.com/evanw/esbuild/internal/")):
+                    return True
+    return False
+
+
+def verifier_result(data, path=None):
     vr = data.get("verifier_result") or {}
     rewards = vr.get("rewards") or {}
     exc = data.get("exception_info") or {}
@@ -239,6 +260,8 @@ def verifier_result(data):
         "reward": rewards.get("reward"),
         "exception": exc.get("exception_type"),
     }
+    if grade["reward"] == 0 and path is not None and compiler_crashed(path):
+        grade.update(reward=None, failure_kind="compiler_crash")
     metrics = {key: value for key, value in rewards.items() if key != "reward"}
     if metrics:
         grade["verifier_metrics"] = metrics
@@ -363,7 +386,7 @@ def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_rewar
         path = result if relative_to is None else result.relative_to(relative_to)
         outcome["result_path"] = str(path)
         data = json.loads(result.read_bytes())
-        parsed = verifier_result(data)
+        parsed = verifier_result(data, result)
         if "verifier_metrics" in parsed:
             outcome["verifier_metrics"] = parsed["verifier_metrics"]
         outcome["exception"] = parsed["exception"]
@@ -371,7 +394,8 @@ def trial_outcome(jobs_dir, *, relative_to=None, returncode=None, reviewed_rewar
         if returncode in (None, 0) and reward is not None:
             outcome.update(reward=reward, status="scored")
         else:
-            outcome["failure_kind"] = "timeout" if returncode == 124 else _failure_kind(data)
+            outcome["failure_kind"] = ("timeout" if returncode == 124
+                                       else parsed.get("failure_kind") or _failure_kind(data))
             if pre_agent_failure(data) and not has_trial_output(Path(jobs_dir)):
                 outcome["pre_agent"] = True
     except (OSError, ResultAmbiguousError, json.JSONDecodeError, UnicodeDecodeError) as error:

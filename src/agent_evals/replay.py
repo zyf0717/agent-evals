@@ -13,7 +13,7 @@ from .aggregate_hard51 import read_json
 from .config import ConfigError
 from .verify_recovery import replay_verdict, required_tests, save
 
-AGENT = "recovery_agents:ExactReplayAgent"
+AGENT = harbor.EXACT_REPLAY_AGENT
 OVERRIDES = ("--override-memory-mb", "--verifier-timeout-multiplier", "--ve")
 
 
@@ -81,6 +81,8 @@ def check_verdict(result, task_id, reward):
             or config.get("agent", {}).get("name") != AGENT
             or harbor.accepted_reward(harbor.verifier_result(evidence)) != reward):
         raise ValueError(f"verifier evidence mismatch: {result}")
+    # Older scorecards counted a crashed compiler as a clean zero.
+    return None if reward == 0 and harbor.compiler_crashed(result) else reward
 
 
 def reuse(previous, prior, record, job):
@@ -88,7 +90,8 @@ def reuse(previous, prior, record, job):
     if prior["patch_sha256"] != record["patch_sha256"] or prior["source_result"] != record["source_result"]:
         raise ValueError(f"previous replay used a different input for {record['task_id']}")
     result = (previous / prior["replay_result"]).resolve()
-    check_verdict(result, record["task_id"], prior["replay_reward"])
+    if check_verdict(result, record["task_id"], prior["replay_reward"]) is None:
+        return
     dest = job / "reused" / "trial"
     dest.mkdir(parents=True)
     shutil.copyfile(result, dest / "result.json")
@@ -190,6 +193,14 @@ def compare(run):
         src = inputs[entry["output_dir"]]
         old = src["source_reward"]
         new = harbor.recorded_reward(row)
+        problem = src.get("problem") or row.get("failure_kind")
+        if new is not None:
+            result = run / row["result_path"]
+            if "problem" in src:
+                raise ValueError(f"scored replay without a source patch: {result}")
+            new = check_verdict(result, src["task_id"], new)
+            if new is None:
+                problem = "compiler_crash"
         counts["tasks"] += 1
         counts["original_passes"] += int(old == 1)
         counts["original_scored"] += int(old is not None)
@@ -204,12 +215,8 @@ def compare(run):
         counts[change] += 1
         report = dict(src, replay_result=row.get("result_path"), replay_reward=new, comparison=change)
         if new is None:
-            report["problem"] = src.get("problem") or row.get("failure_kind") or "unscored replay"
+            report["problem"] = problem or "unscored replay"
         else:
-            result = run / row["result_path"]
-            if "problem" in src:
-                raise ValueError(f"scored replay without a source patch: {result}")
-            check_verdict(result, src["task_id"], new)
             task = Path(src["task_dir"])
             if (task / "tests/config.json").is_file():
                 try:

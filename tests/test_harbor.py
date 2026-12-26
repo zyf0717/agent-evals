@@ -226,6 +226,24 @@ class TestFindAndHarvest(unittest.TestCase):
                     self.assertIsNone(harbor.recorded_reward(row))
                     self.assertNotIn("pre_agent", row)
 
+    def test_compiler_crash_requires_toolchain_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "result.json").write_text('{"task_name":"task","verifier_result":{"rewards":{"reward":0}}}')
+            (root / "verifier").mkdir()
+            log = root / "verifier/run-script-stderr.txt"
+            for text, crash in [
+                ("fatal error: unexpected signal\ngithub.com/evanw/esbuild/internal/js_printer.print()", True),
+                ("main.go:34: internal compiler error: unexpected fault", True),
+                ("main.go:34: undefined: Foo\nFAIL pkg [build failed]", False),
+                ("panic: runtime error: index out of range\npkg.TestScanner()", False),
+            ]:
+                with self.subTest(text=text):
+                    log.write_text(text)
+                    row = harbor.trial_outcome(root, returncode=0)
+                    self.assertEqual(row.get("failure_kind"), "compiler_crash" if crash else None)
+                    self.assertEqual(harbor.recorded_reward(row), None if crash else 0)
+
     def test_deepswe_metrics_do_not_override_binary_reward(self):
         task = "aiomonitor-task-snapshots-diff"
         metrics = {"f2p_passed": 0, "f2p_total": 53, "p2p_passed": 8, "p2p_total": 8,
