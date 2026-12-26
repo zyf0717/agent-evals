@@ -283,7 +283,10 @@ def identity(run, label):
     metadata = optional_snapshot(run, "run.json")
     total = len(read_manifest(run / "manifest.jsonl"))
     if label is None:
-        name = "HARD-51" if run.name.startswith("hard51") else run.name
+        if metadata.get("dataset") == "LocalLLaMA/deepswe-mini":
+            name = "DeepSWE-mini"
+        else:
+            name = "HARD-51" if run.name.startswith("hard51") else run.name
         drafting = metadata.get("drafting") or metadata.get("model_slug")
         if drafting == "dflash2":
             drafting = "DFlash2"

@@ -146,6 +146,36 @@ class ReplayTests(unittest.TestCase):
         self.assertFalse(job.exists())
         self.assertNotIn("reused_result", record)
 
+    def test_replay_uses_source_job_lock_and_rejects_other_verifier_versions(self):
+        lock = self.source / "jobs/first/t1/job/lock.json"
+        lock.write_text('{"harbor":{"version":"0.27.0"}}')
+        replay.prepare(self.source, self.target)
+        record = replay.validate_inputs(self.target)["first/t1"]
+        command = harbor.read_run_commands(self.target / "run_commands.sh")[0]
+        self.assertEqual(harbor.command_executable(command), harbor.versioned_harbor("0.27.0"))
+        with patch.object(run_wave, "check_docker_egress", side_effect=ValueError("wrong version")) as check:
+            with self.assertRaisesRegex(ValueError, "wrong version"):
+                run_wave.run(self.target, telegram=False)
+            check.assert_called_once_with(record["harbor_bin"], "0.27.0")
+        self.simulate(command)
+        result = harbor.find_result(self.target / "jobs")
+        prior = dict(record, replay_result=str(result.relative_to(self.target)), replay_reward=0)
+        dest = self.root / "combined"
+        replay_lock = result.parent.parent / "lock.json"
+        replay_lock.write_text('{"harbor":{"version":"0.31.0"}}')
+        replay.reuse(self.target, prior, record, dest)
+        self.assertFalse(dest.exists())
+        replay_lock.write_bytes(lock.read_bytes())
+        replay.reuse(self.target, prior, record, dest)
+        self.assertEqual(replay.job_version(harbor.find_result(dest).parent), "0.27.0")
+
+    def test_replay_preserves_explicit_source_executable(self):
+        path = self.source / "run_commands.sh"
+        path.write_text(path.read_text().replace("harbor run", "env PYTHONPATH=/src /custom/bin/harbor run"))
+        replay.prepare(self.source, self.target)
+        command = harbor.read_run_commands(self.target / "run_commands.sh")[0]
+        self.assertEqual(harbor.command_executable(command), "/custom/bin/harbor")
+
     def test_rejects_changed_patch_and_command_before_launch(self):
         replay.prepare(self.source, self.target)
         path = self.target / "inputs/first/t1/model.patch"

@@ -120,11 +120,18 @@ def resolve_model_id(cfg, served_models):
     return served_models[0]
 
 
+def harbor_version(protocol):
+    pin = protocol.get("harness_version", "")
+    if pin.startswith("harbor=="):
+        return pin.removeprefix("harbor==")
+
+
 def benchmark_source(cfg):
     return {
         "dataset": cfg["dataset"],
         "dataset_revision": cfg.get("dataset_revision"),
         "official_repo_sha": cfg["protocol"].get("official_repo_sha"),
+        "harbor_version": harbor_version(cfg["protocol"]),
     }
 
 

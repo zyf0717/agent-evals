@@ -10,7 +10,8 @@ import subprocess
 
 from . import harbor, manifest, run_wave
 from .aggregate_hard51 import read_json
-from .config import ConfigError
+from .config import ConfigError, harbor_version
+from .telemetry import optional_snapshot
 from .verify_recovery import replay_verdict, required_tests, save
 
 AGENT = harbor.EXACT_REPLAY_AGENT
@@ -53,10 +54,15 @@ def source_patch(run, row):
     return patch
 
 
-def replay_command(output, key, task, overrides):
+def job_version(trial):
+    # Harbor records its own version in the job lock, one level above the trial.
+    return optional_snapshot(trial.parent, "lock.json").get("harbor", {}).get("version")
+
+
+def replay_command(output, key, task, overrides, executable="harbor"):
     if len(overrides) % 2 or any(arg not in OVERRIDES for arg in overrides[::2]):
         raise ValueError(f"invalid replay overrides for {key}")
-    return ["env", f"PYTHONPATH={harbor.AGENT_PATH}", "harbor", "run", "-p", str(task),
+    return ["env", f"PYTHONPATH={harbor.AGENT_PATH}", executable, "run", "-p", str(task),
             "-e", "docker", "-a", AGENT, "--ak", f"patch_path={output / 'inputs' / key / 'model.patch'}",
             "-n", "1", "--jobs-dir", str(output / "jobs" / key), *overrides]
 
@@ -90,11 +96,18 @@ def reuse(previous, prior, record, job):
     if prior["patch_sha256"] != record["patch_sha256"] or prior["source_result"] != record["source_result"]:
         raise ValueError(f"previous replay used a different input for {record['task_id']}")
     result = (previous / prior["replay_result"]).resolve()
+    if record.get("harbor_version") and job_version(result.parent) != record["harbor_version"]:
+        return
+    if prior.get("overrides") != record.get("overrides"):
+        return
     if check_verdict(result, record["task_id"], prior["replay_reward"]) is None:
         return
     dest = job / "reused" / "trial"
     dest.mkdir(parents=True)
     shutil.copyfile(result, dest / "result.json")
+    lock = result.parent.parent / "lock.json"
+    if lock.is_file():
+        shutil.copyfile(lock, dest.parent / "lock.json")
     verifier = result.parent / "verifier"
     if verifier.is_dir():
         shutil.copytree(verifier, dest / "verifier", symlinks=True)
@@ -103,6 +116,9 @@ def reuse(previous, prior, record, job):
 
 def prepare(source, output, recoveries=(), previous=None, tasks_root=None):
     rows = list(checked_rows(source))
+    version = optional_snapshot(source, "run.json").get("harbor_version")
+    if not version:
+        version = harbor_version(optional_snapshot(source, "bench.json").get("protocol", {}))
     originals = {e["output_dir"]: (e, row) for e, row in rows}
     recovered = {}
     for recovery in recoveries:
@@ -112,6 +128,9 @@ def prepare(source, output, recoveries=(), previous=None, tasks_root=None):
             for field in ("resolved_model", "sampling_fingerprint"):
                 if original_receipt.get(field) != retry_receipt.get(field):
                     raise ValueError(f"{recovery}: {field} differs from source")
+        plan = optional_snapshot(recovery, "plan.json")
+        retries = plan.get("trials", []) if isinstance(plan, dict) else []
+        retry_commands = {r["entry"]["output_dir"]: r["argv"] for r in retries}
         for entry, row in checked_rows(recovery):
             key = entry["output_dir"]
             if key in recovered or key not in originals or entry != originals[key][0]:
@@ -119,7 +138,7 @@ def prepare(source, output, recoveries=(), previous=None, tasks_root=None):
             original = originals[key][1]
             if harbor.recorded_reward(original) is not None or source_patch(source, original):
                 raise ValueError(f"recovery would replace existing evidence: {key}")
-            recovered[key] = recovery, row
+            recovered[key] = recovery, row, retry_commands.get(key)
 
     prior = previous_results(previous)
     commands = harbor.read_run_commands(source / "run_commands.sh")
@@ -128,6 +147,8 @@ def prepare(source, output, recoveries=(), previous=None, tasks_root=None):
     lines = ["#!/usr/bin/env bash", "set -euo pipefail"]
     for (entry, original), command in zip(rows, commands, strict=True):
         key, task_id = entry["output_dir"], entry["task_id"]
+        run, row, retry = recovered.get(key, (source, original, None))
+        command = retry or command
         task = Path(command[command.index("-p") + 1])
         slot = Path(command[command.index("--jobs-dir") + 1])
         if task.name != task_id or slot.parts[-2:] != Path(key).parts:
@@ -139,12 +160,16 @@ def prepare(source, output, recoveries=(), previous=None, tasks_root=None):
         for i, arg in enumerate(command):
             if arg in OVERRIDES:
                 overrides.extend([arg, command[i + 1]])
-        run, row = recovered.get(key, (source, original))
+        patch = source_patch(run, row)
+        locked = job_version(patch.parent.parent) if patch else None
+        executable = harbor.command_executable(command)
+        if executable == "harbor":
+            executable = harbor.versioned_harbor(locked or version)
         record = dict(source_run=run.name, source_trial=row["trial"], task_id=task_id,
                       source_reward=harbor.recorded_reward(row), source_result=row.get("result_path"),
+                      harbor_bin=executable, harbor_version=locked or version,
                       task_dir=str(task), overrides=overrides)
         inputs[key] = record
-        patch = source_patch(run, row)
         if patch is None:
             record["problem"] = "missing source patch"
         else:
@@ -156,7 +181,7 @@ def prepare(source, output, recoveries=(), previous=None, tasks_root=None):
             match = prior.get((run.name, task_id, row["trial"]))
             if match:
                 reuse(previous, match, record, output / "jobs" / key)
-        lines.append(harbor.command_string(replay_command(output, key, task, overrides)))
+        lines.append(harbor.command_string(replay_command(output, key, task, overrides, executable)))
     manifest.write_manifest([entry for entry, _ in rows], output / "manifest.jsonl")
     save(output / "inputs.json", inputs)
     save(output / "run.json", dict(run_id=output.name, agent=AGENT, entries=len(rows),
@@ -176,7 +201,8 @@ def validate_inputs(run):
         key = entry["output_dir"]
         record = inputs[key]
         if (record["task_id"] != entry["task_id"] or record["source_trial"] != entry["trial"]
-                or cmd != replay_command(run, key, record["task_dir"], record["overrides"])):
+                or cmd != replay_command(run, key, record["task_dir"], record["overrides"],
+                                         record.get("harbor_bin", "harbor"))):
             raise ValueError(f"replay command mismatch for {key}")
         patch = run / "inputs" / key / "model.patch"
         digest = sha256(patch.read_bytes()).hexdigest() if patch.is_file() else None
@@ -196,6 +222,8 @@ def compare(run):
         problem = src.get("problem") or row.get("failure_kind")
         if new is not None:
             result = run / row["result_path"]
+            if src.get("harbor_version") and job_version(result.parent) != src["harbor_version"]:
+                raise ValueError(f"replay Harbor version differs from source: {result}")
             if "problem" in src:
                 raise ValueError(f"scored replay without a source patch: {result}")
             new = check_verdict(result, src["task_id"], new)

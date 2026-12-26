@@ -12,6 +12,7 @@ from hashlib import sha256
 from heapq import nlargest
 from itertools import accumulate
 import json
+import math
 from pathlib import Path
 import shutil
 import socket
@@ -119,19 +120,26 @@ def docker_preparation():
         yield lock
 
 
-def check_docker_egress():
-    harbor_path = shutil.which("harbor")
+def check_docker_egress(executable="harbor", expected_version=None):
+    harbor_path = shutil.which(executable)
     if harbor_path is None:
-        raise ValueError("Harbor 0.27 is required on PATH")
+        raise ValueError(f"Harbor executable unavailable: {executable}")
     harbor_python = Path(harbor_path).resolve().with_name("python")
-    probe = (
-        "from harbor.environments.docker.docker import DockerEnvironment; "
-        "raise SystemExit(not DockerEnvironment._egress_control_kernel_support())"
-    )
+    probe = """
+import sys
+from importlib.metadata import version
+
+actual = version("harbor")
+if sys.argv[1] and sys.argv[1] != actual:
+    sys.exit(f"Expected Harbor {sys.argv[1]}, found {actual} at {sys.executable}")
+from harbor.environments.docker.docker import DockerEnvironment
+sys.exit(not DockerEnvironment._egress_control_kernel_support())
+"""
     with docker_preparation():
-        completed = subprocess.run([harbor_python, "-c", probe], timeout=40)
+        completed = subprocess.run([harbor_python, "-c", probe, expected_version or ""],
+                                   stderr=subprocess.PIPE, text=True, timeout=40)
     if completed.returncode:
-        raise ValueError("docker: Harbor egress capability probe failed")
+        raise ValueError(completed.stderr.strip() or "docker: Harbor egress capability probe failed")
     print("docker: Harbor egress capability probe passed")
 
 
@@ -201,11 +209,22 @@ def remove_task_image(image):
     raise RuntimeError(f"could not remove {image}: {error}")
 
 
+def trial_timeout(command, workspace):
+    """Keep the four-hour floor and reserve an hour for setup and verification."""
+    if "--agent-timeout-multiplier" not in command:
+        return "4h"
+    task = (workspace or Path.cwd()) / command[command.index("-p") + 1] / "task.toml"
+    agent_seconds = tomllib.loads(task.read_text())["agent"]["timeout_sec"]
+    multiplier = float(command[command.index("--agent-timeout-multiplier") + 1])
+    return f"{max(4, math.ceil(agent_seconds * multiplier / 3600) + 1)}h"
+
+
 def launch_harbor(run_dir, command, output, log, workspace):
+    timeout = trial_timeout(command, workspace)
     output.mkdir(parents=True)
     with log.open("x") as stream:
         completed = subprocess.run(
-            ["timeout", "--signal=INT", "--kill-after=90s", "4h", *command],
+            ["timeout", "--signal=INT", "--kill-after=90s", timeout, *command],
             cwd=workspace, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
         )
     return harbor.trial_outcome(output, relative_to=run_dir, returncode=completed.returncode, log=log)
@@ -251,7 +270,7 @@ def run_trial(run_dir, index, total, entry, command, output, prepare, *, workspa
         if retryable_start(outcome):
             time.sleep(2)
             try:
-                check_docker_egress()
+                check_docker_egress(harbor.command_executable(command))
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
                 outcome["retry_blocked"] = str(error)
             else:
@@ -407,7 +426,14 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
     receipt = optional_snapshot(run_dir, "receipt.json") if replay is None else {}
     with wave_gate(run_dir, replay), ExitStack() as stack:
         if images:
-            check_docker_egress()
+            version = optional_snapshot(run_dir, "run.json").get("harbor_version")
+            inputs = optional_snapshot(run_dir, "inputs.json") if replay is not None else {}
+            runtimes = {
+                (harbor.command_executable(cmd), inputs.get(entry["output_dir"], {}).get("harbor_version", version))
+                for entry, cmd, _, existing, _ in plan if existing is None
+            }
+            for executable, expected in runtimes:
+                check_docker_egress(executable, expected)
         journal = stack.enter_context((run_dir / "attempts.jsonl").open("x", buffering=1))
         wave = {}
         if replay is not None:

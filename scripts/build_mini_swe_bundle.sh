@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Build at the container mount point so Python symlinks and shebangs stay valid.
 set -euo pipefail
-if [[ $# != 1 ]]; then
-    echo "Usage: $0 NEW_BUNDLE_DIRECTORY" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+    echo "Usage: $0 NEW_BUNDLE_DIRECTORY [LOCK_FILE]" >&2
     exit 2
 fi
 
-lock=$(realpath "$(dirname "$0")/../configs/mini-swe-agent-linux-x86_64.txt")
+lock=${2:-"$(dirname "$0")/../configs/mini-swe-agent-linux-x86_64.txt"}
 builder=python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 mkdir -p "$(dirname "$1")"
 output=$(realpath "$1")

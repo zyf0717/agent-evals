@@ -102,6 +102,13 @@ python3 scripts/replay.py compare runs/replay
 `prepare` and `compare` work offline. Use `--tasks-root PATH` with `prepare`
 if the pinned task checkout moved. The generated commands use the exact
 patch agent and carry over memory, verifier environment and timeout overrides.
+Replay uses the source Harbor executable and checks its version against the
+job's `lock.json`. For older commands that used `PATH`, it selects the
+[versioned installation](runner-setup.md) from the lock or saved run settings.
+A prior result with a different Harbor version or verifier overrides is
+regraded. Patch replay runs without mini-swe-agent, LiteLLM inference or
+a model endpoint.
+
 `run` checks commands and patch hashes before using the
 [wave runner](running.md#configure-replays-per-ubuntu-host). A zero-byte patch
 runs normally. A missing patch stays unscored without starting Harbor.

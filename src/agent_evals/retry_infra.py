@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 from . import harbor, manifest, model_relay, notify_telegram, receipts, run_wave
+from .telemetry import optional_snapshot
 
 
 def read_json(path):
@@ -77,7 +78,8 @@ def prepare(source, output, trials, confirmed, *, relay_image=None, workspace=No
     output.mkdir(parents=True)
     manifest.write_manifest([row["entry"] for row in plan], output / "manifest.jsonl")
     receipts.write_receipt(original, output / "original-receipt.json")
-    settings = {"source_run": str(source), "trials": plan}
+    settings = {"source_run": str(source), "trials": plan,
+                "harbor_version": optional_snapshot(source, "run.json").get("harbor_version")}
     if relay_image:
         settings["relay_image"] = relay_image
     (output / "plan.json").write_text(
@@ -97,7 +99,7 @@ def prepare(source, output, trials, confirmed, *, relay_image=None, workspace=No
     print(f"Prepared {len(plan)} retries. Review {output / 'plan.json'}")
 
 
-def preflight(output, *, relay_image=None):
+def preflight(output, *, executable="harbor", version=None, relay_image=None):
     original = read_json(output / "original-receipt.json")
     live = receipts.build_receipt({
         "base_url": original["base_url"],
@@ -107,7 +109,7 @@ def preflight(output, *, relay_image=None):
     if problems := receipts.check_recovery_receipt(live, original):
         raise ValueError(", ".join(problems))
 
-    run_wave.check_docker_egress()
+    run_wave.check_docker_egress(executable, version)
     if relay_image:
         model_relay.upstream(live["base_url"])
         if not shutil.which("socat"):
@@ -188,7 +190,8 @@ def main(argv=None, *, workspace=None):
             return 0
         settings = read_json(output / "plan.json")
         plan, relay_image = settings["trials"], settings.get("relay_image")
-        live = preflight(output, relay_image=relay_image)
+        executable = harbor.command_executable(plan[0]["argv"]) if plan else "harbor"
+        live = preflight(output, executable=executable, version=settings.get("harbor_version"), relay_image=relay_image)
         if args.command == "run":
             return run(output, plan, live, relay_image=relay_image, workspace=workspace,
                        telegram=not args.no_telegram)

@@ -159,6 +159,14 @@ class NotifyTelegramTests(unittest.TestCase):
         matched = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
         self.assertIn("Queue · 20.0s (20% of wall) · p95 20.0s", matched)
 
+    def test_deepswe_alert_uses_dataset_name_for_custom_run_ids(self):
+        (self.run / "manifest.jsonl").touch()
+        (self.run / "run.json").write_text(json.dumps({
+            "dataset": "LocalLLaMA/deepswe-mini", "model_slug": "glimmer", "reasoning_effort": "xhigh",
+        }))
+        label, _, _ = notify_telegram.identity(self.run, None)
+        self.assertEqual(label, "DeepSWE-mini · glimmer xhigh")
+
     def test_wave_workers_and_serving_slots_are_separate_on_second_line(self):
         (self.run / "manifest.jsonl").touch()
         (self.run / "run.json").write_text('{"concurrency": 1, "engine": "Crucible 0.57.0", "serving_slots": 4}')

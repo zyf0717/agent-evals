@@ -96,7 +96,8 @@ def run_task(row, entry, output, model, bench, overlay):
     if row.get("serial_go"):
         flags = spec["verifier"].get("env", {}).get("GOFLAGS", "")
         verify += ["--ve", "GOFLAGS=" + f"{flags} -p=1".strip()]
-    common = ["env", f"PYTHONPATH={harbor.AGENT_PATH}", "harbor", "run", "-p", str(task), "-e", "docker", "-n", "1"]
+    common = ["env", f"PYTHONPATH={harbor.AGENT_PATH}", harbor.harbor_bin(protocol), "run",
+              "-p", str(task), "-e", "docker", "-n", "1"]
     trial = entry["output_dir"]
 
     event(f"ORACLE_START {task_id}")

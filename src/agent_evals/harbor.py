@@ -12,7 +12,7 @@ import re
 import shlex
 from pathlib import Path
 
-from .config import DEFAULT_AGENT
+from .config import DEFAULT_AGENT, harbor_version
 
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -39,6 +39,22 @@ DEFAULT_TASK_MEMORY_MB = {
 }
 
 MINI_SWE_ROOT = "/opt/mini-swe"
+
+
+def versioned_harbor(version):
+    if not version:
+        return "harbor"
+    return str(Path.home() / ".local/share/agent-evals" / f"harbor-{version}" / "bin/harbor")
+
+
+def harbor_bin(protocol):
+    if path := protocol.get("harbor_bin"):
+        return str(Path(path).expanduser())
+    return versioned_harbor(harbor_version(protocol))
+
+
+def command_executable(command):
+    return command[command.index("run") - 1]
 
 
 def task_memory_mb(protocol, task_id):
@@ -93,6 +109,7 @@ def mini_swe_setup(protocol):
         target = constraint.get("container_path")
         if not source or not target:
             raise BuilderError("protocol.uv_constraint requires host_path and container_path")
+        source = str(Path(source).absolute())
         args = ["--ae", f"UV_CONSTRAINT={target}"]
     else:
         return []
@@ -159,9 +176,16 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         kwargs = mini_swe_kwargs(sampling)
         if protocol.get("crucible_telemetry"):
             kwargs["extra_headers"] = {"X-Client-Request-Id": crucible_trial_id(entry)}
-        if kwargs:
+        native_model = {"model_kwargs": kwargs} if kwargs else {}
+        if agent_version.startswith("3."):
+            window = model_cfg.get("context_window")
+            if type(window) is not int or window <= 0:
+                raise BuilderError("mini-swe-agent 3 needs a positive context_window in the model config "
+                                   "or context/max_context in receipt health")
+            native_model["context_window"] = window
+        if native_model:
             # Harbor requires an explicit format to preserve base_url with a native config.
-            config = json.dumps({"model": {"model_kwargs": kwargs}}, separators=(",", ":"))
+            config = json.dumps({"model": native_model}, separators=(",", ":"))
             agent_args += ["--api-format", "openai_chat_completions", "--ak", f"config={config}"]
 
     task_id = _safe_component(entry["task_id"], "task_id")
@@ -172,7 +196,7 @@ def build_run_command(entry, model_cfg, bench_cfg, jobs_root):
         f"{str(jobs_root).rstrip('/')}/{entry['output_dir']}", "jobs dir")
     argv = [
         *prefix,
-        "harbor", "run",
+        harbor_bin(protocol), "run",
         "-p", f"{tasks_root}/{task_id}",
         "-e", "docker",
         "-a", agent_class,
@@ -218,12 +242,11 @@ def read_run_commands(path):
     """Read trial commands, including the import environment for custom agents."""
     commands = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if not line.startswith(("harbor run ", "env ")):
+        if not line.startswith(("harbor run ", "env ", "/")):
             continue
         argv = shlex.split(line)
-        if argv[:2] == ["harbor", "run"] or (
-            argv[2:4] == ["harbor", "run"] and argv[1].startswith("PYTHONPATH=")
-        ):
+        offset = 2 if argv[0] == "env" and len(argv) > 1 and argv[1].startswith("PYTHONPATH=") else 0
+        if len(argv) >= offset + 2 and Path(argv[offset]).name == "harbor" and argv[offset + 1] == "run":
             commands.append(argv)
     return commands
 

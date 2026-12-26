@@ -21,9 +21,15 @@ The checked-in IDs are sufficient. To verify them against Hugging Face,
 run `python3 scripts/fetch_tasks.py --deepswe-mini --out-dir build` and
 `cmp tasks/deepswe-mini.json build/deepswe-mini.json`.
 
-Use Harbor 0.27.0 and Docker with mini-swe-agent 2.4.6. This local setup
-uses Harbor's native separate verifier. Upstream uses Pier. The locked
-Codex adapter depends on Scale's tooling and is unavailable here.
+Use Docker and install Harbor 0.31.0 separately from HARD-51's Harbor
+0.27.0. The renderer selects the executable below from `protocol.harness_version`. This setup uses Harbor's native separate verifier.
+Upstream uses Pier. The locked Codex adapter depends on Scale's tooling.
+
+```sh
+runtime="$HOME/.local/share/agent-evals/harbor-0.31.0"
+uv venv --python 3.14 "$runtime"
+uv pip install --python "$runtime/bin/python" 'harbor==0.31.0' 'litellm==1.115.1'
+```
 
 To check grading without a model, run the reference solution and empty
 submission. Expect binary `reward` values of 1 and 0 respectively. These
@@ -31,8 +37,8 @@ commands may download Docker images.
 
 ```sh
 task=build/deep-swe/tasks/aiomonitor-task-snapshots-diff
-harbor run -p "$task" -e docker -a oracle -n 1 --jobs-dir build/mini-controls/oracle
-harbor run -p "$task" -e docker -a nop -n 1 --jobs-dir build/mini-controls/nop
+"$runtime/bin/harbor" run -p "$task" -e docker -a oracle -n 1 --jobs-dir build/mini-controls/oracle
+"$runtime/bin/harbor" run -p "$task" -e docker -a nop -n 1 --jobs-dir build/mini-controls/nop
 ```
 
 ## Cache for offline use
@@ -45,48 +51,72 @@ The seeder skips matching digests. Confirm `16/16 images cached` before disconne
 bash scripts/seed_image_registry.sh tasks/deepswe-mini-images.tsv
 ```
 
-Set `protocol.mini_swe_bundle` in the local config to the absolute path of the
-[offline agent bundle](runner-setup.md#offline-mini-swe-agent). Run the controls
-above while online to cache Harbor's network sidecar and kernel probe. Keep
-the pinned checkout. Each verifier builds from its task image and local
-`tests/` files. The runner removes task image tags after their last trial,
+Build the [offline agent bundle](runner-setup.md#offline-mini-swe-agent) once
+with the [DeepSWE lock](../configs/deepswe-mini-linux-x86_64.txt). It pins
+mini-swe-agent 3.1.0 and LiteLLM 1.115.1 for CPython 3.12 on glibc and musl.
+
+```sh
+bundle="$HOME/.local/share/agent-evals/mini-swe-3.1.0-linux-x86_64"
+scripts/build_mini_swe_bundle.sh "$bundle" configs/deepswe-mini-linux-x86_64.txt
+```
+
+Set `protocol.mini_swe_bundle` to the absolute path of this bundle in the
+local config. It takes precedence over the template's online constraints.
+Run the controls above while online to cache Harbor's network sidecar and
+kernel probe. Keep the pinned checkout. Each verifier builds from its task
+image and local `tests/` files. The runner removes task image tags after their last trial,
 so use the local registry on every wave. A cache miss falls back to the
 upstream registry.
 
 ## Prepare a wave
 
-Copy the template to `configs/local/deepswe-mini.json` and follow
-[runner setup](runner-setup.md) steps 2–4. Use the DeepSWE checkout above
-in place of the Scale checkout. Each `task.toml` supplies the Docker image
-and a three-hour agent timeout. The default multiplier is 1.0.
+Copy `configs/deepswe-mini.json` to `configs/local/deepswe-mini.json` on a
+new runner. Configure the [agent key and endpoint](runner-setup.md) and
+the bundle above. For local inference, set `agent_timeout_multiplier` to
+`2.0`. This gives the agent six hours per task, twice the upstream budget.
+The wave runner allows seven hours for the entire trial, including setup
+and verification. The verifier retains its 30-minute limit.
+
+Mini-swe-agent 3 needs the served context window for local models. The
+renderer reads `health.context` or `health.max_context` from the receipt.
+Set a positive integer `context_window` in the model config to override
+this or supply a missing value.
+
+The following example uses the [GTi13 Qwen relay](runner-setup.md#local-docker-runner-on-gti13).
+Set `protocol.allow_agent_host` to `127.0.0.1` and `protocol.extra_docker_compose`
+to the absolute path of `runs/local-qwen4-runner/model-compose.json`.
+Capture the host endpoint in the receipt and render with the matching
+loopback model config. Both must use the same model and sampling settings.
 
 ```sh
 RUN="deepswe-mini-$(date -u +%Y%m%dT%H%M%SZ)"
 BENCH=configs/local/deepswe-mini.json
-make manifest RUN="$RUN" BENCH_CONFIG="$BENCH"
-```
-
-Manifest generation is offline. The default is three attempts per task
-(48 trials). Add `TRIALS=1` for a single pass. To pilot fewer tasks, pass
-`T_TASKS` with a file listing the selected IDs and label the run as a pilot.
-
-Once the endpoint is ready, capture its settings and review the commands.
-Use the same `MODEL_CONFIG` for all three Make targets.
-
-```sh
-make receipt RUN="$RUN" &&
-  make render RUN="$RUN" BENCH_CONFIG="$BENCH" &&
+MODEL=configs/local/qwen4-35b-a3b-high.json
+make manifest RUN="$RUN" BENCH_CONFIG="$BENCH" MODEL_CONFIG="$MODEL" TRIALS=1
+make receipt RUN="$RUN" MODEL_CONFIG="$MODEL" &&
+  make render RUN="$RUN" BENCH_CONFIG="$BENCH" MODEL_CONFIG=runs/local-qwen4-runner/model.json &&
   cat "runs/$RUN/run_commands.sh"
 ```
 
-Only launch the reviewed wave when ready for inference. For an offline
-wave on GTi13, the configured model endpoint must still be reachable.
+Manifest generation is offline. Omit `TRIALS=1` for the default three
+attempts per task (48 trials). For a pilot, pass `T_TASKS` with a file
+listing the selected IDs and label the run as a pilot.
+
+After review, launch with the relay. The endpoint must remain reachable.
+[Telegram alerts](running.md#telegram-trial-alerts) start automatically
+when configured, just as for HARD-51. Each completed trial triggers an
+alert with the running score. Pass `--no-telegram` to skip alerts for one run.
 
 ```sh
+printf 'exec python3 scripts/run_wave.py "runs/%s" --image-registry 127.0.0.1:5000\n' "$RUN" > "runs/$RUN/wave.sh"
 HARBOR_TELEMETRY=0 LITELLM_LOCAL_MODEL_COST_MAP=True \
-  python3 scripts/run_wave.py "runs/$RUN" --image-registry 127.0.0.1:5000 --no-telegram
+  runs/local-qwen4-runner/run-with-model.sh "runs/$RUN/wave.sh"
 make collect RUN="$RUN"
 ```
+
+For a direct connection, omit the Compose overlay, allow the endpoint IP,
+render with `MODEL_CONFIG="$MODEL"` and run `bash "runs/$RUN/wave.sh"`
+with the same environment variables.
 
 ## Interpret results
 

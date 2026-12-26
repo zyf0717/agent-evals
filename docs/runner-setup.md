@@ -1,11 +1,19 @@
 # Runner setup
 
 Use Python 3.12 or newer, Docker Engine, and Docker Compose on the runner host.
-Install the pinned Harbor version with `uv`.
+Install HARD-51's Harbor in its own environment. [DeepSWE-mini](deepswe-mini.md)
+uses a separate installation. Existing `uv tool` installs can stay on `PATH`.
 
 ```sh
-uv tool install 'harbor==0.27.0'
+runtime="$HOME/.local/share/agent-evals/harbor-0.27.0"
+uv venv --python 3.14 "$runtime"
+uv pip install --python "$runtime/bin/python" 'harbor==0.27.0'
 ```
+
+The renderer selects `~/.local/share/agent-evals/harbor-<version>/bin/harbor`
+from `protocol.harness_version`. For another location, set `protocol.harbor_bin`
+to the absolute path to that version's `harbor` executable. The wave checks
+the installed version before starting trials.
 
 Copy the model and benchmark templates into the ignored `configs/local/`
 directory before editing them.

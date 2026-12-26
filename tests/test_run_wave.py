@@ -61,6 +61,15 @@ class DockerWaveTests(unittest.TestCase):
         self.egress = self.enterContext(patch.object(run_wave, "check_docker_egress"))
         self.observer = self.enterContext(patch.object(run_wave.notify_telegram, "start_observer"))
 
+    def test_trial_timeout_reserves_time_for_verification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "task").mkdir()
+            for seconds, multiplier, expected in [(3000, "2.5", "4h"), (10800, "2.0", "7h")]:
+                (root / "task/task.toml").write_text(f"[agent]\ntimeout_sec = {seconds}\n")
+                command = ["harbor", "run", "-p", "task", "--agent-timeout-multiplier", multiplier]
+                self.assertEqual(run_wave.trial_timeout(command, root), expected)
+
     def test_failed_egress_check_leaves_wave_unstarted(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

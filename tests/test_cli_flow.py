@@ -67,6 +67,7 @@ class TestOfflineRunFlow(unittest.TestCase):
         self.assertTrue(manifest.is_file(), m.stdout)
         meta = json.loads((self.run_dir / "run.json").read_text())
         self.assertEqual(meta["run_id"], self.run_id)
+        self.assertEqual(meta["harbor_version"], "0.27.0")
         entries = [json.loads(l) for l in manifest.read_text().splitlines() if l.strip()]
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["output_dir"], "instance_Fixture__task-a/t1")
@@ -91,6 +92,8 @@ class TestOfflineRunFlow(unittest.TestCase):
                         cwd=self.tmp)
         self.assertEqual(r1.returncode, 0, r1.stderr)
         sh = (self.run_dir / "run_commands.sh").read_text()
+        self.assertIn("/harbor-0.27.0/bin/harbor run ", sh)
+        self.assertIn("version=2.4.6", sh)
         self.assertIn(" -e docker ", sh)
         self.assertIn("fixture-served-model", sh)
         self.assertIn("base_url=http://127.0.0.1:9/v1", sh)
@@ -161,16 +164,27 @@ class TestOfflineRunFlow(unittest.TestCase):
         self.assertEqual(entries, manifest.build_manifest(ids, 3, self.run_id))
         meta = config.load(self.run_dir / "run.json")
         self.assertEqual(meta["dataset"], "LocalLLaMA/deepswe-mini")
+        self.assertEqual(meta["harbor_version"], "0.31.0")
         self.assertEqual(meta["dataset_revision"], config.load(bench)["dataset_revision"])
 
         out = self.run_dir / "run_commands.sh"
         args = ("render_commands.py", "--model-config", self.model_cfg, "--manifest", path,
                 "--receipt", self.receipt, "--out", out, "--bench-config")
-        rendered = run_script(*args, bench, cwd=self.tmp)
+        missing = run_script(*args, bench, cwd=ROOT)
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("context_window", missing.stderr)
+        receipt = json.loads(self.receipt.read_text())
+        receipt["health"] = {"max_context": 262144}
+        self.receipt.write_text(json.dumps(receipt))
+        rendered = run_script(*args, bench, cwd=ROOT)
         self.assertEqual(rendered.returncode, 0, rendered.stderr)
         for cmd, entry in zip(harbor.read_run_commands(out), entries, strict=True):
+            self.assertEqual(cmd[2], str(Path.home() / ".local/share/agent-evals/harbor-0.31.0/bin/harbor"))
+            self.assertIn("version=3.1.0", cmd)
+            native = next(arg.removeprefix("config=") for arg in cmd if arg.startswith("config="))
+            self.assertEqual(json.loads(native)["model"]["context_window"], 262144)
             self.assertEqual(cmd[cmd.index("-p") + 1], f"build/deep-swe/tasks/{entry['task_id']}")
-            self.assertEqual(cmd[cmd.index("--agent-timeout-multiplier") + 1], "1.0")
+            self.assertEqual(cmd[cmd.index("--agent-timeout-multiplier") + 1], "2.0")
         for overrides, reason in [((self.bench_cfg,), "dataset"),
                                   ((bench, "--agent", "codex"), "Codex")]:
             refused = run_script(*args, *overrides, cwd=self.tmp)

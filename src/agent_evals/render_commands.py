@@ -54,6 +54,9 @@ def main(argv=None):
                     f"configured model {model_cfg['model']!r} differs from receipt model {resolved!r}"
                 )
             model_cfg["resolved_model"] = resolved
+            health = receipt.get("health")
+            if isinstance(health, dict):
+                model_cfg.setdefault("context_window", health.get("context") or health.get("max_context"))
         bench_cfg = cfgmod.validate_bench_config(cfgmod.load(args.bench_config))
         run_path = pathlib.Path(args.manifest).with_name("run.json")
         if run_path.is_file():

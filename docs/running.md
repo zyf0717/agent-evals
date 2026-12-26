@@ -66,15 +66,9 @@ This default applies when rendering new run commands.
 
 The wave score comes from the task's Harbor verifier. Review the patches
 after the wave, when the scores and verifier logs are available. To check
-whether a verdict reproduces from the patch alone, use the original task
-and verifier overrides to replay the patch in a fresh container. Set
-`TASK_DIR` and `PATCH_PATH` to absolute paths.
-
-```sh
-PYTHONPATH="$PWD/scripts" harbor run -p "$TASK_DIR" -e docker \
-  -a recovery_agents:ExactReplayAgent --ak "patch_path=$PATCH_PATH" \
-  -n 1 --jobs-dir "runs/$RUN/replays"
-```
+whether a verdict reproduces from the patch alone, [replay the saved
+patches](recovery.md#replay-saved-patches) with the original Harbor version,
+tasks and verifier overrides.
 
 On Harbor 0.27, the locked Codex wrapper applies a 49-minute container
 deadline independently of the wave's Harbor timeout multiplier.
