@@ -184,15 +184,12 @@ def estimated_waits(responses):
     return waits
 
 
-def queue_summary(waits, wall, *, estimated_requests=None):
+def queue_summary(waits, wall, *, estimated=False):
     seconds = sum(waits)
     elapsed = f"{seconds:.1f}s" if seconds < 60 else duration(seconds)
     share = f" ({seconds / wall:.0%} of wall)" if wall else ""
-    label = "Queue (est.)" if estimated_requests else "Queue"
-    text = f"{label} · {elapsed}{share} · p95 {latencies(waits)['p95']:.1f}s"
-    if estimated_requests:
-        text += f" · {len(waits)}/{estimated_requests} requests"
-    return text
+    label = "Queue (est.)" if estimated else "Queue"
+    return f"{label} · {elapsed}{share} · p95 {latencies(waits)['p95']:.1f}s"
 
 
 def message(run, label, total, row, counts):
@@ -224,7 +221,7 @@ def message(run, label, total, row, counts):
             elif oversubscribed and service in ("basalt", "basalt-ada", "strata"):
                 # Only estimate on engines whose prompt clock excludes queuing.
                 if waits := estimated_waits(responses):
-                    queue = queue_summary(waits, wall, estimated_requests=len(responses))
+                    queue = queue_summary(waits, wall, estimated=True)
     except (OSError, ValueError, KeyError, AttributeError) as error:
         print(f"Optional metrics unavailable for {attempt_key(row)} ({type(error).__name__}).",
               file=sys.stderr, flush=True)

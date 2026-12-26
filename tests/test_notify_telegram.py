@@ -98,7 +98,7 @@ class NotifyTelegramTests(unittest.TestCase):
                 self.assertIn("⚠️ example · 1m 40s · infra · verifier", alert)
                 self.assertIn("1 infra · 0%", alert)
 
-    def test_estimate_excludes_tools_and_inference_and_shows_coverage(self):
+    def test_estimate_excludes_tools_and_inference(self):
         (self.run / "run.json").write_text('{"engine":"Basalt 0.11.0","serving_slots":1}')
         trajectory = self.run / "agent" / "mini-swe-agent.trajectory.json"
         first = json.loads(trajectory.read_text())["messages"][0]
@@ -111,7 +111,7 @@ class NotifyTelegramTests(unittest.TestCase):
 
         (self.run / "wave.json").write_text('{"concurrency":4}')
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
-        self.assertEqual(actual.splitlines()[-1], "Queue (est.) · 30.0s (30% of wall) · p95 20.0s · 2/3 requests")
+        self.assertEqual(actual.splitlines()[-1], "Queue (est.) · 30.0s (30% of wall) · p95 20.0s")
 
     def test_oversubscribed_gufo_uses_native_queue_or_reports_unavailable(self):
         (self.run / "run.json").write_text('{"engine":"Gufo","serving_slots":1,"concurrency":4}')

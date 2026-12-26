@@ -499,7 +499,7 @@ its share of wall time and p95.
 
 When workers outnumber slots, alerts always include a queue line. Without
 complete native timings, Basalt (including Basalt-Ada) and Strata show
-`Queue (est.)` with the number of requests covered. The estimate subtracts
+`Queue (est.)`. The estimate subtracts
 prefill and decode time from the interval between the last tool result and
 the next reply. It includes client and network overhead and skips the first
 request and intervals with missing or inconsistent timings. Other engines
