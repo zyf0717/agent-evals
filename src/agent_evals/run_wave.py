@@ -8,6 +8,7 @@ from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone
 import errno
 import fcntl
+from hashlib import sha256
 from heapq import nlargest
 from itertools import accumulate
 import json
@@ -77,11 +78,13 @@ def check_model_endpoint(receipt):
     raise RuntimeError("model endpoint unavailable after four probes, stopping wave")
 
 
-def missing_replay_patch(command, workspace):
+def replay_patch(command, workspace):
+    if "-a" not in command or command[command.index("-a") + 1] != harbor.EXACT_REPLAY_AGENT:
+        return None
     for arg in command:
         if arg.startswith("patch_path="):
-            return not (workspace / arg.removeprefix("patch_path=")).is_file()
-    return False
+            return workspace / arg.removeprefix("patch_path=")
+    return None
 
 
 def available_memory_mib():
@@ -217,9 +220,9 @@ def retryable_start(outcome):
     )
 
 
-def archive_start_failure(run_dir, trial, output, log, outcome):
+def archive_failure(run_dir, trial, output, log, outcome):
     # Keep the final jobs tree unambiguous for collect and resumed waves.
-    archive = run_dir / "pre-agent" / trial
+    archive = run_dir / ("pre-agent" if outcome.get("pre_agent") else "compiler-crash") / trial
     archive.mkdir(parents=True)
     if "result_path" in outcome:
         relative = (run_dir / outcome["result_path"]).relative_to(output)
@@ -241,6 +244,9 @@ def run_trial(run_dir, index, total, entry, command, output, prepare, *, workspa
     attempt = {**entry, "started_at": started, "log": str(log.relative_to(run_dir))}
     try:
         prepare()
+        patch = replay_patch(command, workspace)
+        if patch is not None:
+            digest = sha256(patch.read_bytes()).digest()
         outcome = launch_harbor(run_dir, command, output, log, workspace)
         if retryable_start(outcome):
             time.sleep(2)
@@ -250,7 +256,17 @@ def run_trial(run_dir, index, total, entry, command, output, prepare, *, workspa
                 outcome["retry_blocked"] = str(error)
             else:
                 print(f"Retrying {trial} once after {outcome['failure_kind']}", flush=True)
-                archive_start_failure(run_dir, trial, output, log, outcome)
+                archive_failure(run_dir, trial, output, log, outcome)
+                attempt["previous_attempt"] = outcome
+                outcome = launch_harbor(run_dir, command, output, log, workspace)
+        if patch is not None and outcome.get("failure_kind") == "compiler_crash":
+            if sha256(patch.read_bytes()).digest() != digest:
+                outcome["retry_blocked"] = "staged patch changed after compiler crash"
+            else:
+                print(f"Retrying {trial} once after compiler crash", flush=True)
+                if "previous_attempt" in attempt:
+                    outcome["previous_attempt"] = attempt["previous_attempt"]
+                archive_failure(run_dir, trial, output, log, outcome)
                 attempt["previous_attempt"] = outcome
                 outcome = launch_harbor(run_dir, command, output, log, workspace)
         attempt.update(outcome)
@@ -371,7 +387,7 @@ def run(run_dir, image_registry=None, *, concurrency=None, workspace=None, teleg
                 detail = verdict.get("error", verdict.get("exception") or "no verifier reward")
                 raise ValueError(f"{output} already exists without an accepted result ({detail})")
             existing = {**entry, **verdict, "reused": True}
-        elif replay is not None and missing_replay_patch(command, workspace):
+        elif replay is not None and (patch := replay_patch(command, workspace)) and not patch.is_file():
             existing = {**entry, "status": "infra_error", "reward": None,
                         "error": "missing source patch", "failure_kind": "missing_patch"}
         else:

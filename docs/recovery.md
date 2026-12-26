@@ -1,10 +1,10 @@
 # Wave and trial recovery
 
-## Automatic startup retries
+## Automatic retries
 
 The wave runner records `failure_kind` on infrastructure errors and groups them
-under `infra_errors_by_kind` in the scorecard. Only two failures qualify for
-one automatic retry.
+under `infra_errors_by_kind` in the scorecard. Two startup failures qualify
+for one automatic retry.
 
 - `docker_startup` requires a completed `EnvironmentStartTimeoutError` with
   explicit evidence that agent execution and verification never started.
@@ -17,6 +17,21 @@ the runner archives the original jobs, log and outcome under
 `pre-agent/<task>/t<n>/` and repeats the same command once. The journal
 links the first outcome as `previous_attempt`. Only the final attempt counts.
 Endpoint, relay and ambiguous failures stay unscored for review.
+
+### Compiler crashes
+
+A zero reward with an internal compiler error or a panic trace inside the Go
+compiler or esbuild is an unscored `infra_error` with `failure_kind` set to
+`compiler_crash`. Ordinary compilation errors, test panics and missing tests
+alone do not trigger a retry.
+
+During exact-patch replay, the runner checks that the patch hash is unchanged,
+archives the crash under `compiler-crash/<task>/t<n>/` and repeats the same
+command once in a fresh container. Only the retry can score. A second crash
+stays unscored. The runner never repeats model generation for a compiler crash.
+For a crash in the model wave, [replay the saved patch](#replay-saved-patches).
+When staging with `--previous-replay`, the runner skips reuse of older zero
+verdicts with compiler crash evidence.
 
 ## Resume a stopped wave
 
