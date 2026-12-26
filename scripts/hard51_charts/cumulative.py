@@ -117,11 +117,14 @@ def display_groups(scores):
 
 def score_row(label, counts, groups):
     cells = []
-    for (_, _, effort), keys in groups.items():
+    for keys in groups.values():
         p = sum(counts[key][0] for key in keys)
         n = sum(counts[key][1] for key in keys)
-        cells.append(f'<span data-effort="{escape(effort)}" style="--rate:{100 * p / n:.2f}%">{p}/{n}</span>'
-                     if n else '<span>—</span>')
+        if n:
+            rate = f"{100 * p / n:.2f}".rstrip("0").rstrip(".")
+            cells.append(f'<span style="--rate:{rate}">{p}/{n} ({rate}%)</span>')
+        else:
+            cells.append('<span>—</span>')
     return f'<span>{escape(label)}</span>' + "".join(cells)
 
 

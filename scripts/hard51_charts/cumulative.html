@@ -38,6 +38,10 @@
     body { margin: 0; color: var(--ink); background: light-dark(#eff3f5, #161616);
       font: 16px/1.45 Arial, sans-serif; font-variant-numeric: tabular-nums; }
     main { max-width: 1190px; margin: auto; background: var(--paper); }
+    /* Embed targets are direct children. Heading links keep the full report. */
+    main:has(> :target) > :not(:target), header:target .interval, section:not(:target) .kicker { display: none; }
+    body:has(main > :target) { background: var(--paper); }
+    main > section:target { border-top: 0; }
     header, section, footer, .top { padding: 22px 3%; }
     nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .9rem; }
     .top { display: flex; align-items: center; justify-content: space-between; gap: .6rem;
@@ -94,6 +98,7 @@
     .ranking strong { z-index: 1; padding-left: .5rem; color: white; font-size: .875rem; }
     .local { font-weight: 650; }
     details p { margin: .25rem 0 .75rem; font-size: .9rem; font-weight: normal; }
+    header > details p { max-width: none; }
     .breakdown, .repos { overflow-x: auto; }
     .breakdown { margin: 0 0 1rem; }
     table { width: 100%; border-collapse: collapse; font-size: .875rem; font-weight: 400; }
@@ -108,10 +113,10 @@
       top: 50%; transform: translateY(-50%); background: inherit; }
     .range::before { left: -1px; }
     .range::after { right: -1px; }
-    .repos { --label: 10rem; margin-top: 22px; }
+    .repos { --label: 10rem; --column: 8.5rem; margin-top: 22px; }
     .repos summary, .repos div { display: grid; grid-template-columns: var(--label) repeat($count, 1fr);
       align-items: center; gap: .35rem; padding: .4rem 0; text-align: center; }
-    .repos > * { min-width: calc(var(--label) + $count * 8.5rem); }
+    .repos > * { min-width: calc(var(--label) + $count * var(--column)); }
     .repos span:first-child {
       align-self: stretch; align-content: center; text-align: left; overflow-wrap: anywhere;
       position: sticky; left: 0; z-index: 1;
@@ -119,7 +124,10 @@
     .repos details { border-top: 1px solid var(--line); }
     header summary::before, .repos summary span:first-child::before { content: "+ "; color: var(--blue); }
     header details[open] summary::before, .repos details[open] summary span:first-child::before { content: "− "; }
-    .repos details span[style] { background: linear-gradient(to right, var(--wash) var(--rate), transparent var(--rate)); }
+    .repos details span[style] {
+      --hue: calc(var(--rate) * 1.35);
+      background: light-dark(hsl(var(--hue) 68% 80%), hsl(var(--hue) 55% 21%));
+      border-radius: 4px; padding-block: .15rem; }
     .repos > div { font-size: .85rem; }
     .repos > .models { font-size: .95rem; align-items: stretch; }
     .repos b { display: inline-block; position: sticky; left: var(--label); right: 0; }
@@ -130,6 +138,7 @@
     .repos details div { font-size: .9em; }
     .repos details div span:first-child { padding-left: 1em; font-family: monospace; }
     footer { border-top: 1px solid var(--line); background: var(--heading); }
+    footer nav + nav { align-items: center; margin-top: .75rem; }
     @media (max-width: 56rem) {
       .scores, .scores tbody { display: block; }
       .scores thead { display: none; }
@@ -164,7 +173,7 @@
       nav { column-gap: .65rem; font-size: .82rem; }
       h1 { font-size: clamp(1.25rem, 6vw, 1.75rem); }
       .scores { margin: .8rem 0 .25rem; }
-      .repos { --label: 7rem; font-size: clamp(13px, 3.6vw, 14px); }
+      .repos { --label: 7rem; --column: 7.5rem; font-size: clamp(13px, 3.6vw, 14px); }
       .repos summary, .repos div { gap: .2rem; }
       .repos details div { font-size: 1em; }
       .repos details div span:first-child { padding-left: .4em; }
@@ -178,7 +187,7 @@
     <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Repositories</a><a href="cumulative.csv" download>Task CSV</a><a href="cumulative-runs.csv" download>Run CSV</a></nav>
     <button id="theme" type="button" hidden></button>
   </div>
-  <header>
+  <header id="embed-summary">
     <p class="kicker">SWE-bench Pro v2 &nbsp; / &nbsp; HARD-51 &nbsp; / &nbsp; <time>$latest</time></p>
     <div class="headline">
       <h1>Cumulative results</h1>
@@ -202,19 +211,21 @@
         Mistral 5 Nano runs vary in token budgets and cache settings.</p>
     </details>
   </header>
-  <section>
+  <section id="embed-leaderboard">
+    <p class="kicker">SWE-bench Pro v2 &nbsp; / &nbsp; HARD-51 &nbsp; / &nbsp; <time>$latest</time></p>
     <h2 id="leaderboard">Leaderboard</h2>
     <p>Bars show the pooled pass rate. A thin line spans the lowest and highest run scores.
       Expand a local row for results by quantization, engine, hardware and worker count.</p>
     <input type="checkbox" id="show-all"><label for="show-all">Show all models</label>
     <p class="source">Gray bars show
-      <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard">Scale scores (7 Dec 2026)</a>
+      <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard" target="_blank" rel="noopener">Scale scores (7 Dec 2026)</a>
       from different setups.</p>
     <div class="ranking">$leaderboard</div>
   </section>
-  <section>
+  <section id="embed-repositories">
+    <p class="kicker">SWE-bench Pro v2 &nbsp; / &nbsp; HARD-51 &nbsp; / &nbsp; <time>$latest</time></p>
     <h2 id="repositories">Repository outcomes</h2>
-    <p>Each cell shows passes / scored trials. Shading shows the pass rate. Expand a repository to see each task.
+    <p>Each cell shows passes / scored trials and the pass rate, from red (0%) to green (100%). Expand a repository to see each task.
       The <a href="cumulative.csv" download>task CSV</a> lists exact quantizations.</p>
     <div class="repos">
       <div class="models"><span>Model</span>$models</div>
@@ -223,9 +234,15 @@
       $repositories
     </div>
   </section>
-  <footer><nav><a href="cumulative.csv" download>Download task results</a>
-    <a href="https://github.com/zyf0717/agent-evals/tree/main/benchmarks/swe-bench-pro-v2-hard51">Studies and methods</a>
-    <a href="#leaderboard">Back to leaderboard</a></nav></footer>
+  <footer>
+    <nav><a href="cumulative.csv" download>Download task results</a>
+      <a href="https://github.com/zyf0717/agent-evals/tree/main/benchmarks/swe-bench-pro-v2-hard51">Studies and methods</a>
+      <a href="#leaderboard">Back to leaderboard</a></nav>
+    <nav aria-label="Section embeds">Embed
+      <a href="#embed-summary">Summary</a>
+      <a href="#embed-leaderboard">Leaderboard</a>
+      <a href="#embed-repositories">Repository outcomes</a></nav>
+  </footer>
 </main>
 <script>
   const toggle = document.getElementById('theme');

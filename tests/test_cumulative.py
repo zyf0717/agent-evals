@@ -105,11 +105,17 @@ class CumulativeTests(unittest.TestCase):
         with patch.object(cumulative, "OUT", self.root):
             repositories = cumulative.repository_rows(scores, groups)
         for label in ("NodeBB", "8168c6c"):
-            self.assertRegex(repositories, f"<span>{label}</span><span[^>]*>3/4</span>")
+            self.assertIn(f'<span>{label}</span><span style="--rate:75">3/4 (75%)</span>', repositories)
         with (self.root / "cumulative.csv").open() as stream:
             results = [(r["quantization"], r["passed"], r["scored"])
                        for r in csv.DictReader(stream) if r["task_id"] == self.task]
         self.assertEqual(results, [("HT4", "1", "1"), ("NVFP4", "2", "3")])
+
+    def test_score_row_formats_rates_and_distinguishes_missing_trials(self):
+        counts = {"a": (0, 3), "b": (1, 8), "c": (2, 3), "d": (3, 3), "e": (0, 0)}
+        row = cumulative.score_row("repo", counts, {key: [key] for key in counts})
+        for value in ("0/3 (0%)", "1/8 (12.5%)", "2/3 (66.67%)", "3/3 (100%)", "—"):
+            self.assertIn(f">{value}</span>", row)
 
     def test_reject_incompatible_runs(self):
         for target, field, value in [

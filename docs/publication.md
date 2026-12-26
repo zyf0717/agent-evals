@@ -165,6 +165,25 @@ all scored attempts, including failures. If any scored attempt lacks timing,
 its task and the overall card omit the token average. The article charts and
 `hard51.csv` remain pinned to their studies.
 
+### Embed a cumulative section
+
+Copy a link from **Embed** in the report footer and use it as the iframe
+`src`. The three fragments are `#embed-summary`, `#embed-leaderboard` and
+`#embed-repositories`. The original `#leaderboard` and `#repositories` links
+still jump to headings in the full report.
+
+```html
+<iframe class="hard51-chart" title="HARD-51 leaderboard"
+        src="https://yifei.sg/agent-evals/cumulative.html#embed-leaderboard"
+        style="width: 100%; border: 0" height="540" loading="lazy"></iframe>
+```
+
+The blog's `hard51-frames.js` resizes these frames and syncs their theme.
+Other hosts can use the same [frame.js](../scripts/hard51_charts/frame.js)
+messages. Each frame reports `{hard51Height}` in pixels as rows expand or
+collapse and accepts `{hard51Theme: "light"}` or `{hard51Theme: "dark"}`
+from its parent.
+
 ### Qwen4 concurrency timelines
 
 The [LLM utilization](https://yifei.sg/agent-evals/qwen4-llm-timeline.html)
