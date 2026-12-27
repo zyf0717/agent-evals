@@ -338,7 +338,9 @@ def benchmark_rows(name, runs, scores, groups):
         pooled = [r for key in keys for r in runs.get(key, [])]
         cells.append(f"<span>{rate(pooled):.2%}</span>" if pooled else "<span>—</span>")
     rows = repository_rows(scores, groups, mini=mini)
-    return f'<details class="suite" open><summary>{"".join(cells)}</summary>{rows}</details>'
+    benchmark = "mini" if mini else "hard"
+    return (f'<details class="suite" data-benchmark="{benchmark}" open>'
+            f'<summary>{"".join(cells)}</summary>{rows}</details>')
 
 
 def benchmark_metadata(name, runs):

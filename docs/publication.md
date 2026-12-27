@@ -162,8 +162,10 @@ The dashboard joins configurations by model, effort and approximate
 precision. It computes scores independently from current mini-swe-agent
 studies for each benchmark. HARD-51 pools scored trials. DeepSWE-mini
 averages task rates across the complete runs. The leaderboard selector
-switches between the two. Thin lines span individual run scores. The
-task matrix shares column headings across both collapsible sections.
+opens the matching section in Task outcomes and collapses the other.
+You can still toggle either section to compare both benchmarks.
+Thin lines span individual run scores. The task matrix shares column headings
+across both sections.
 Q4 includes mixed-precision checkpoints such as
 [Halogen v2](https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next#precision)
 at 4.16 bits per weight on average. Add new precision labels to `QUANT_GROUPS`
@@ -211,7 +213,7 @@ Copy a link from **Embed** in the report footer and use it as the iframe
 `#embed-repositories`. The original `#leaderboard` and `#repositories` links
 still jump to headings in the full report. Use
 `cumulative.html?benchmark=deepswe-mini#embed-leaderboard` to select
-DeepSWE-mini initially. The task embed includes both benchmarks.
+DeepSWE-mini initially. The standalone task embed opens both benchmarks.
 
 ```html
 <iframe class="hard51-chart" title="HARD-51 leaderboard"

@@ -271,7 +271,7 @@
     <script type="application/json" id="metadata-task-outcomes">$outcomes_metadata</script>
     <p class="kicker">Agent evaluations &nbsp; / &nbsp; mini-swe-agent &nbsp; / &nbsp; <time>$latest</time></p>
     <h2 id="repositories">Task outcomes</h2>
-    <p>Collapse either benchmark or expand a HARD-51 repository. Cells show passes / scored trials and pass rate,
+    <p>Toggle either benchmark or expand a HARD-51 repository. Cells show passes / scored trials and pass rate,
       from red (0%) to green (100%). A dash marks an unavailable result.</p>
     <div class="repos" tabindex="0" role="region" aria-label="Task outcomes by benchmark and model">
       <div class="axis">
@@ -299,6 +299,19 @@
   if (new URLSearchParams(location.search).get('benchmark') === 'deepswe-mini') {
     document.getElementById('mini').checked = true;
   }
+  const taskEmbed = '#embed-repositories';
+  function syncOutcomes() {
+    const selected = document.querySelector('input[name="benchmark"]:checked').id;
+    for (const suite of document.querySelectorAll('.repos > .suite')) {
+      suite.open = location.hash === taskEmbed || suite.dataset.benchmark === selected;
+    }
+    document.querySelector('.repos').scrollTop = 0;
+  }
+  document.querySelector('.selector').addEventListener('change', syncOutcomes);
+  window.addEventListener('hashchange', event => {
+    if (location.hash === taskEmbed || new URL(event.oldURL).hash === taskEmbed) syncOutcomes();
+  });
+  syncOutcomes();
   const toggle = document.getElementById('theme');
   function isDark() {
     const scheme = root.style.colorScheme;
