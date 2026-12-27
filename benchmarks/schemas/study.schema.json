@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Public HARD-51 study metadata",
+  "title": "Public benchmark study metadata",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,6 +15,9 @@
     "runs",
     "notes"
   ],
+  "if": {"properties": {"task_set": {"const": "DeepSWE-mini"}}},
+  "then": {"required": ["dataset_revision"]},
+  "else": {"not": {"required": ["dataset_revision"]}},
   "properties": {
     "schema_version": {
       "const": 1
@@ -35,7 +38,11 @@
       "pattern": "^[a-f0-9]{40}$"
     },
     "task_set": {
-      "const": "HARD-51"
+      "enum": ["HARD-51", "DeepSWE-mini"]
+    },
+    "dataset_revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
     },
     "task_set_sha256": {
       "type": "string",

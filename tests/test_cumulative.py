@@ -36,6 +36,29 @@ class CumulativeTests(unittest.TestCase):
         (self.study / "metadata.json").write_text(json.dumps(self.meta))
         return cumulative.cumulative_runs(self.root)
 
+    def test_embed_metadata_matches_local_exports(self):
+        report = (cumulative.OUT / "cumulative.html").read_text()
+        for fragment, section in (("summary", "summary"), ("leaderboard", "leaderboard"),
+                                  ("repositories", "task-outcomes")):
+            with self.subTest(section=section):
+                block = report.partition(f'id="embed-{fragment}">')[2].partition("</script>")[0]
+                script = f'<script type="application/json" id="metadata-{section}">'
+                data = json.loads(block.partition(script)[2])
+                self.assertEqual(data["section"], section)
+                self.assertFalse(data["cross_benchmark_aggregation"])
+                self.assertEqual(set(data["benchmarks"]), {"HARD-51", "DeepSWE-mini"})
+                for name, benchmark in data["benchmarks"].items():
+                    mini = name == "DeepSWE-mini"
+                    self.assertEqual(benchmark["aggregation"],
+                                     "mean_per_task_pass_rate" if mini else "pooled_trial_pass_rate")
+                    folder = cumulative.DEEPSWE / "charts" if mini else cumulative.OUT
+                    with (folder / "cumulative-runs.csv").open() as stream:
+                        runs = list(csv.DictReader(stream))
+                    self.assertEqual(benchmark["local_runs"], len(runs))
+                    self.assertEqual(benchmark["local_scored_trials"], sum(int(r["scored"]) for r in runs))
+                    self.assertIn(f'href="{benchmark["task_csv"]}" download', report)
+                    self.assertIn(f'href="{benchmark["run_csv"]}" download', report)
+
     def test_pool_by_trial_across_engines_and_keep_provenance(self):
         runs, scores = self.collect()
         key = ("Qwen4-35B-A3B", "NVFP4", "high")
@@ -76,8 +99,11 @@ class CumulativeTests(unittest.TestCase):
             nvfp4: {"task": [(False, 200), (False, 300)]},
             xhigh: {"task": [(True, None)]},
         }
-        runs = {ht4: [{}], nvfp4: [{}, {}], xhigh: [{}]}
-        html, readme = cumulative.summary_tables(cumulative.display_groups(scores), runs, scores)
+        passed = dict(passed=1, scored=1)
+        failed = dict(passed=0, scored=1)
+        runs = {ht4: [passed], nvfp4: [failed, failed], xhigh: [passed]}
+        tables = {"HARD-51": (runs, scores), "DeepSWE-mini": ({}, {})}
+        html, readme = cumulative.summary_tables(cumulative.display_groups(scores), tables)
         self.assertIn('<tbody data-effort="xhigh">', html)
         self.assertIn('<tbody data-effort="high">', html)
         for table in (html, readme):
@@ -85,9 +111,37 @@ class CumulativeTests(unittest.TestCase):
             self.assertIn("HT4", table)
             self.assertIn("NVFP4", table)
             self.assertIn("0/2", table)
-        self.assertIn("| 3 | 1/3 | 33.33% |", readme)
-        self.assertIn("<td>200<span> avg. output tokens", html)
-        self.assertIn("<td>—<span> avg. output tokens", html)
+        self.assertIn("| 33.33% (3 runs · 1/3) | — |", readme)
+        self.assertIn("1/3 · 3 runs · 200 tokens", html)
+        self.assertIn("1/1 · 1 run · — tokens", html)
+
+    def test_mini_excludes_incomplete_runs_before_pooling(self):
+        self.meta["task_set"] = "DeepSWE-mini"
+        self.meta["runs"] = [dict(self.run, id=name) for name in ("a", "b", "c")]
+        (self.root / "results.csv").write_text("study\nbasalt\n")
+        tasks = cumulative.MINI_TASKS
+        rows = ["run,task_id,outcome,predicted_n,workers"]
+        for name, missing in (("a", 0), ("b", 1), ("c", None)):
+            for i, task in enumerate(tasks):
+                if i != missing:
+                    rows.append(f"{name},{task},fail,10,4")
+            rows.append(f"{name},{tasks[-1]},pass,10,1")
+        (self.study / "trials.csv").write_text("\n".join(rows))
+        runs, scores = self.collect()
+        key, = scores
+        self.assertEqual([r["run"] for r in runs[key]], ["c"])
+        self.assertEqual(cumulative.rate(runs[key]), 0.5 / 16)
+        self.assertEqual(len(scores[key][tasks[-1]]), 2)
+        groups = cumulative.display_groups([key, ("Absent", "INT4", "high")])
+        ranking = cumulative.leaderboard_rows(runs, groups, mini=True)
+        self.assertIn("16 × C4, 1 × C1", ranking)
+        self.assertNotIn("Absent", ranking)
+        self.assertEqual(ranking.count('class="local"'), 1)
+        self.assertEqual(ranking.count('class="published"'), 92)
+        self.assertEqual(ranking.count('data-agent="mini-swe-agent"'), 78)
+        example, = [row for row in ranking.splitlines() if 'claude-opus-5 (low)' in row]
+        self.assertIn("40/61 scored attempts passed", example)
+        self.assertIn("62.50%", example)
 
     def test_ranking_and_repository_pool_trials_but_keep_exact_formats(self):
         self.meta["model"]["quantization"] = "HT4"

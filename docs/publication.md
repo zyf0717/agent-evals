@@ -1,7 +1,7 @@
 # Publish a benchmark study
 
 The exporter reads completed run artifacts offline and writes one immutable
-study under `benchmarks/swe-bench-pro-v2-hard51/studies/`. Keep service
+study under the selected benchmark’s `studies/` directory. Keep service
 receipts, private source manifests and all raw artifacts under ignored paths
 such as `runs/`. Public metadata describes settings and provenance. Raw
 artifact hashes identify the selected evidence without disclosing its paths
@@ -72,6 +72,27 @@ Historical revisions are available through the supersedes links. Once the PR
 is reviewed and merged, tag the merged snapshot on the default branch and use
 that tag in release and citation links.
 
+### DeepSWE-mini studies
+
+Use the same commands with `BENCHMARK=benchmarks/deepswe-mini`. Set
+`task_set` to `DeepSWE-mini`, use [the 16 task IDs](../tasks/deepswe-mini.json)
+and copy `dataset_revision` and `protocol.official_repo_sha` from the
+[pinned config](../configs/deepswe-mini.json) into `dataset_revision`
+and `benchmark_sha`, respectively. Both indexes check the upstream
+revision and task list.
+
+Use scorecard sources for primary and recovery attempts. The exporter checks
+the separate verifier’s saved reward, CTRF totals and artifact collection.
+The trial CSV includes the committed patch hash, worker count, and fail-to-pass
+and pass-to-pass counts. Document any change in worker count or seed.
+The offline audit does not rerun the verifier. Check receipts, dependency
+locks, task files and client sampling against the private run artifacts.
+
+See [DeepSWE-mini scoring](deepswe-mini.md#published-comparisons) for
+coverage and weighting. The trial and pooled counts include unbalanced
+repeats. A study group containing an incomplete run has a blank task score.
+The dashboard selects complete runs individually.
+
 ## Regenerate the Qwen4 throughput table
 
 `make hard51-throughput` updates the root README from the pinned study's
@@ -88,13 +109,13 @@ cover all 51 tasks once with no reused attempts.
 python3 -m scripts.hard51_charts.throughput --manifest runs/publication/strata-revision-20261212.json
 ```
 
-## Regenerate the HARD-51 charts
+## Regenerate the charts
 
-Run `make hard51-charts` from the repository root with Python 3.12 or later.
+Run `make charts` from the repository root with Python 3.12 or later.
 The three [article chart scripts](../scripts/hard51_charts/) read the two pinned
 public studies. They write five standalone HTML files and the blog's
 `hard51.csv` to the [charts directory](../benchmarks/swe-bench-pro-v2-hard51/charts/).
-Run `make hard51-chart-site` with npm installed to stage the HTML and the
+Run `make chart-site` with npm installed to stage the HTML and the
 locked Plotly.js bundle in `build/hard51-chart-site/` for browser previews.
 After validation passes on `main`,
 GitHub Pages publishes the staged files at the [chart site](https://yifei.sg/agent-evals/qwen4-pooled-effort.html).
@@ -118,23 +139,26 @@ The publication workflow regenerates the files and checks them against the commi
 
 ### Cumulative results
 
-The same target runs [cumulative.py](../scripts/hard51_charts/cumulative.py)
-to generate the [leaderboard and repository view](https://yifei.sg/agent-evals/cumulative.html)
-and [per-task CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv).
-It reads the current study IDs from the benchmark index, so superseded revisions
-are excluded. Regenerate the index before refreshing the charts.
+[The cumulative generator](../scripts/hard51_charts/cumulative.py)
+reads both study indexes. Refresh each changed index first. Run `make charts`
+to rebuild the root README table, [dashboard](https://yifei.sg/agent-evals/cumulative.html)
+and both benchmarks’ task and run CSVs. `make chart-site` stages the site
+under `build/hard51-chart-site/`. The original `hard51-charts` and
+`hard51-chart-site` targets remain available.
 
-The README, summary table, leaderboard and repository view group scored
-mini-swe-agent trials by model, reasoning effort and approximate weight
-precision. Each scored attempt carries equal weight. Thin lines on the
-leaderboard span the lowest and highest individual run rates in each group.
+The dashboard joins configurations by model, effort and approximate
+precision. It computes scores independently from current mini-swe-agent
+studies for each benchmark. HARD-51 pools scored trials. DeepSWE-mini
+averages task rates across the complete runs. The leaderboard selector
+switches between the two. Thin lines span individual run scores. The
+task matrix shares column headings across both collapsible sections.
 Q4 includes mixed-precision checkpoints such as
 [Halogen v2](https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next#precision)
 at 4.16 bits per weight on average. Add new precision labels to `QUANT_GROUPS`
 in the generator. Unmapped checkpoints keep their original labels.
 
 The cumulative tables show the newest models first, top to bottom in the
-summary and left to right in the repository view. Add each model's first
+summary and left to right in the task matrix. Add each model's first
 public release date and source to `MODEL_RELEASES` in the generator.
 Undated models follow in alphabetical order. Later checkpoints and runs
 keep the model's position. The leaderboard bars rank by pass rate.
@@ -146,7 +170,10 @@ page follows the system appearance until the reader chooses a theme.
 Expand Q4 in the summary to see individual checkpoints. Expand a leaderboard
 row for results by exact quantization, engine build, hardware and concurrency.
 Both CSVs retain exact quantizations. Select **Show all models** to include
-Scale scores. A new Basalt study using the same Qwen4 NVFP4 pack and protocol
+Scale scores on HARD-51. DeepSWE-mini has separate filters for published
+mini-swe-agent and all-agent comparisons. Its [CSV exports](../benchmarks/deepswe-mini/charts/)
+are staged in `deepswe-mini/` alongside the existing HARD-51 files at the site root.
+A new Basalt study using the same Qwen4 NVFP4 pack and protocol
 joins the existing Basalt-Ada results automatically. Keep each study's
 original ID and evidence.
 The [run CSV](../benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
@@ -170,7 +197,9 @@ its task and the overall card omit the token average. The article charts and
 Copy a link from **Embed** in the report footer and use it as the iframe
 `src`. The three fragments are `#embed-summary`, `#embed-leaderboard` and
 `#embed-repositories`. The original `#leaderboard` and `#repositories` links
-still jump to headings in the full report.
+still jump to headings in the full report. Use
+`cumulative.html?benchmark=deepswe-mini#embed-leaderboard` to select
+DeepSWE-mini initially. The task embed includes both benchmarks.
 
 ```html
 <iframe class="hard51-chart" title="HARD-51 leaderboard"
@@ -195,9 +224,9 @@ Append any of the three embed fragments to that URL. For example, in the blog
 {% include hard51-chart.html file="snapshots/hard51-2026-12-26-report/cumulative.html#embed-repositories" title="HARD-51 repository outcomes" %}
 ```
 
-Push a new `hard51-*` tag on the merged publication commit. Tag creation
+Push a new `hard51-*` or `deepswe-mini-*` tag on the merged publication commit. Tag creation
 requests a Pages rebuild from `main`. Each build copies the tagged
-`cumulative.html`, both CSVs and `frame.js` into `snapshots/<tag>/` without
+`cumulative.html`, its benchmark CSVs and `frame.js` into `snapshots/<tag>/` without
 regenerating them. Both colour schemes remain available. External links
 still lead to their original destinations.
 

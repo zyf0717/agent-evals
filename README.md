@@ -1,24 +1,42 @@
 # agent-evals
 
-Independent coding-agent evaluations on self-hosted model endpoints. Each
-row pools scored attempts on the 51-task HARD subset of SWE-bench Pro v2
-by model, reasoning effort and approximate weight precision. Tables show
-the newest model releases first. Expand **Q4** to see individual
-quantizations and checkpoints. The leaderboard shows
-local results by default. Select **Show all models** to include Scale scores.
+Independent coding-agent evaluations on self-hosted model endpoints.
+The [cumulative dashboard](https://yifei.sg/agent-evals/cumulative.html)
+compares models by reasoning effort and approximate weight precision.
+Expand **Q4** for exact checkpoints. Each column reports its own benchmark
+score, run count and passes / scored trials.
 
-[Cumulative leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [Repository and task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories) · [Per-task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv) · [Per-run CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
+[HARD-51 leaderboard](https://yifei.sg/agent-evals/cumulative.html#leaderboard) · [DeepSWE-mini leaderboard](https://yifei.sg/agent-evals/cumulative.html?benchmark=deepswe-mini#leaderboard) · [Task outcomes](https://yifei.sg/agent-evals/cumulative.html#repositories)
 
 <!-- cumulative:start -->
-| Model | Effort | Quantization | Runs | Passed / scored | Pass rate |
-| --- | --- | --- | ---: | ---: | ---: |
-| **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 3 | 133/153 | 86.93% |
-| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · 3 runs · 126/153 (82.35%)<br>MXFP4 + Q4/Q5/Q6 · 3 runs · 122/153 (79.74%)</details> | 6 | 248/306 | 81.05% |
-|  | xhigh | <details><summary>Q4</summary>MXFP4</details> | 3 | 133/153 | 86.93% |
-| **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · 1 run · 31/51 (60.78%)<br>NVFP4 · 3 runs · 113/153 (73.86%)<br>UD-IQ4_XS · 16 runs · 564/816 (69.12%)</details> | 20 | 708/1020 | 69.41% |
-|  | xhigh | <details><summary>Q4</summary>NVFP4 · 1 run · 39/51 (76.47%)<br>UD-IQ4_XS · 4 runs · 171/204 (83.82%)</details> | 5 | 210/255 | 82.35% |
-| **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 5 | 212/255 | 83.14% |
+| Model | Effort | Quantization | HARD-51 | DeepSWE-mini |
+| --- | --- | --- | ---: | ---: |
+| **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 64.58% (3 runs · 31/48) |
+| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · HARD-51 82.35% (3 runs · 126/153)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)</details> | 81.05% (6 runs · 248/306) | — |
+|  | xhigh | <details><summary>Q4</summary>MXFP4</details> | 86.93% (3 runs · 133/153) | 68.75% (1 run · 11/16) |
+| **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 · HARD-51 73.86% (3 runs · 113/153)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)</details> | 69.41% (20 runs · 708/1020) | — |
+|  | xhigh | <details><summary>Q4</summary>NVFP4 · HARD-51 76.47% (1 run · 39/51)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)</details> | 82.35% (5 runs · 210/255) | — |
+| **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 83.14% (5 runs · 212/255) | — |
 <!-- cumulative:end -->
+
+HARD-51 pools scored trials. DeepSWE-mini gives each of its 16 tasks equal
+weight and requires a score on every task in each contributing run.
+
+## DeepSWE-mini
+
+[Studies](benchmarks/deepswe-mini/) · [Task CSV](benchmarks/deepswe-mini/charts/cumulative.csv) · [Run CSV](benchmarks/deepswe-mini/charts/cumulative-runs.csv)
+
+[Glimmer](benchmarks/deepswe-mini/studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/)
+passed 10, 10 and 11 tasks in three runs on Gufo.
+[Mistral](benchmarks/deepswe-mini/studies/2026-12-26-mistral-5-nano-basalt-xhigh/)
+passed 10 of 15 scored trials with four workers on Basalt. A fresh
+single-worker retry passed the DynamoDB task after an agent timeout,
+bringing the run to 11/16. Both studies audit the saved separate verifier
+results for committed patches.
+
+## SWE-bench Pro v2 HARD-51
+
+[Task CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative.csv) · [Run CSV](benchmarks/swe-bench-pro-v2-hard51/charts/cumulative-runs.csv)
 
 The [study index](benchmarks/swe-bench-pro-v2-hard51/) groups the original
 studies by model and links to their methods, trials and checksums.
@@ -111,7 +129,8 @@ Existing `python3 scripts/...` commands and imports still work from the checkout
 
 - [Run options and artifacts](docs/running.md)
 - [Runner setup and Docker image cache](docs/runner-setup.md)
-- [Benchmark protocol and reporting](docs/protocol.md)
+- [HARD-51 protocol and reporting](docs/protocol.md)
+- [DeepSWE-mini protocol and scoring](docs/deepswe-mini.md)
 - [Resume a wave or recover a trial](docs/recovery.md)
 - [Export and validate a study](docs/publication.md)
 

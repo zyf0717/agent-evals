@@ -13,12 +13,17 @@ contains 92 configurations with a scored outcome on every task. Five more
 are in `incomplete`, each missing one task. The `sources` object links to
 the original results and records how each was scored.
 
-For a HARD-51-style chart, map each row in `entries` to
-`(label, score_percent, setup, None)`. The label distinguishes configurations
-of the same model. Filter by `agent` or `source` to compare similar setups.
+The [leaderboard](https://yifei.sg/agent-evals/cumulative.html?benchmark=deepswe-mini#leaderboard)
+defaults to local runs. Select all mini-swe-agent results or all agents to
+include complete external configurations. Each source retains its own
+agent, budget and verifier setup.
 
 `score_percent` gives each task equal weight, following LocalLLaMA.
-For local runs, average the 16 per-task pass rates and multiply by 100.
+For [local studies](../benchmarks/deepswe-mini/), first exclude any run
+without a scored trial on each of the 16 tasks after recovery. Within each
+task, pool passes and scored attempts across the remaining runs. Average
+those 16 rates and multiply by 100. A missing attempt carries no weight.
+Two incomplete runs cannot make one eligible run.
 `pooled_score_percent` weights each scored attempt equally, like
 `100 * summary.resolved_rate_scored`. These can differ when the number of
 scored attempts varies by task. The count arrays follow `task_ids` order.
@@ -141,10 +146,13 @@ The task's collect hook extracts the diff from the base commit to `HEAD`.
 The separate verifier grades this **committed patch** in a fresh container.
 Harbor saves it at `artifacts/logs/artifacts/model.patch` in the trial.
 The runner's `agent/model.patch` also includes uncommitted edits and is
-useful for debugging. Scale's patch replay and HARD-51 publication tools
-are specific to that benchmark.
+useful for debugging. The [study exporter](publication.md) checks the separate verifier’s grade,
+test counts and collection status and records the committed patch hash.
+The Scale patch replay workflow applies only to HARD-51.
 
-Use `summary.resolved_rate_scored` in `results.json` for the pass rate.
+The raw scorecard’s `summary.resolved_rate_scored` is the pooled trial rate.
+Public summaries keep it as `pass_rate_scored` and add `task_pass_rate`
+for the equal-task score. Both fields are fractions from zero to one.
 Only the binary `reward` determines success. Each trial's `verifier_metrics`
 retains the fail-to-pass and pass-to-pass counts, fractions and partial
 score when available. Report unscored attempts separately.
