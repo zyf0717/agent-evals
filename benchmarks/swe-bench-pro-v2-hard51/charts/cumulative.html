@@ -154,7 +154,12 @@
     .repos details div span:first-child { padding-left: 1em; }
     .repos details details div span:first-child { font-family: monospace; }
     footer { border-top: 1px solid var(--line); background: var(--heading); }
-    footer nav + nav { align-items: center; margin-top: .75rem; }
+    footer nav { align-items: center; }
+    footer nav + nav { margin-top: .75rem; }
+    footer nav b { flex-basis: 7.25em; }
+    @media (max-width: 24rem) {
+      footer nav b { flex-basis: 100%; }
+    }
     @media (max-width: 56rem) {
       .scores, .scores tbody { display: block; }
       .scores thead { display: none; }
