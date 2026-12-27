@@ -148,6 +148,20 @@ class CumulativeTests(unittest.TestCase):
         self.assertIn("40/61 scored attempts passed", example)
         self.assertIn("62.50%", example)
 
+    def test_mini_pools_mistral_q4_with_separate_engine_rows(self):
+        runs = {}
+        for quant, engine, passed in (("MXFP4", "Basalt", 10), ("UD-Q4_K_XL", "Gufo", 12)):
+            runs["Mistral 5 Nano", quant, "xhigh"] = [dict(
+                quantization=quant, engine=engine, hardware="test", concurrency=4, date="2026-12-27",
+                passed=passed, scored=16, by_task={t: [i < passed] for i, t in enumerate(cumulative.MINI_TASKS)},
+            )]
+        ranking = cumulative.leaderboard_rows(runs, cumulative.display_groups(runs), mini=True)
+        row, = [line for line in ranking.splitlines() if 'class="local"' in line]
+        self.assertIn("Mistral 5 Nano · Q4 (xhigh)", row)
+        self.assertIn("<strong>68.75%</strong>", row)
+        self.assertIn("<td>MXFP4</td><td>Basalt</td>", row)
+        self.assertIn("<td>UD-Q4_K_XL</td><td>Gufo</td>", row)
+
     def test_ranking_and_repository_pool_trials_but_keep_exact_formats(self):
         self.meta["model"]["quantization"] = "HT4"
         runs, scores = self.collect()

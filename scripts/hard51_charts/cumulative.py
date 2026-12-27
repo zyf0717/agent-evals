@@ -42,6 +42,7 @@ QUANT_GROUPS = {
     "NVFP4": "Q4",
     "Peonist Halogen v2 checkpoint": "Q4",
     "UD-IQ4_XS": "Q4",
+    "UD-Q4_K_XL": "Q4",
 }
 
 # These historical pools already combine direct and replay grades from the pinned verifier.
