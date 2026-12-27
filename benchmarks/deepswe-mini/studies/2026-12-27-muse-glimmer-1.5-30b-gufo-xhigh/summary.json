@@ -1,0 +1,49 @@
+{
+  "cohorts": {
+    "2026-12-27-xhigh-c4-r1": {
+      "decode_tokens_per_second": 24.01423,
+      "end_to_end_tokens_per_second": 47.880792,
+      "expected": 16,
+      "failed": 5,
+      "fresh_prefill_tokens_per_second": 430.989484,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.6875,
+      "passed": 11,
+      "prompt_cache_fraction": 0.987623,
+      "recovered": 0,
+      "requests": 1400,
+      "reviewed_agent_exits": 0,
+      "scored": 16,
+      "scored_tasks": 16,
+      "task_pass_rate": 0.6875,
+      "timed_trials": 16
+    }
+  },
+  "groups": {
+    "xhigh": {
+      "decode_tokens_per_second": 24.01423,
+      "end_to_end_tokens_per_second": 47.880792,
+      "expected": 16,
+      "failed": 5,
+      "fresh_prefill_tokens_per_second": 430.989484,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.6875,
+      "passed": 11,
+      "prompt_cache_fraction": 0.987623,
+      "recovered": 0,
+      "requests": 1400,
+      "reviewed_agent_exits": 0,
+      "scored": 16,
+      "scored_tasks": 16,
+      "task_cluster_ci95": [
+        0.4375,
+        0.875
+      ],
+      "task_pass_rate": 0.6875,
+      "timed_trials": 16
+    }
+  },
+  "paired_effort": null
+}

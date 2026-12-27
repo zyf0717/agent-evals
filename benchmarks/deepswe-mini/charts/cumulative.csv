@@ -1,33 +1,33 @@
 task_id,model,quantization,effort,passed,scored,output_tokens,mean_output_tokens
 aiomonitor-task-snapshots-diff,Mistral 5 Nano,MXFP4,xhigh,0,1,103521,103521.00
-aiomonitor-task-snapshots-diff,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,140672,46890.67
+aiomonitor-task-snapshots-diff,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,181381,45345.25
 bandit-structured-nosec-directives,Mistral 5 Nano,MXFP4,xhigh,0,1,91902,91902.00
-bandit-structured-nosec-directives,Muse Glimmer 1.5 30B,INT4,xhigh,0,3,185282,61760.67
+bandit-structured-nosec-directives,Muse Glimmer 1.5 30B,INT4,xhigh,0,4,242668,60667.00
 dasel-html-document-format,Mistral 5 Nano,MXFP4,xhigh,1,1,82525,82525.00
-dasel-html-document-format,Muse Glimmer 1.5 30B,INT4,xhigh,2,3,138023,46007.67
+dasel-html-document-format,Muse Glimmer 1.5 30B,INT4,xhigh,3,4,189351,47337.75
 dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,MXFP4,xhigh,1,1,319801,319801.00
-dynamodb-toolbox-lazy-recursive-schemas,Muse Glimmer 1.5 30B,INT4,xhigh,2,3,241963,80654.33
+dynamodb-toolbox-lazy-recursive-schemas,Muse Glimmer 1.5 30B,INT4,xhigh,3,4,324647,81161.75
 expr-try-catch-errors,Mistral 5 Nano,MXFP4,xhigh,0,1,141222,141222.00
-expr-try-catch-errors,Muse Glimmer 1.5 30B,INT4,xhigh,0,3,188399,62799.67
+expr-try-catch-errors,Muse Glimmer 1.5 30B,INT4,xhigh,1,4,259910,64977.50
 ipython-session-bundle-replay,Mistral 5 Nano,MXFP4,xhigh,1,1,92355,92355.00
-ipython-session-bundle-replay,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,152212,50737.33
+ipython-session-bundle-replay,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,201812,50453.00
 koota-composite-trait-aspects,Mistral 5 Nano,MXFP4,xhigh,1,1,208745,208745.00
-koota-composite-trait-aspects,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,253789,84596.33
+koota-composite-trait-aspects,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,344864,86216.00
 narwhals-rolling-window-suite,Mistral 5 Nano,MXFP4,xhigh,1,1,80382,80382.00
-narwhals-rolling-window-suite,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,156279,52093.00
+narwhals-rolling-window-suite,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,213931,53482.75
 ofetch-per-origin-circuit-breaker,Mistral 5 Nano,MXFP4,xhigh,1,1,85937,85937.00
-ofetch-per-origin-circuit-breaker,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,146695,48898.33
+ofetch-per-origin-circuit-breaker,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,186618,46654.50
 prometheus-transactional-reload-status,Mistral 5 Nano,MXFP4,xhigh,0,1,181429,181429.00
-prometheus-transactional-reload-status,Muse Glimmer 1.5 30B,INT4,xhigh,2,3,123480,41160.00
+prometheus-transactional-reload-status,Muse Glimmer 1.5 30B,INT4,xhigh,2,4,155730,38932.50
 prometheus-typed-label-sorting,Mistral 5 Nano,MXFP4,xhigh,1,1,106991,106991.00
-prometheus-typed-label-sorting,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,188460,62820.00
+prometheus-typed-label-sorting,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,249261,62315.25
 scc-bounded-memory-spilling,Mistral 5 Nano,MXFP4,xhigh,1,1,82872,82872.00
-scc-bounded-memory-spilling,Muse Glimmer 1.5 30B,INT4,xhigh,0,3,142079,47359.67
+scc-bounded-memory-spilling,Muse Glimmer 1.5 30B,INT4,xhigh,0,4,189974,47493.50
 termenv-preserve-ansi-resets,Mistral 5 Nano,MXFP4,xhigh,0,1,130064,130064.00
-termenv-preserve-ansi-resets,Muse Glimmer 1.5 30B,INT4,xhigh,0,3,143525,47841.67
+termenv-preserve-ansi-resets,Muse Glimmer 1.5 30B,INT4,xhigh,0,4,193128,48282.00
 textual-kitty-key-phases,Mistral 5 Nano,MXFP4,xhigh,1,1,83047,83047.00
-textual-kitty-key-phases,Muse Glimmer 1.5 30B,INT4,xhigh,1,3,168532,56177.33
+textual-kitty-key-phases,Muse Glimmer 1.5 30B,INT4,xhigh,1,4,213745,53436.25
 valibot-recursive-schema-composition,Mistral 5 Nano,MXFP4,xhigh,1,1,211784,211784.00
-valibot-recursive-schema-composition,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,296986,98995.33
+valibot-recursive-schema-composition,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,438300,109575.00
 yaegi-go-embed-directives,Mistral 5 Nano,MXFP4,xhigh,1,1,106638,106638.00
-yaegi-go-embed-directives,Muse Glimmer 1.5 30B,INT4,xhigh,3,3,186656,62218.67
+yaegi-go-embed-directives,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,255259,63814.75
