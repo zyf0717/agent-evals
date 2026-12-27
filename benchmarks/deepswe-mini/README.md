@@ -1,0 +1,27 @@
+# DeepSWE-mini
+
+Pass rates average the 16 task rates. Each run needs a score on every task after recovery.
+Use cohort metadata to check comparability across engine builds, decoding settings, effort levels, concurrency and recovery protocols.
+
+[Benchmark protocol](../../docs/deepswe-mini.md) · [Results CSV](results.csv) · [Study metadata schema](../schemas/study.schema.json)
+
+## Studies by model
+
+[Cumulative results by quantization and effort](https://yifei.sg/agent-evals/cumulative.html)
+
+### Mistral 5 Nano
+
+- MXFP4 · [Mistral 5 Nano at xhigh effort on Basalt (26 December 2026)](studies/2026-12-26-mistral-5-nano-basalt-xhigh/)
+
+### Muse Glimmer 1.5 30B
+
+- INT4 · [Muse Glimmer 1.5 30B at xhigh effort on Gufo (26 December 2026)](studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/)
+
+## Cohort results
+
+| Study | Cohort | Passed / scored | Unscored | Recovered | Pass rate |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [2026-12-26-mistral-5-nano-basalt-xhigh](studies/2026-12-26-mistral-5-nano-basalt-xhigh/) | 2026-12-26-xhigh-c4-r1 | 11/16 | 0 | 1 | 68.75% |
+| [2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh](studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/) | 2026-12-26-xhigh-c4-r1 | 10/16 | 0 | 0 | 62.50% |
+| [2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh](studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/) | 2026-12-26-xhigh-c4-r2 | 10/16 | 0 | 0 | 62.50% |
+| [2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh](studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/) | 2026-12-26-xhigh-c4-r3 | 11/16 | 0 | 0 | 68.75% |

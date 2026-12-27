@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>HARD-51 · Cumulative results</title>
+  <title>Agent evaluations · Cumulative results</title>
   <script defer src="frame.js"></script>
   <script>
     const root = document.documentElement;
@@ -39,8 +39,8 @@
       font: 16px/1.45 Arial, sans-serif; font-variant-numeric: tabular-nums; }
     main { max-width: 1190px; margin: auto; background: var(--paper); }
     /* Embed targets are direct children. Heading links keep the full report. */
-    main:has(> :target) > :not(:target), header:target .interval, section:not(:target) .kicker { display: none; }
-    body:has(main > :target) { background: var(--paper); }
+    main:has(> [id^="embed-"]:target) > :not(:target), section:not(:target) .kicker { display: none; }
+    body:has(main > [id^="embed-"]:target) { background: var(--paper); }
     main > section:target { border-top: 0; }
     header, section, footer, .top { padding: 22px 3%; }
     nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .9rem; }
@@ -72,30 +72,37 @@
     thead th { color: var(--muted); background: var(--heading); font-size: 13px; line-height: 1.2; }
     .scores thead th:nth-child(-n+3), .scores tbody th { text-align: left; }
     .scores tbody { border-top: 1px solid var(--line); }
-    .scores tbody th { vertical-align: baseline; }
+    .scores tbody th { vertical-align: middle; }
     .scores th[scope=rowgroup] { font-size: 1rem; }
     .scores th[scope=row] { font-weight: 500; }
     .scores tbody:has(details:not([open])) tr + tr { display: none; }
     .scores tr + tr th { padding-left: 1.6rem; }
     .effort span, .levels [data-effort] { background: var(--wash); color: var(--tag-ink);
       border-radius: 4px; padding: .15rem .55rem; font-size: 14px; font-weight: bold; }
-    .scores .rate { width: 22%; font-size: 1rem; }
+    .scores td { width: 27%; font-size: 1rem; }
+    .scores small { display: block; margin-top: .15rem; font-size: .8rem; color: var(--muted); }
     .rate strong { display: flex; align-items: center; gap: .8rem; }
     .rate strong::before { content: ""; flex: 1; height: 7px; border-radius: 2px;
       background: linear-gradient(to right, var(--mark) var(--rate), var(--track) var(--rate)); }
-    .scores td span { display: none; }
     summary { display: grid; cursor: pointer; align-items: center; padding: .32rem 0; }
     summary::-webkit-details-marker { display: none; }
-    summary:hover, summary:focus-visible, details[open] summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+    summary:hover, summary:focus-visible, .ranking details[open] > summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
     header summary { display: flex; gap: .4rem; font-weight: 600; }
-    #show-all { accent-color: var(--blue); margin: 0 .4rem 0 0; }
-    #show-all + label { color: var(--blue); font-size: 14px; font-weight: 600; cursor: pointer; }
-    #show-all:not(:checked) ~ .ranking .published,
-    #show-all:not(:checked) ~ .source { display: none; }
+    .selector { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; margin: .9rem 0; }
+    .selector label { display: flex; align-items: center; gap: .4rem; padding: .4rem .75rem; border-radius: 5px;
+      color: var(--muted); font-size: .9rem; font-weight: 600; cursor: pointer; }
+    input { accent-color: var(--blue); margin: 0; }
+    .selector label:has(:checked) { background: var(--wash); color: var(--blue); }
+    .filters { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--muted); }
+    select { padding: .35rem; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+    .source { font-size: .875rem; }
+    section:has(#hard:checked) .mini, section:has(#mini:checked) .hard,
+    .hard:not(:has(#show-all:checked)) :is(.published, .source),
+    .mini:has(option[value=local]:checked) :is(.published, .source),
+    .mini:has(option[value=agent]:checked) .published:not([data-agent="mini-swe-agent"]) { display: none; }
     .ranking { margin-top: .5rem; }
-    .ranking summary { grid-template-columns: clamp(8rem, 33%, 16rem) 1fr; font-size: 15px; gap: .6rem; }
-    .track, .ranking strong { grid-area: 1 / 2; }
-    .ranking strong { z-index: 1; padding-left: .5rem; color: white; font-size: .875rem; }
+    .ranking summary { grid-template-columns: clamp(8rem, 33%, 16rem) 1fr 4rem; overflow-wrap: anywhere; font-size: 15px; gap: .6rem; }
+    .ranking strong { text-align: right; font-size: .875rem; }
     .local { font-weight: 650; }
     details p { margin: .25rem 0 .75rem; font-size: .9rem; font-weight: normal; }
     header > details p { max-width: none; }
@@ -105,7 +112,7 @@
     th, td { padding: .45rem .65rem; text-align: right; border-bottom: 1px solid var(--line); }
     .breakdown th { color: var(--muted); white-space: nowrap; }
     .breakdown th:nth-child(-n+3), .breakdown td:nth-child(-n+3) { text-align: left; min-width: 10rem; }
-    .track { position: relative; background: var(--track); border-radius: 2px; }
+    .track { grid-area: 1 / 2; position: relative; background: var(--track); border-radius: 2px; }
     .bar { display: block; height: 1.5rem; border-radius: 2px; background: #69717b; }
     .local .bar { background: var(--mark); }
     .range { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--range); }
@@ -113,8 +120,17 @@
       top: 50%; transform: translateY(-50%); background: inherit; }
     .range::before { left: -1px; }
     .range::after { right: -1px; }
-    .repos { --label: 10rem; --column: 8.5rem; margin-top: 22px; }
-    .repos summary, .repos div { display: grid; grid-template-columns: var(--label) repeat($count, 1fr);
+    .repos { --label: 13rem; --column: 8.5rem; margin-top: 16px; max-height: 78vh; overflow: auto; }
+    section:target .repos { max-height: none; }
+    @media (min-width: 70rem) {
+      .repos { overflow: visible; max-height: none; }
+    }
+    .axis { display: block; position: sticky; top: 0; z-index: 2; background: var(--paper);
+      border-bottom: 1px solid var(--line); font-size: .9rem; font-weight: 600; }
+    .repos .suite > summary { background: var(--heading); padding: .65rem 0; font-weight: bold; }
+    .repos .suite > summary span:first-child { background: var(--heading); }
+    .repos .suite > summary:hover { color: var(--blue); }
+    .repos summary, .repos div:where(:not(.axis)) { display: grid; grid-template-columns: var(--label) repeat($count, 1fr);
       align-items: center; gap: .35rem; padding: .4rem 0; text-align: center; }
     .repos > * { min-width: calc(var(--label) + $count * var(--column)); }
     .repos span:first-child {
@@ -123,26 +139,26 @@
       background: var(--paper); }
     .repos details { border-top: 1px solid var(--line); }
     header summary::before, .repos summary span:first-child::before { content: "+ "; color: var(--blue); }
-    header details[open] summary::before, .repos details[open] summary span:first-child::before { content: "− "; }
+    header details[open] summary::before, .repos details[open] > summary span:first-child::before { content: "− "; }
     .repos details span[style] {
       --hue: calc(var(--rate) * 1.35);
       background: light-dark(hsl(var(--hue) 68% 80%), hsl(var(--hue) 55% 21%));
       border-radius: 4px; padding-block: .15rem; }
-    .repos > div { font-size: .85rem; }
-    .repos > .models { font-size: .95rem; align-items: stretch; }
+    .repos .models { font-size: .95rem; align-items: stretch; }
     .repos b { display: inline-block; position: sticky; left: var(--label); right: 0; }
     .models span { align-content: center; }
     .models span + span { border-bottom: 2px solid var(--line); padding-bottom: .3rem; }
-    .repos > .levels { padding: .1rem 0; }
-    .repos > div, .repos summary { font-weight: 600; }
+    .repos .levels { padding: .1rem 0; }
+    .repos summary { font-weight: 600; }
     .repos details div { font-size: .9em; }
-    .repos details div span:first-child { padding-left: 1em; font-family: monospace; }
+    .repos details div span:first-child { padding-left: 1em; }
+    .repos details details div span:first-child { font-family: monospace; }
     footer { border-top: 1px solid var(--line); background: var(--heading); }
     footer nav + nav { align-items: center; margin-top: .75rem; }
     @media (max-width: 56rem) {
       .scores, .scores tbody { display: block; }
       .scores thead { display: none; }
-      .scores tr { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center;
+      .scores tr { display: grid; grid-template-columns: 1fr 1fr; align-items: center;
         gap: .15rem .6rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
       .scores tr:last-child { border: 0; }
       .scores th, .scores td { border: 0; padding: 0; }
@@ -150,16 +166,15 @@
       .scores .effort { display: flex; align-items: center; justify-content: space-between;
         grid-column: 1 / -1; margin-bottom: .3rem; }
       .scores .effort::before { content: attr(data-model); font-size: 1rem; }
-      .scores th[scope=row] { grid-column: 1 / 4; }
-      .scores .rate { width: auto; grid-column: 4; }
+      .scores th[scope=row] { grid-column: 1 / -1; }
+      .scores td { text-align: left; width: auto; }
+      .scores td::before { content: attr(data-benchmark); display: block; font-size: .8rem; color: var(--muted); }
+      .scores td small { font-size: .75rem; }
       .rate strong::before { display: none; }
-      .scores td:not(.rate) { color: var(--muted); font-size: .8rem; }
-      .scores td:last-child { grid-column: 3 / -1; white-space: nowrap; }
-      .scores td span { display: inline; }
     }
     @media (max-width: 56rem), (pointer: coarse) {
       summary, nav a { box-sizing: border-box; min-height: 44px; }
-      #show-all + label { display: inline-block; line-height: 44px; }
+      .selector label, .filters { min-height: 44px; box-sizing: border-box; }
       nav { row-gap: 0; }
       nav a { display: flex; align-items: center; }
     }
@@ -169,82 +184,111 @@
       .legend { font-size: 13px; gap: 12px; }
       .legend span::before { width: 21px; }
       .top nav { column-gap: .75rem; }
-      .ranking strong { font-size: 12px; padding-left: 5px; }
+      .ranking strong { font-size: 12px; }
       nav { column-gap: .65rem; font-size: .82rem; }
       h1 { font-size: clamp(1.25rem, 6vw, 1.75rem); }
       .scores { margin: .8rem 0 .25rem; }
-      .repos { --label: 7rem; --column: 7.5rem; font-size: clamp(13px, 3.6vw, 14px); }
+      .repos { --label: 8rem; --column: 7.5rem; font-size: clamp(13px, 3.6vw, 14px); }
       .repos summary, .repos div { gap: .2rem; }
       .repos details div { font-size: 1em; }
       .repos details div span:first-child { padding-left: .4em; }
-      .ranking summary { gap: .35rem; font-size: 13px; }
+      .ranking summary { grid-template-columns: 40% 1fr 3.5rem; gap: .35rem; font-size: 13px; }
     }
   </style>
 </head>
 <body>
 <main>
   <div class="top">
-    <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Repositories</a><a href="cumulative.csv" download>Task CSV</a><a href="cumulative-runs.csv" download>Run CSV</a></nav>
+    <nav><a href="#leaderboard">Leaderboard</a><a href="#repositories">Task outcomes</a><a href="#downloads">Downloads</a></nav>
     <button id="theme" type="button" hidden></button>
   </div>
   <header id="embed-summary">
-    <p class="kicker">SWE-bench Pro v2 &nbsp; / &nbsp; HARD-51 &nbsp; / &nbsp; <time>$latest</time></p>
+    <script type="application/json" id="metadata-summary">$summary_metadata</script>
+    <p class="kicker">Agent evaluations &nbsp; / &nbsp; mini-swe-agent &nbsp; / &nbsp; <time>$latest</time></p>
     <div class="headline">
       <h1>Cumulative results</h1>
       <div class="legend"><span data-effort="xhigh">xhigh</span><span data-effort="high">high</span><span class="interval">Run range</span></div>
     </div>
-    <p>$runs runs across 51 tasks &nbsp; · &nbsp; $scored scored trials</p>
+    <p>$counts</p>
     <table class="scores" aria-label="Results by model and reasoning effort">
-      <thead><tr><th>Model</th><th>Effort</th><th>Quantization</th>
-        <th>Pass rate</th><th>Passed / scored</th><th>Runs</th><th>Avg. output<br>tokens/task</th></tr></thead>
+      <thead><tr><th>Model</th><th>Effort</th><th>Quantization</th><th>HARD-51</th><th>DeepSWE-mini</th></tr></thead>
       $results
     </table>
+    <p>Each cell shows the score, passes / scored trials, run count and average output tokens per scored trial.</p>
     <details>
       <summary>Methodology and model settings</summary>
-      <p>Pass rates and token averages for mini-swe-agent cover the same 51 tasks. Each scored attempt counts once,
-        pass or fail. Output tokens include all model turns in that attempt.
-        Runs vary in engine version, worker count and verification method.</p>
-      <p>The tables show the newest model releases first. The leaderboard ranks models by pass rate.
-        All three views pool attempts by model, effort and approximate weight precision across engines.
-        Expand Q4 to see individual quantizations and checkpoints, including mixed-precision formats.
-        Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
+      <p>SWE-bench Pro v2 HARD-51 weights each scored trial equally. DeepSWE-mini averages the 16 per-task
+        pass rates, using only runs with all 16 tasks scored after recovery. Mistral’s DeepSWE-mini run
+        includes one fresh single-worker retry after a four-worker timeout.</p>
+      <p>Tables show newest models first. Expand Q4 to see exact checkpoints. Scores pool comparable runs
+        by model, effort and approximate weight precision across engines within each benchmark.
+        Output tokens include all model turns, including failed trials. Missing timing suppresses the average.</p>
+      <p>On HARD-51, Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
         Mistral 5 Nano runs vary in token budgets and cache settings.</p>
     </details>
   </header>
   <section id="embed-leaderboard">
-    <p class="kicker">SWE-bench Pro v2 &nbsp; / &nbsp; HARD-51 &nbsp; / &nbsp; <time>$latest</time></p>
+    <script type="application/json" id="metadata-leaderboard">$leaderboard_metadata</script>
+    <p class="kicker">Agent evaluations &nbsp; / &nbsp; mini-swe-agent &nbsp; / &nbsp; <time>$latest</time></p>
     <h2 id="leaderboard">Leaderboard</h2>
-    <p>Bars show the pooled pass rate. A thin line spans the lowest and highest run scores.
-      Expand a local row for results by quantization, engine, hardware and worker count.</p>
-    <input type="checkbox" id="show-all"><label for="show-all">Show all models</label>
-    <p class="source">Gray bars show
-      <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard" target="_blank" rel="noopener">Scale scores (7 Dec 2026)</a>
-      from different setups.</p>
-    <div class="ranking">$leaderboard</div>
-  </section>
-  <section id="embed-repositories">
-    <p class="kicker">SWE-bench Pro v2 &nbsp; / &nbsp; HARD-51 &nbsp; / &nbsp; <time>$latest</time></p>
-    <h2 id="repositories">Repository outcomes</h2>
-    <p>Each cell shows passes / scored trials and the pass rate, from red (0%) to green (100%). Expand a repository to see each task.
-      The <a href="cumulative.csv" download>task CSV</a> lists exact quantizations.</p>
-    <div class="repos">
-      <div class="models"><span>Model</span>$models</div>
-      <div class="levels"><span>Effort</span>$efforts</div>
-      <div><span>Repository</span>$columns</div>
-      $repositories
+    <div class="selector" role="radiogroup" aria-label="Benchmark">
+      <label><input type="radio" id="hard" name="benchmark" checked> HARD-51</label>
+      <label><input type="radio" id="mini" name="benchmark"> DeepSWE-mini</label>
+    </div>
+    <p>Thin lines span the lowest and highest run scores. Expand a local row for the checkpoint, engine, hardware and workers.</p>
+    <div class="hard">
+      <p>SWE-bench Pro v2 · 51 tasks · pooled pass rate</p>
+      <label class="filters"><input type="checkbox" id="show-all"> Show all models</label>
+      <p class="source">Gray bars show <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard"
+        target="_blank" rel="noopener">Scale scores (7 Dec 2026)</a> from different setups.</p>
+      <div class="ranking">$leaderboard</div>
+    </div>
+    <div class="mini">
+      <p>DeepSWE v1.1 · 16 tasks · mean of task pass rates. Mistral includes one C1 recovery after a C4 timeout.</p>
+      <label class="filters">Compare
+        <select>
+          <option value="local">Local only</option>
+          <option value="agent">All mini-swe-agent results</option>
+          <option value="all">All agents</option>
+        </select>
+      </label>
+      <p class="source">Gray bars show <a href="https://github.com/zyf0717/agent-evals/blob/main/benchmarks/deepswe-mini/leaderboard-2026-12-26.json">published results (26 Dec 2026)</a>.
+        Budgets, agents and revisions vary. Expand a row for its setup and source.</p>
+      <div class="ranking">$mini_leaderboard</div>
     </div>
   </section>
-  <footer>
-    <nav><a href="cumulative.csv" download>Download task results</a>
-      <a href="https://github.com/zyf0717/agent-evals/tree/main/benchmarks/swe-bench-pro-v2-hard51">Studies and methods</a>
-      <a href="#leaderboard">Back to leaderboard</a></nav>
+  <section id="embed-repositories">
+    <script type="application/json" id="metadata-task-outcomes">$outcomes_metadata</script>
+    <p class="kicker">Agent evaluations &nbsp; / &nbsp; mini-swe-agent &nbsp; / &nbsp; <time>$latest</time></p>
+    <h2 id="repositories">Task outcomes</h2>
+    <p>Collapse either benchmark or expand a HARD-51 repository. Cells show passes / scored trials and pass rate,
+      from red (0%) to green (100%). A dash marks an unavailable result.</p>
+    <div class="repos" tabindex="0" role="region" aria-label="Task outcomes by benchmark and model">
+      <div class="axis">
+        <div class="models"><span>Model</span>$models</div>
+        <div class="levels"><span>Effort</span>$efforts</div>
+        <div><span>Quantization</span>$columns</div>
+      </div>
+      $outcomes
+    </div>
+  </section>
+  <footer id="downloads">
+    <nav aria-label="HARD-51 downloads"><b>HARD-51</b>
+      <a href="cumulative.csv" download>Task CSV</a><a href="cumulative-runs.csv" download>Run CSV</a>
+      <a href="https://github.com/zyf0717/agent-evals/tree/main/benchmarks/swe-bench-pro-v2-hard51">Studies and methods</a></nav>
+    <nav aria-label="DeepSWE-mini downloads"><b>DeepSWE-mini</b>
+      <a href="deepswe-mini/cumulative.csv" download>Task CSV</a><a href="deepswe-mini/cumulative-runs.csv" download>Run CSV</a>
+      <a href="https://github.com/zyf0717/agent-evals/tree/main/benchmarks/deepswe-mini">Studies and methods</a></nav>
     <nav aria-label="Section embeds">Embed
       <a href="#embed-summary">Summary</a>
       <a href="#embed-leaderboard">Leaderboard</a>
-      <a href="#embed-repositories">Repository outcomes</a></nav>
+      <a href="#embed-repositories">Task outcomes</a></nav>
   </footer>
 </main>
 <script>
+  if (new URLSearchParams(location.search).get('benchmark') === 'deepswe-mini') {
+    document.getElementById('mini').checked = true;
+  }
   const toggle = document.getElementById('theme');
   function isDark() {
     const scheme = root.style.colorScheme;

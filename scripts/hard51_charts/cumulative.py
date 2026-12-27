@@ -1,17 +1,26 @@
-"""Pool comparable HARD-51 trials across engines and current study revisions."""
+"""Render the shared dashboard from each benchmark's current public studies."""
 
 import csv
 import json
 import re
-from collections import defaultdict
+import sys
+from collections import Counter, defaultdict
 from datetime import date
 from html import escape
 from itertools import groupby
 from operator import itemgetter
 
 from common import BENCHMARK, OUT, ROOT, scored_rows, write_chart
-from leaderboard import chart_row, local_entry, scale_entries
+from leaderboard import SCALE_SNAPSHOT, chart_row, scale_entries
 from repositories import manifest
+
+sys.path.insert(0, str(ROOT / "src"))
+from agent_evals.publication import MINI, task_rate, task_scores
+
+DEEPSWE = ROOT / "benchmarks/deepswe-mini"
+MINI_TASKS = json.loads((ROOT / "tasks/deepswe-mini.json").read_bytes())
+MINI_SNAPSHOT = DEEPSWE / "leaderboard-2026-12-26.json"
+RAW = "https://raw.githubusercontent.com/zyf0717/agent-evals/main"
 
 # First public release of the named model, shared by all its checkpoints.
 MODEL_RELEASES = {
@@ -70,25 +79,33 @@ def cumulative_runs(benchmark=BENCHMARK):
         model = meta["model"]
         trials = defaultdict(list)
         for row in scored_rows(path):
-            tokens = int(row["predicted_n"]) if row["predicted_n"] else None
-            trials[row["run"]].append((row["task_id"], row["outcome"] == "pass", tokens))
+            trials[row["run"]].append(row)
         for run in meta["runs"]:
             rows = trials[run["id"]]
             if not rows or run["agent"].partition(" ")[0] != "mini-swe-agent":
                 continue
+            extra = {}
+            if meta["task_set"] == MINI:
+                by_task = task_scores(rows)
+                if by_task.keys() != set(MINI_TASKS):
+                    continue
+                workers = Counter(int(row["workers"]) for row in rows)
+                mix = ", ".join(f"{n} × C{w}" for w, n in sorted(workers.items(), reverse=True))
+                extra = dict(by_task=by_task, worker_mix=mix)
             key = model["name"], model["quantization"], run["sampling"]["reasoning_effort"]
             current = comparison_settings(key, meta, run)
             previous = settings.setdefault(key, current)
             for field, value in current.items():
                 if previous[field] != value:
                     raise ValueError(f"{study}/{run['id']}: incompatible {field} for {key}")
-            for task, passed, tokens in rows:
-                tasks[key][task].append((passed, tokens))
+            for row in rows:
+                tokens = int(row["predicted_n"]) if row["predicted_n"] else None
+                tasks[key][row["task_id"]].append((row["outcome"] == "pass", tokens))
             runs[key].append({
                 "quantization": model["quantization"],
                 "study": study, "run": run["id"], "date": run["date"], "engine": run["engine"],
                 "hardware": run.get("hardware", model["hardware"]), "concurrency": run["concurrency"],
-                "passed": sum(passed for _, passed, _ in rows), "scored": len(rows),
+                "passed": sum(row["outcome"] == "pass" for row in rows), "scored": len(rows), **extra,
             })
     return runs, {key: tasks[key] for key in sorted(tasks)}
 
@@ -118,8 +135,8 @@ def display_groups(scores):
 def score_row(label, counts, groups):
     cells = []
     for keys in groups.values():
-        p = sum(counts[key][0] for key in keys)
-        n = sum(counts[key][1] for key in keys)
+        p = sum(counts[key][0] for key in keys if key in counts)
+        n = sum(counts[key][1] for key in keys if key in counts)
         if n:
             rate = f"{100 * p / n:.2f}".rstrip("0").rstrip(".")
             cells.append(f'<span style="--rate:{rate}">{p}/{n} ({rate}%)</span>')
@@ -128,13 +145,16 @@ def score_row(label, counts, groups):
     return f'<span>{escape(label)}</span>' + "".join(cells)
 
 
-def repository_rows(scores, groups):
+def repository_rows(scores, groups, *, mini=False):
     rows = []
-    with (OUT / "cumulative.csv").open("w", newline="", encoding="utf-8") as stream:
+    folder = DEEPSWE / "charts" if mini else OUT
+    repositories = {"": [(task, task) for task in MINI_TASKS]} if mini else manifest()
+    with (folder / "cumulative.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(["repository", "task_id", "model", "quantization", "effort", "passed", "scored",
-                         "output_tokens", "mean_output_tokens"])
-        for repo, tasks in manifest().items():
+        fields = ["task_id", "model", "quantization", "effort", "passed", "scored",
+                  "output_tokens", "mean_output_tokens"]
+        writer.writerow(fields if mini else ["repository", *fields])
+        for repo, tasks in repositories.items():
             totals = {key: [0, 0] for key in scores}
             details = []
             for task, revision in tasks:
@@ -146,47 +166,86 @@ def repository_rows(scores, groups):
                     counts[key] = passed, scored
                     totals[key][0] += passed
                     totals[key][1] += scored
-                    writer.writerow([repo, task, *key, passed, scored,
-                                     tokens, f"{mean:.2f}" if mean is not None else ""])
+                    row = [task, *key, passed, scored, tokens, f"{mean:.2f}" if mean is not None else ""]
+                    writer.writerow(row if mini else [repo, *row])
                 details.append(f'<div>{score_row(revision, counts, groups)}</div>')
-            rows.append(f'<details><summary>{score_row(repo, totals, groups)}</summary>{"".join(details)}</details>')
+            if mini:
+                rows.extend(details)
+            else:
+                rows.append(f'<details><summary>{score_row(repo, totals, groups)}</summary>{"".join(details)}</details>')
     return "\n".join(rows)
+
+
+def rate(runs):
+    if "by_task" in runs[0]:
+        return task_rate([p for run in runs for p in run["by_task"][task]] for task in MINI_TASKS)
+    return sum(r["passed"] for r in runs) / sum(r["scored"] for r in runs)
 
 
 def breakdown(runs):
     groups = defaultdict(list)
     for run in runs:
-        groups[run["quantization"], run["engine"], run["hardware"], run["concurrency"]].append(run)
+        workers = run.get("worker_mix", run["concurrency"])
+        groups[run["quantization"], run["engine"], run["hardware"], workers].append(run)
     rows = []
     for (quant, engine, hardware, workers), group in sorted(groups.items()):
         passed = sum(r["passed"] for r in group)
         scored = sum(r["scored"] for r in group)
         rows.append(f"<tr><td>{escape(quant)}</td><td>{escape(engine)}</td><td>{escape(hardware)}</td>"
-                    f"<td>{workers}</td><td>{len(group)}</td><td>{passed}/{scored}</td><td>{passed / scored:.2%}</td></tr>")
+                    f"<td>{workers}</td><td>{len(group)}</td><td>{passed}/{scored}</td><td>{rate(group):.2%}</td></tr>")
     return ('<div class="breakdown"><table><thead><tr><th>Quantization</th><th>Engine</th><th>Hardware</th>'
             '<th>Workers</th><th>Runs</th><th>Passed / scored</th><th>Pass rate</th></tr></thead><tbody>'
             + "".join(rows) + "</tbody></table></div>")
 
 
-def leaderboard_rows(runs, groups):
-    entries = [(entry[1], chart_row(*entry)) for entry in scale_entries()]
+def mini_entries():
+    snapshot = json.loads(MINI_SNAPSHOT.read_bytes())
+    config = json.loads((ROOT / "configs/deepswe-mini.json").read_bytes())
+    if snapshot["task_ids"] != MINI_TASKS or snapshot["dataset_revision"] != config["dataset_revision"]:
+        raise ValueError("DeepSWE-mini snapshot differs from the pinned task selection")
+    for row in snapshot["entries"]:
+        score = row["score_percent"]
+        if row["tasks_scored"] != len(MINI_TASKS) or score is None:
+            raise ValueError("incomplete DeepSWE-mini leaderboard entry")
+        yield score, chart_row(row["label"], score, row["setup"], None, agent=row["agent"])
+
+
+def leaderboard_rows(runs, groups, *, mini=False):
+    entries = list(mini_entries()) if mini else [(entry[1], chart_row(*entry)) for entry in scale_entries()]
     for (model, label, effort), keys in groups.items():
-        pooled = sorted((run for key in keys for run in runs[key]), key=itemgetter("date"))
-        counts = [(run["passed"], run["scored"]) for run in pooled]
-        entry = local_entry(f"{model} · {label}", effort, counts)
-        entries.append((entry[1], chart_row(*entry, breakdown_html=breakdown(pooled), effort=effort)))
+        pooled = sorted((r for key in keys for r in runs.get(key, [])), key=itemgetter("date"))
+        if not pooled:
+            continue
+        passed, scored = sum(r["passed"] for r in pooled), sum(r["scored"] for r in pooled)
+        detail = f"mini-swe-agent · {effort} · {passed}/{scored} trials passed."
+        observed = None
+        if len(pooled) > 1:
+            rates = [100 * rate([r]) for r in pooled]
+            observed = min(rates), max(rates)
+            scores = ", ".join(f"{r['passed']}/{r['scored']}" for r in pooled)
+            detail += f" Run counts {scores}. Observed range {min(rates):.2f}–{max(rates):.2f}%."
+        score = 100 * rate(pooled)
+        row = chart_row(f"{model} · {label} ({effort})", score, detail, observed,
+                        breakdown_html=breakdown(pooled), effort=effort)
+        entries.append((score, row))
     return "\n".join(html for _, html in sorted(entries, key=itemgetter(0), reverse=True))
 
 
-def write_runs(runs):
-    with (OUT / "cumulative-runs.csv").open("w", newline="", encoding="utf-8") as stream:
+def write_runs(runs, folder, *, mini=False):
+    with (folder / "cumulative-runs.csv").open("w", newline="", encoding="utf-8") as stream:
         fields = ["model", "quantization", "effort", "study", "run", "date", "engine",
                   "hardware", "concurrency", "passed", "scored"]
+        if mini:
+            fields.extend(["worker_mix", "scored_tasks", "task_pass_rate"])
         writer = csv.DictWriter(stream, fields, lineterminator="\n")
         writer.writeheader()
         for model, quant, effort in sorted(runs):
             for run in runs[model, quant, effort]:
-                writer.writerow(dict(model=model, effort=effort, **run))
+                row = dict(model=model, effort=effort, **run)
+                if mini:
+                    row["scored_tasks"] = len(row.pop("by_task"))
+                    row["task_pass_rate"] = round(rate([run]), 6)
+                writer.writerow(row)
 
 
 def group_sizes(order, by):
@@ -208,74 +267,157 @@ def group_headings(sizes, field):
 
 
 def summary_stats(keys, runs, scores):
-    trials = [trial for key in keys for task in scores[key].values() for trial in task]
-    passed = sum(p for p, _ in trials)
+    pooled = [r for key in keys for r in runs.get(key, [])]
+    if not pooled:
+        return None
+    trials = [trial for key in keys if key in scores for task in scores[key].values() for trial in task]
     _, mean = output_stats(trials)
-    return (sum(len(runs[key]) for key in keys), f"{passed}/{len(trials)}",
-            f"{passed / len(trials):.2%}", f"{mean:,.0f}" if mean is not None else "—")
+    return (len(pooled), f"{sum(p for p, _ in trials)}/{len(trials)}",
+            f"{rate(pooled):.2%}", f"{mean:,.0f}" if mean is not None else "—")
 
 
-def summary_cells(count, fraction, rate, average):
-    unit = "run" if count == 1 else "runs"
-    return (f'<td class="rate" style="--rate:{rate}"><strong>{rate}</strong></td>'
-            f'<td>{fraction}</td><td>{count}<span> {unit}</span></td>'
-            f'<td>{average}<span> avg. output tokens</span></td>')
+def summary_cells(keys, benchmarks):
+    html, markdown = [], []
+    for name, (runs, scores) in benchmarks.items():
+        stats = summary_stats(keys, runs, scores)
+        if not stats:
+            html.append(f'<td data-benchmark="{name}">—</td>')
+            markdown.append("—")
+            continue
+        count, fraction, percent, average = stats
+        unit = "run" if count == 1 else "runs"
+        html.append(f'<td data-benchmark="{name}" class="rate" style="--rate:{percent}">'
+                    f'<strong>{percent}</strong><small>{fraction} · {count} {unit} · {average} tokens</small></td>')
+        markdown.append(f"{percent} ({count} {unit} · {fraction})")
+    return "".join(html), markdown
 
 
-def summary_tables(groups, runs, scores):
+def summary_tables(groups, benchmarks):
     results = []
-    overview = ["| Model | Effort | Quantization | Runs | Passed / scored | Pass rate |",
-                "| --- | --- | --- | ---: | ---: | ---: |"]
+    overview = ["| Model | Effort | Quantization | HARD-51 | DeepSWE-mini |",
+                "| --- | --- | --- | ---: | ---: |"]
     previous_model = None
     for (model, label, effort), keys in groups.items():
-        stats = summary_stats(keys, runs, scores)
-        count, fraction, rate, _ = stats
+        cells, rates = summary_cells(keys, benchmarks)
         details = []
         toggle = f'<details><summary>{escape(label)}</summary>'
         if len(keys) == 1:
-            # The summary already shows this checkpoint's statistics.
-            quant = keys[0][1]
-            cell = escape(quant) if label == quant else toggle + escape(quant) + "</details>"
+            quant = escape(keys[0][1])
+            cell = quant if label == quant else toggle + quant + "</details>"
             markdown = cell
         else:
             lines = []
             for key in keys:
                 quant = escape(key[1])
-                variant = summary_stats([key], runs, scores)
-                n, score, percent, _ = variant
-                lines.append(f"{quant} · {n} {'run' if n == 1 else 'runs'} · {score} ({percent})")
-                details.append(f'<tr><th scope="row">{quant}</th>{summary_cells(*variant)}</tr>')
+                variant, values = summary_cells([key], benchmarks)
+                lines.append(quant + " · " + " · ".join(
+                    f"{name} {value}" for name, value in zip(benchmarks, values) if value != "—"))
+                details.append(f'<tr><th scope="row">{quant}</th>{variant}</tr>')
             cell = toggle + "</details>"
             markdown = toggle + "<br>".join(lines) + "</details>"
 
         model_label = model if model != previous_model else ""
         bold = f"**{model}**" if model_label else ""
-        overview.append(f"| {bold} | {effort} | {markdown} | {count} | {fraction} | {rate} |")
+        overview.append(f"| {bold} | {effort} | {markdown} | {' | '.join(rates)} |")
         results.append(
             f'<tbody data-effort="{escape(effort)}"><tr><th scope="rowgroup" rowspan="0">{escape(model_label)}</th>'
             f'<th class="effort" rowspan="0" data-model="{escape(model)}"><span>{escape(effort)}</span></th>'
-            f'<th scope="row">{cell}</th>{summary_cells(*stats)}</tr>'
+            f'<th scope="row">{cell}</th>{cells}</tr>'
             + "".join(details) + "</tbody>")
         previous_model = model
     return "\n".join(results), "\n".join(overview)
 
 
+def benchmark_rows(name, runs, scores, groups):
+    mini = name == MINI
+    cells = [f"<span>{name}</span>"]
+    for keys in groups.values():
+        pooled = [r for key in keys for r in runs.get(key, [])]
+        cells.append(f"<span>{rate(pooled):.2%}</span>" if pooled else "<span>—</span>")
+    rows = repository_rows(scores, groups, mini=mini)
+    return f'<details class="suite" open><summary>{"".join(cells)}</summary>{rows}</details>'
+
+
+def benchmark_metadata(name, runs):
+    mini = name == MINI
+    benchmark = DEEPSWE if mini else BENCHMARK
+    config_name = "deepswe-mini" if mini else "swe-bench-pro-v2"
+    config = json.loads((ROOT / f"configs/{config_name}.json").read_bytes())
+    prefix = "deepswe-mini/" if mini else ""
+    data = {
+        "tasks": len(MINI_TASKS) if mini else sum(map(len, manifest().values())),
+        "aggregation": "mean_per_task_pass_rate" if mini else "pooled_trial_pass_rate",
+        "local_runs": len(runs),
+        "local_scored_trials": sum(r["scored"] for r in runs),
+        "latest_run_date": max((r["date"] for r in runs), default=None),
+        "benchmark_sha": config["protocol"]["official_repo_sha"],
+        "task_csv": prefix + "cumulative.csv",
+        "run_csv": prefix + "cumulative-runs.csv",
+        "study_metadata_url_template": f"{RAW}/{benchmark.relative_to(ROOT)}/studies/{{study}}/metadata.json",
+        "methodology_url": f"{RAW}/docs/{'deepswe-mini' if mini else 'protocol'}.md",
+    }
+    if mini:
+        data["dataset_revision"] = config["dataset_revision"]
+        data["eligibility"] = "Each local run must score every task after recovery."
+    return data
+
+
+def embed_metadata(section, benchmarks, **interpretation):
+    """Each fragment carries its own context. Relative CSVs follow the archived report."""
+    data = {
+        "section": section,
+        "benchmarks": benchmarks,
+        "cross_benchmark_aggregation": False,
+        "local_agent": "mini-swe-agent",
+        "local_grouping": ["model", "reasoning_effort", "approximate_weight_precision"],
+        "pooling": "A precision group can include multiple checkpoints, quantizations and engines.",
+        "recovery": "Each recovered trial contributes one final verdict. Unscored trials are excluded.",
+        **interpretation,
+    }
+    return json.dumps(data, indent=2, allow_nan=False).replace("<", "\\u003c")
+
+
 def main():
-    runs, scores = cumulative_runs()
-    all_runs = [run for group in runs.values() for run in group]
-    groups = display_groups(scores)
+    benchmarks = {"HARD-51": cumulative_runs(), MINI: cumulative_runs(DEEPSWE)}
+    groups = display_groups({key for runs, _ in benchmarks.values() for key in runs})
     models = group_sizes(groups, itemgetter(0))
     efforts = group_sizes(groups, itemgetter(0, 2))
-    results, overview = summary_tables(groups, runs, scores)
-    OUT.mkdir(exist_ok=True)
-    write_runs(runs)
-    write_chart("cumulative.html", "cumulative.html", latest=max(run["date"] for run in all_runs),
-                runs=len(all_runs), scored=f'{sum(run["scored"] for run in all_runs):,}',
+    results, overview = summary_tables(groups, benchmarks)
+    counts, outcomes, rankings = [], [], []
+    metadata = {}
+    for name, (runs, scores) in benchmarks.items():
+        mini = name == MINI
+        folder = DEEPSWE / "charts" if mini else OUT
+        folder.mkdir(exist_ok=True)
+        write_runs(runs, folder, mini=mini)
+        all_runs = [run for group in runs.values() for run in group]
+        metadata[name] = benchmark_metadata(name, all_runs)
+        scored = metadata[name]["local_scored_trials"]
+        counts.append(f"<b>{name}</b> · {len(all_runs)} runs · {scored:,} scored trials")
+        outcomes.append(benchmark_rows(name, runs, scores, groups))
+        rankings.append(leaderboard_rows(runs, groups, mini=mini))
+    summary_metadata = embed_metadata(
+        "summary", metadata, order="model_release_descending", missing_value="no eligible observations",
+        output_tokens="Mean across scored trials including failures. Omitted if any count is missing. "
+                      "Counts depend on the model tokenizer.")
+    leaderboard_metadata = embed_metadata(
+        "leaderboard", metadata, order="score_percent_descending", default_scope="local",
+        run_range={"bounds": "observed_minimum_and_maximum_local_run_scores", "confidence_interval": False},
+        external_comparisons="Separate observations. Agents, budgets and task revisions can differ.",
+        external_sources={"HARD-51": f"{RAW}/{SCALE_SNAPSHOT.relative_to(ROOT)}",
+                          MINI: f"{RAW}/{MINI_SNAPSHOT.relative_to(ROOT)}"})
+    outcomes_metadata = embed_metadata(
+        "task-outcomes", metadata, cell_format="passed / scored (percentage)",
+        missing_value="no eligible observations", repository_aggregation="pooled_trial_pass_rate",
+        benchmark_rows="Each benchmark uses its own aggregation across tasks.")
+    latest = max(data["latest_run_date"] for data in metadata.values() if data["local_runs"])
+    write_chart("cumulative.html", "cumulative.html", latest=latest, counts=" &nbsp; / &nbsp; ".join(counts),
+                summary_metadata=summary_metadata, leaderboard_metadata=leaderboard_metadata,
+                outcomes_metadata=outcomes_metadata,
                 count=len(groups), models=group_headings(models, 0), efforts=group_headings(efforts, 2),
                 columns="".join(f"<span>{escape(label)}</span>" for _, label, _ in groups),
-                results=results,
-                leaderboard=leaderboard_rows(runs, groups),
-                repositories=repository_rows(scores, groups))
+                results=results, leaderboard=rankings[0], mini_leaderboard=rankings[1],
+                outcomes="\n".join(outcomes))
     readme = ROOT / "README.md"
     before, rest = readme.read_text().split("<!-- cumulative:start -->")
     _, after = rest.split("<!-- cumulative:end -->")

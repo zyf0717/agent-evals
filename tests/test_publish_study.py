@@ -26,6 +26,21 @@ class ThroughputTest(unittest.TestCase):
 
 
 class PublicationIntervalTest(unittest.TestCase):
+    def test_mini_weights_tasks_and_requires_full_run_coverage(self):
+        meta = {"task_set": "DeepSWE-mini", "runs": [{"id": "a", "group": "high", "cohort": "high"}]}
+        rows = [dict(task_id=task, run="a", outcome="pass" if task == 0 else "fail",
+                     recovery="", requests="") for task in range(16)]
+        rows.append(dict(rows[0]))
+        group = build_summary(meta, rows)["groups"]["high"]
+        self.assertEqual(group["pass_rate_scored"], round(2 / 17, 6))
+        self.assertEqual(group["task_pass_rate"], 1 / 16)
+        self.assertEqual(group["task_cluster_ci95"], [0, 3 / 16])
+        rows[1]["outcome"] = "infra_error"
+        group = build_summary(meta, rows)["groups"]["high"]
+        self.assertEqual(group["scored_tasks"], 15)
+        self.assertIsNone(group["task_pass_rate"])
+        self.assertIsNone(group["task_cluster_ci95"])
+
     def test_unbalanced_repeats_pool_trials_but_pair_tasks(self):
         meta = {"runs": [{"id": effort, "group": effort, "cohort": effort} for effort in ("high", "xhigh")]}
         rows = []
@@ -93,6 +108,25 @@ class PublicationRecoveryTest(unittest.TestCase):
             select_trials(self.runs, self.keys, primary, [first, second])
         rows = select_trials(self.runs, self.keys, primary, [second])
         self.assertEqual(rows[0]["outcome"], "pass")
+
+    def test_mini_audits_the_committed_patch_and_selected_recovery(self):
+        primary = self.scorecard("primary", {"first": None})
+        retry = self.scorecard("retry", {"first": 1})
+        self.put("retry/run.json", {"concurrency": 1})
+        rewards = dict(reward=1, f2p_passed=1, f2p_total=1, p2p_passed=0, p2p_total=0)
+        self.put("retry/first.json", dict(task_name="first", verifier_environment_mode="separate",
+                 reward_valid=True, verifier_result={"rewards": rewards}))
+        self.put("retry/verifier/reward.json", rewards)
+        self.put("retry/verifier/ctrf.json", {"results": {"tests": [{"status": "passed"}]}})
+        self.put("retry/artifacts/manifest.json", [{"destination": "artifacts/logs/artifacts", "status": "ok"}])
+        patch = self.put("retry/artifacts/logs/artifacts/model.patch", "committed")
+        self.put("retry/agent/model.patch", "uncommitted")
+        row = select_trials(self.runs, self.keys, primary, [retry], mini=True)[0]
+        self.assertEqual((row["workers"], row["recovery"]), (1, "retry"))
+        self.assertEqual(row["patch_sha256"], hashlib.sha256(patch.read_bytes()).hexdigest())
+        self.put("retry/verifier/ctrf.json", {"results": {"tests": [{"status": "failed"}]}})
+        with self.assertRaisesRegex(ValueError, "inconsistent separate verifier"):
+            select_trials(self.runs, self.keys, primary, [retry], mini=True)
 
     def test_exact_review_checks_recorded_verifier_reward(self):
         primary = self.scorecard("primary", {"first": None, "second": None})

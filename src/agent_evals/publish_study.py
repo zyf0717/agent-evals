@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 
 from . import aggregate_hard51, harbor
-from .publication import TIMING_FIELDS, utc_timestamp, write_study
+from .publication import MINI, MINI_FIELDS, TEST_COUNTS, TIMING_FIELDS, utc_timestamp, write_study
 
 
 @dataclass(frozen=True)
@@ -93,7 +93,7 @@ def source_verdicts(root, source, eligible=None):
         raise ValueError(f"unknown source format {kind!r}")
 
 
-def select_trials(runs, expected, primary, recoveries):
+def select_trials(runs, expected, primary, recoveries, *, mini=False):
     """Keep original scores and fill each unresolved slot at most once."""
     runs = runs.resolve()
     selected = {}
@@ -118,8 +118,36 @@ def select_trials(runs, expected, primary, recoveries):
     retained = {tuple(key) for key in primary.get("retained_recoveries", [])}
     if not retained.issubset(original_scores):
         raise ValueError("retained recovery has no scored primary verdict")
-    return [trial_row(key, selected.get(key, Verdict(None, "missing")), key in retained)
-            for key in sorted(expected)]
+    rows = []
+    for key in sorted(expected):
+        verdict = selected.get(key, Verdict(None, "missing"))
+        row = trial_row(key, verdict, key in retained)
+        if mini:
+            row.update(mini_evidence(verdict))
+        rows.append(row)
+    return rows
+
+
+def mini_evidence(verdict):
+    """Audit the separate verifier's committed patch and binary grade offline."""
+    if verdict.outcome != "scored":
+        return dict.fromkeys(MINI_FIELDS, "")
+    read = aggregate_hard51.read_json
+    trial = verdict.result.parent
+    raw = read(verdict.result)
+    rewards = read(trial / "verifier/reward.json")
+    tests = read(trial / "verifier/ctrf.json")["results"]["tests"]
+    if (raw["verifier_environment_mode"] != "separate" or not raw["reward_valid"]
+            or rewards != raw["verifier_result"]["rewards"] or rewards["reward"] != verdict.reward
+            or len(tests) != rewards["f2p_total"] + rewards["p2p_total"]
+            or sum(t["status"] == "passed" for t in tests) != rewards["f2p_passed"] + rewards["p2p_passed"]):
+        raise ValueError(f"{raw['task_name']}: inconsistent separate verifier evidence")
+    artifacts = read(trial / "artifacts/manifest.json")
+    if not any(a["destination"] == "artifacts/logs/artifacts" and a["status"] == "ok" for a in artifacts):
+        raise ValueError(f"{raw['task_name']}: patch collection failed")
+    return {"workers": read(verdict.evidence.parent / "run.json")["concurrency"],
+            "patch_sha256": digest(trial / "artifacts/logs/artifacts/model.patch"),
+            **{key: rewards[key] for key in TEST_COUNTS}}
 
 
 def trial_row(key, verdict, retained_recovery):
@@ -168,10 +196,14 @@ def main(argv=None):
         if set(manifest["sources"]) != {run["id"] for run in metadata["runs"]}:
             raise ValueError("each publication run must have one source definition")
         rows = []
+        mini = metadata["task_set"] == MINI
         for run in metadata["runs"]:
             source = manifest["sources"][run["id"]]
+            recoveries = source.get("recoveries", [])
+            if mini and any(s.get("format", "scorecard") != "scorecard" for s in [source["primary"], *recoveries]):
+                raise ValueError("DeepSWE-mini requires Harbor scorecards")
             expected = {(task, trial) for task in task_ids for trial in range(1, run["repeats"] + 1)}
-            for row in select_trials(args.runs, expected, source["primary"], source.get("recoveries", [])):
+            for row in select_trials(args.runs, expected, source["primary"], recoveries, mini=mini):
                 rows.append({"run": run["id"], **row})
         write_study(args.out, metadata, rows)
     except (KeyError, OSError, ValueError) as error:
