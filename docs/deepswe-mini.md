@@ -24,6 +24,19 @@ without a scored trial on each of the 16 tasks after recovery. Within each
 task, pool passes and scored attempts across the remaining runs. Average
 those 16 rates and multiply by 100. A missing attempt carries no weight.
 Two incomplete runs cannot make one eligible run.
+
+[LocalLLaMA’s scoring script](https://huggingface.co/datasets/LocalLLaMA/deepswe-mini/blob/6d8b53d0f6fb988e77a8aaebfd91e3f388232845/build16.py)
+uses Datacurve’s `included_in_score` and `passed` fields. Across the 16 tasks
+in the [December snapshot’s trial source](https://deepswe.datacurve.ai/artifacts/v1.1/trials.json),
+22 agent timeouts failed and one passed. Provider and verifier timeouts were
+excluded. Our local collector leaves agent timeouts unscored by default.
+
+The [27 December Basalt study](../benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-basalt-xhigh/)
+includes one explicit scoring decision. We stopped DynamoDB after 197 minutes
+as the only worker on the endpoint. The agent had made no commit. The raw
+scorecard leaves this trial unscored and the study counts it as a failure
+without a verifier grade. Other infrastructure errors remain unscored.
+
 `pooled_score_percent` weights each scored attempt equally, like
 `100 * summary.resolved_rate_scored`. These can differ when the number of
 scored attempts varies by task. The count arrays follow `task_ids` order.
@@ -95,7 +108,10 @@ upstream registry.
 Copy `configs/deepswe-mini.json` to `configs/local/deepswe-mini.json` on a
 new runner. Configure the [agent key and endpoint](runner-setup.md) and
 the bundle above. For local inference, set `agent_timeout_multiplier` to
-`2.0`. This gives the agent six hours per task, twice the upstream budget.
+`2.0`. Concurrent workers share inference capacity, so the local budget
+allows six hours per task, twice the upstream budget. Across the first six
+published runs, agent execution finished within three hours for all 95
+trials that received verifier grades.
 The wave runner allows seven hours for the entire trial, including setup
 and verification. The verifier retains its 30-minute limit.
 

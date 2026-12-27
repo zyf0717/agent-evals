@@ -120,16 +120,21 @@ class CumulativeTests(unittest.TestCase):
         self.meta["runs"] = [dict(self.run, id=name) for name in ("a", "b", "c")]
         (self.root / "results.csv").write_text("study\nbasalt\n")
         tasks = cumulative.MINI_TASKS
-        rows = ["run,task_id,outcome,predicted_n,workers"]
+        rows = ["run,task_id,outcome,predicted_n,workers,recovery,agent_seconds"]
         for name, missing in (("a", 0), ("b", 1), ("c", None)):
             for i, task in enumerate(tasks):
                 if i != missing:
-                    rows.append(f"{name},{task},fail,10,4")
-            rows.append(f"{name},{tasks[-1]},pass,10,1")
+                    if i == 0:
+                        rows.append(f"{name},{task},fail,,4,manual_timeout,")
+                    else:
+                        rows.append(f"{name},{task},fail,10,4,,10800")
+            rows.append(f"{name},{tasks[-1]},pass,10,1,,10801")
         (self.study / "trials.csv").write_text("\n".join(rows))
         runs, scores = self.collect()
         key, = scores
         self.assertEqual([r["run"] for r in runs[key]], ["c"])
+        self.assertEqual(runs[key][0]["manual_timeouts"], 1)
+        self.assertEqual(runs[key][0]["verified_within_3h"], 15)
         self.assertEqual(cumulative.rate(runs[key]), 0.5 / 16)
         self.assertEqual(len(scores[key][tasks[-1]]), 2)
         groups = cumulative.display_groups([key, ("Absent", "INT4", "high")])

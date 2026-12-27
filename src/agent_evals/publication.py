@@ -141,13 +141,20 @@ def validate_rows(meta, rows):
         keys.add(key)
         by_run[row["run"]].append(row)
         outcome = row["outcome"]
-        if outcome not in OUTCOMES or row["recovery"] not in ("", "retry", "replay", "review"):
+        if outcome not in OUTCOMES or row["recovery"] not in ("", "retry", "replay", "review", "manual_timeout"):
             raise ValueError("invalid outcome or recovery")
         for field in NUMERIC - {"trial"}:
             if row[field] != "" and (type(row[field]) not in (int, float)
                                      or not math.isfinite(row[field]) or row[field] < 0):
                 raise ValueError("invalid numeric trial metric")
-        if outcome in ("pass", "fail"):
+        if row["recovery"] == "manual_timeout":
+            if (meta["task_set"] != MINI or outcome != "fail" or not HASH.fullmatch(row["verdict_sha256"])
+                    or type(row["workers"]) is not int or row["workers"] < 1
+                    or not row["started_at"] or not row["finished_at"]
+                    or any(row[f] != "" for f in ("result_sha256", "patch_sha256", "agent_seconds",
+                                                  "requests", *TEST_COUNTS))):
+                raise ValueError("invalid DeepSWE-mini manual timeout")
+        elif outcome in ("pass", "fail"):
             if not all(HASH.fullmatch(row[f]) for f in ("result_sha256", "verdict_sha256")):
                 raise ValueError("scored trial requires evidence hashes")
             if meta["task_set"] == MINI:

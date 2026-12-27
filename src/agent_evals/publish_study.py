@@ -2,8 +2,10 @@
 
 import argparse
 from dataclasses import dataclass
+from datetime import datetime
 import hashlib
 from pathlib import Path
+import tomllib
 
 from . import aggregate_hard51, harbor
 from .publication import MINI, MINI_FIELDS, TEST_COUNTS, TIMING_FIELDS, utc_timestamp, write_study
@@ -125,7 +127,38 @@ def select_trials(runs, expected, primary, recoveries, *, mini=False):
         if mini:
             row.update(mini_evidence(verdict))
         rows.append(row)
+    if "manual_timeout" in primary:
+        if not mini:
+            raise ValueError("manual timeout requires DeepSWE-mini")
+        run = input_path(runs, primary["path"])
+        apply_manual_timeout(rows, run, input_path(runs, primary["manual_timeout"], base=run))
     return rows
+
+
+def apply_manual_timeout(rows, run, cutoff):
+    """Count a documented stop without attributing a grade to the verifier."""
+    record = aggregate_hard51.read_json(cutoff)
+
+    def match(trials):
+        return next((t for t in trials if t["task_id"] == record["task_id"] and t["trial"] == record["trial"]), None)
+
+    row = match(rows)
+    attempt = match(aggregate_hard51.read_json(run / "results.json")["trials"])
+    if not row or row["outcome"] != "infra_error" or not attempt:
+        raise ValueError("manual timeout requires an unresolved primary trial")
+    task = tomllib.loads((run / "tasks" / row["task_id"] / "task.toml").read_text())
+    start = datetime.fromisoformat(utc_timestamp(attempt["started_at"]))
+    solo = datetime.fromisoformat(utc_timestamp(record["last_competing_response_utc"]))
+    stop = datetime.fromisoformat(utc_timestamp(record["manual_stop_utc"]))
+    if (attempt.get("failure_kind") != "missing_result" or attempt.get("result_path")
+            or attempt.get("reward") is not None or start > solo
+            or record["commit"] != task["metadata"]["base_commit_hash"]
+            or (stop - solo).total_seconds() < task["agent"]["timeout_sec"]
+            or abs((stop - start).total_seconds() - attempt["elapsed_s"]) > 1):
+        raise ValueError("manual timeout requires a missing result after three hours of exclusive access")
+    row.update(outcome="fail", recovery="manual_timeout", verdict_sha256=digest(cutoff),
+               started_at=utc_timestamp(attempt["started_at"]), finished_at=utc_timestamp(record["manual_stop_utc"]),
+               workers=aggregate_hard51.read_json(run / "run.json")["concurrency"])
 
 
 def mini_evidence(verdict):
@@ -145,7 +178,16 @@ def mini_evidence(verdict):
     artifacts = read(trial / "artifacts/manifest.json")
     if not any(a["destination"] == "artifacts/logs/artifacts" and a["status"] == "ok" for a in artifacts):
         raise ValueError(f"{raw['task_name']}: patch collection failed")
-    return {"workers": read(verdict.evidence.parent / "run.json")["concurrency"],
+    run = verdict.evidence.parent
+    # A resumed scorecard can contain jobs dispatched by an earlier wave.
+    if origin := raw.get("config", {}).get("trials_dir"):
+        # Harbor stores <run>/jobs/<task>/t<n>/<timestamp> in trials_dir.
+        original = input_path(run.parent, Path(origin).parents[3].name)
+        if original != run:
+            if digest(original / verdict.result.relative_to(run)) != digest(verdict.result):
+                raise ValueError("resumed trial differs from its original result")
+            run = original
+    return {"workers": read(run / "run.json")["concurrency"],
             "patch_sha256": digest(trial / "artifacts/logs/artifacts/model.patch"),
             **{key: rewards[key] for key in TEST_COUNTS}}
 

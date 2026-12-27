@@ -223,8 +223,13 @@
     <details>
       <summary>Methodology and model settings</summary>
       <p>SWE-bench Pro v2 HARD-51 weights each scored trial equally. DeepSWE-mini averages the 16 per-task
-        pass rates, using only runs with all 16 tasks scored after recovery. Mistral’s DeepSWE-mini run
-        includes one fresh single-worker retry after a four-worker timeout.</p>
+        pass rates, using only runs with all 16 tasks scored after recovery.</p>
+      <p>Local DeepSWE-mini runs allow six hours per task because concurrent workers share inference capacity.
+        Agents finished within the original three hours on $within_budget of $verified trials with verifier grades.</p>
+      <p>In the 26 December run, Mistral passed DynamoDB on a single-worker retry after a four-worker timeout.
+        In the 27 December run,
+        we stopped DynamoDB after 197 minutes as the sole worker and counted it as a failure.
+        The agent never submitted a patch. Both the empty diff and the saved edits failed separate diagnostic replays.</p>
       <p>Tables show newest models first. Expand Q4 to see exact checkpoints. Scores pool comparable runs
         by model, effort and approximate weight precision across engines within each benchmark.
         Output tokens include all model turns, including failed trials. Missing timing suppresses the average.</p>
@@ -249,7 +254,10 @@
       <div class="ranking">$leaderboard</div>
     </div>
     <div class="mini">
-      <p>DeepSWE v1.1 · 16 tasks · mean of task pass rates. Mistral includes one C1 recovery after a C4 timeout.</p>
+      <p>DeepSWE v1.1 · 16 tasks · mean of task pass rates.</p>
+      <p>Workers share inference capacity, so local runs allow six hours. Agents finished within three hours
+        on $within_budget of $verified verifier-graded trials. Mistral passed DynamoDB on a single-worker retry in the first run.
+        In the second run, we counted a manual stop after 197 minutes of exclusive access as a failure.</p>
       <label class="filters">Compare
         <select>
           <option value="local">Local only</option>

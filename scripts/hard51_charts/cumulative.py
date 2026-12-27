@@ -91,7 +91,10 @@ def cumulative_runs(benchmark=BENCHMARK):
                     continue
                 workers = Counter(int(row["workers"]) for row in rows)
                 mix = ", ".join(f"{n} × C{w}" for w, n in sorted(workers.items(), reverse=True))
-                extra = dict(by_task=by_task, worker_mix=mix)
+                verified = [r for r in rows if r.get("recovery") != "manual_timeout"]
+                extra = dict(by_task=by_task, worker_mix=mix, manual_timeouts=len(rows) - len(verified),
+                             verified_within_3h=sum(bool(r.get("agent_seconds")) and float(r["agent_seconds"]) <= 10800
+                                                    for r in verified))
             key = model["name"], model["quantization"], run["sampling"]["reasoning_effort"]
             current = comparison_settings(key, meta, run)
             previous = settings.setdefault(key, current)
@@ -236,7 +239,7 @@ def write_runs(runs, folder, *, mini=False):
         fields = ["model", "quantization", "effort", "study", "run", "date", "engine",
                   "hardware", "concurrency", "passed", "scored"]
         if mini:
-            fields.extend(["worker_mix", "scored_tasks", "task_pass_rate"])
+            fields.extend(["worker_mix", "scored_tasks", "task_pass_rate", "manual_timeouts", "verified_within_3h"])
         writer = csv.DictWriter(stream, fields, lineterminator="\n")
         writer.writeheader()
         for model, quant, effort in sorted(runs):
@@ -359,6 +362,9 @@ def benchmark_metadata(name, runs):
     if mini:
         data["dataset_revision"] = config["dataset_revision"]
         data["eligibility"] = "Each local run must score every task after recovery."
+        data["manual_timeout_failures"] = sum(r["manual_timeouts"] for r in runs)
+        data["verifier_grades"] = data["local_scored_trials"] - data["manual_timeout_failures"]
+        data["verified_within_3h"] = sum(r["verified_within_3h"] for r in runs)
     return data
 
 
@@ -412,6 +418,7 @@ def main():
         benchmark_rows="Each benchmark uses its own aggregation across tasks.")
     latest = max(data["latest_run_date"] for data in metadata.values() if data["local_runs"])
     write_chart("cumulative.html", "cumulative.html", latest=latest, counts=" &nbsp; / &nbsp; ".join(counts),
+                verified=metadata[MINI]["verifier_grades"], within_budget=metadata[MINI]["verified_within_3h"],
                 summary_metadata=summary_metadata, leaderboard_metadata=leaderboard_metadata,
                 outcomes_metadata=outcomes_metadata,
                 count=len(groups), models=group_headings(models, 0), efforts=group_headings(efforts, 2),

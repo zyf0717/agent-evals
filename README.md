@@ -13,7 +13,7 @@ score, run count and passes / scored trials.
 | --- | --- | --- | ---: | ---: |
 | **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 65.62% (4 runs · 42/64) |
 | **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · HARD-51 82.35% (3 runs · 126/153)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)</details> | 81.05% (6 runs · 248/306) | — |
-|  | xhigh | <details><summary>Q4</summary>MXFP4</details> | 86.93% (3 runs · 133/153) | 68.75% (1 run · 11/16) |
+|  | xhigh | <details><summary>Q4</summary>MXFP4</details> | 86.93% (3 runs · 133/153) | 65.62% (2 runs · 21/32) |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 · HARD-51 73.86% (3 runs · 113/153)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)</details> | 69.41% (20 runs · 708/1020) | — |
 |  | xhigh | <details><summary>Q4</summary>NVFP4 · HARD-51 76.47% (1 run · 39/51)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)</details> | 82.35% (5 runs · 210/255) | — |
 | **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 83.14% (5 runs · 212/255) | — |
@@ -31,8 +31,9 @@ and [11 on 27 December](benchmarks/deepswe-mini/studies/2026-12-27-muse-glimmer-
 [Mistral](benchmarks/deepswe-mini/studies/2026-12-26-mistral-5-nano-basalt-xhigh/)
 passed 10 of 15 scored trials with four workers on Basalt. A fresh
 single-worker retry passed the DynamoDB task after an agent timeout,
-bringing the run to 11/16. All three studies audit the separate verifier’s
-saved grades for committed patches.
+bringing the run to 11/16. The [27 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-basalt-xhigh/)
+scored 10/16. We counted DynamoDB as a failure after stopping it manually
+following 197 minutes of exclusive access to the inference slot.
 
 ## SWE-bench Pro v2 HARD-51
 
