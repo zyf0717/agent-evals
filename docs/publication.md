@@ -84,9 +84,21 @@ revision and task list.
 Use scorecard sources for primary and recovery attempts. The exporter checks
 the separate verifier’s saved reward, CTRF totals and artifact collection.
 The trial CSV includes the committed patch hash, worker count, and fail-to-pass
-and pass-to-pass counts. Document any change in worker count or seed.
+and pass-to-pass counts. Workers reflect the configuration at dispatch.
+Keep the original jobs for resumed runs so the exporter can match copied
+results to their source. Document any change in worker count or seed.
 The offline audit does not rerun the verifier. Check receipts, dependency
 locks, task files and client sampling against the private run artifacts.
+
+For the 27 December Basalt adjudication, the primary source sets
+`manual_timeout` to the run-relative path of the cutoff record. The record
+identifies the trial by `task_id` and `trial`, records HEAD as `commit`
+and gives `last_competing_response_utc` and `manual_stop_utc`. Check these
+against the competing trajectory and stop log. The exporter requires a
+missing result, an unchanged base commit and at least the upstream budget
+of exclusive access. It records `outcome=fail`, `recovery=manual_timeout`
+and the cutoff record hash in `verdict_sha256`. This counts as a failure
+without a retry, patch, verifier grade or complete telemetry.
 
 See [DeepSWE-mini scoring](deepswe-mini.md#published-comparisons) for
 coverage and weighting. The trial and pooled counts include unbalanced

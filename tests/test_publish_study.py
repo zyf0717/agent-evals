@@ -109,6 +109,31 @@ class PublicationRecoveryTest(unittest.TestCase):
         rows = select_trials(self.runs, self.keys, primary, [second])
         self.assertEqual(rows[0]["outcome"], "pass")
 
+    def test_mini_manual_timeout_needs_explicit_evidence_and_exclusive_budget(self):
+        source = {"path": "run"}
+        task = {"task_id": "first", "trial": 1}
+        attempt = dict(task, status="infra_error", failure_kind="missing_result", reward=None,
+                       started_at="2026-12-27T10:00:00Z", elapsed_s=12000)
+        self.put("run/results.json", {"trials": [attempt]})
+        self.put("run/run.json", {"concurrency": 2})
+        config = self.runs / "run/tasks/first/task.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('metadata.base_commit_hash = "base"\nagent.timeout_sec = 10800\n')
+        rows = select_trials(self.runs, self.keys, source, [], mini=True)
+        self.assertEqual(rows[0]["outcome"], "infra_error")
+        source["manual_timeout"] = "cutoff.json"
+        record = dict(task, commit="base", manual_stop_utc="2026-12-27T13:20:00Z",
+                      last_competing_response_utc="2026-12-27T10:20:01Z")
+        self.put("run/cutoff.json", record)
+        with self.assertRaisesRegex(ValueError, "exclusive access"):
+            select_trials(self.runs, self.keys, source, [], mini=True)
+        record["last_competing_response_utc"] = "2026-12-27T10:20:00Z"
+        cutoff = self.put("run/cutoff.json", record)
+        row = select_trials(self.runs, self.keys, source, [], mini=True)[0]
+        self.assertEqual((row["outcome"], row["recovery"], row["workers"]), ("fail", "manual_timeout", 2))
+        self.assertEqual(row["verdict_sha256"], hashlib.sha256(cutoff.read_bytes()).hexdigest())
+        self.assertEqual((row["result_sha256"], row["patch_sha256"], row["f2p_total"]), ("", "", ""))
+
     def test_mini_audits_the_committed_patch_and_selected_recovery(self):
         primary = self.scorecard("primary", {"first": None})
         retry = self.scorecard("retry", {"first": 1})
