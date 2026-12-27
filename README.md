@@ -11,7 +11,7 @@ score, run count and passes / scored trials.
 <!-- cumulative:start -->
 | Model | Effort | Quantization | HARD-51 | DeepSWE-mini |
 | --- | --- | --- | ---: | ---: |
-| **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 64.58% (3 runs · 31/48) |
+| **Muse Glimmer 1.5 30B** | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 65.62% (4 runs · 42/64) |
 | **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · HARD-51 82.35% (3 runs · 126/153)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)</details> | 81.05% (6 runs · 248/306) | — |
 |  | xhigh | <details><summary>Q4</summary>MXFP4</details> | 86.93% (3 runs · 133/153) | 68.75% (1 run · 11/16) |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 · HARD-51 73.86% (3 runs · 113/153)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)</details> | 69.41% (20 runs · 708/1020) | — |
@@ -26,13 +26,13 @@ weight and requires a score on every task in each contributing run.
 
 [Studies](benchmarks/deepswe-mini/) · [Task CSV](benchmarks/deepswe-mini/charts/cumulative.csv) · [Run CSV](benchmarks/deepswe-mini/charts/cumulative-runs.csv)
 
-[Glimmer](benchmarks/deepswe-mini/studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/)
-passed 10, 10 and 11 tasks in three runs on Gufo.
+Glimmer passed [10, 10 and 11 tasks on 26 December](benchmarks/deepswe-mini/studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/)
+and [11 on 27 December](benchmarks/deepswe-mini/studies/2026-12-27-muse-glimmer-1.5-30b-gufo-xhigh/) on Gufo.
 [Mistral](benchmarks/deepswe-mini/studies/2026-12-26-mistral-5-nano-basalt-xhigh/)
 passed 10 of 15 scored trials with four workers on Basalt. A fresh
 single-worker retry passed the DynamoDB task after an agent timeout,
-bringing the run to 11/16. Both studies audit the saved separate verifier
-results for committed patches.
+bringing the run to 11/16. All three studies audit the separate verifier’s
+saved grades for committed patches.
 
 ## SWE-bench Pro v2 HARD-51
 

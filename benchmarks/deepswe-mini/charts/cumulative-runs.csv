@@ -3,3 +3,4 @@ Mistral 5 Nano,MXFP4,xhigh,2026-12-26-mistral-5-nano-basalt-xhigh,2026-12-26-xhi
 Muse Glimmer 1.5 30B,INT4,xhigh,2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh,2026-12-26-xhigh-c4-r1,2026-12-26,Gufo 0.45.0 (3b440f2),"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,10,16,16 × C4,16,0.625
 Muse Glimmer 1.5 30B,INT4,xhigh,2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh,2026-12-26-xhigh-c4-r2,2026-12-26,Gufo 0.45.0 (3b440f2),"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,10,16,16 × C4,16,0.625
 Muse Glimmer 1.5 30B,INT4,xhigh,2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh,2026-12-26-xhigh-c4-r3,2026-12-26,Gufo 0.45.0 (3b440f2),"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,11,16,16 × C4,16,0.6875
+Muse Glimmer 1.5 30B,INT4,xhigh,2026-12-27-muse-glimmer-1.5-30b-gufo-xhigh,2026-12-27-xhigh-c4-r1,2026-12-27,Gufo 0.45.0 (3b440f2),"AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",4,11,16,16 × C4,16,0.6875
