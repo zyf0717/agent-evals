@@ -14,16 +14,19 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - MXFP4 · [Mistral 5 Nano at xhigh effort on Basalt (26 December 2026)](studies/2026-12-26-mistral-5-nano-basalt-xhigh/)
 - MXFP4 · [Mistral 5 Nano at xhigh effort on Basalt (27 December 2026)](studies/2026-12-27-mistral-5-nano-basalt-xhigh/)
 - UD-Q4_K_XL · [Mistral 5 Nano at xhigh effort on Gufo (27 December 2026)](studies/2026-12-27-mistral-5-nano-gufo-xhigh/)
+- MXFP4 · [Mistral 5 Nano at high effort on Basalt (28 December 2026)](studies/2026-12-28-mistral-5-nano-basalt-high/)
 
 ### Muse Glimmer 1.5 30B
 
 - INT4 · [Muse Glimmer 1.5 30B at xhigh effort on Gufo (26 December 2026)](studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/)
 - INT4 · [Muse Glimmer 1.5 30B at xhigh effort on Gufo (27 December 2026)](studies/2026-12-27-muse-glimmer-1.5-30b-gufo-xhigh/)
+- INT4 · [Muse Glimmer 1.5 30B at high effort on Gufo (28 December 2026)](studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high/)
 
 ### Qwen4-35B-A3B
 
 - NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt (27–28 December 2026)](studies/2026-12-27-qwen4-basalt-xhigh/)
 - NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt-Ada (28 December 2026)](studies/2026-12-28-qwen4-basalt-ada-xhigh/)
+- NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt-Ada (28 December 2026, run 2)](studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/)
 
 ## Cohort results
 
@@ -40,4 +43,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-27-qwen4-basalt-xhigh](studies/2026-12-27-qwen4-basalt-xhigh/) | 2026-12-27-xhigh-c3-r1 | 12/16 | 0 | 0 | 75.00% |
 | [2026-12-27-qwen4-basalt-xhigh](studies/2026-12-27-qwen4-basalt-xhigh/) | 2026-12-27-xhigh-c4-r1 | 11/16 | 0 | 0 | 68.75% |
 | [2026-12-27-qwen4-basalt-xhigh](studies/2026-12-27-qwen4-basalt-xhigh/) | 2026-12-28-xhigh-mixed-r1 | 8/16 | 0 | 2 | 50.00% |
+| [2026-12-28-mistral-5-nano-basalt-high](studies/2026-12-28-mistral-5-nano-basalt-high/) | 2026-12-28-high-c2-r1 | 12/16 | 0 | 0 | 75.00% |
+| [2026-12-28-muse-glimmer-1.5-30b-gufo-high](studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high/) | 2026-12-28-high-c4-r1 | 11/16 | 0 | 0 | 68.75% |
 | [2026-12-28-qwen4-basalt-ada-xhigh](studies/2026-12-28-qwen4-basalt-ada-xhigh/) | 2026-12-28-xhigh-c2-r1 | 12/16 | 0 | 0 | 75.00% |
+| [2026-12-28-qwen4-basalt-ada-xhigh-r2](studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/) | 2026-12-28-xhigh-c2-r2 | 10/16 | 0 | 0 | 62.50% |
