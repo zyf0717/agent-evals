@@ -497,11 +497,13 @@ following details. Fields without supporting telemetry are omitted.
   estimated finish time in local time. Live alerts estimate each remaining
   task's output from the median of scored trials in sibling runs with matching
   dataset revision, model, effort and agent. Engines and slot counts can differ.
-  The observer subtracts work already generated for active trials and divides
-  by aggregate output per wall second since the most recent alert at least
-  ten minutes ago, using the run average until then. This assumes a dedicated
-  endpoint. The observer excludes reused trials and omits the ETA if any
-  remaining task lacks matching history or live throughput is unavailable.
+  The observer estimates each worker's speed from the median of completed
+  trials' output tokens per wall second in this run, including queue, tool
+  and verification time. It multiplies that rate by the smaller of the worker
+  count and the number of remaining trials. Live endpoint counters estimate
+  output already generated for active trials, assuming a dedicated endpoint.
+  Reused trials are excluded. The ETA requires matching history for every
+  remaining task, a measured trial speed and usable endpoint counters.
 - Endpoint output tokens per second across all clients since the baseline
   capture, averaged over run time. Single-slot engines with cumulative
   prompt and decode clocks also show estimated busy time. This measures

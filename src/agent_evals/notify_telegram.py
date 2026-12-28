@@ -198,8 +198,8 @@ def trial_output(run, row):
         return None
 
 
-def remaining_tokens(run, done, active, generated):
-    """Estimate queued and active work using scored trials from sibling runs."""
+def estimate_remaining(run, done, active, generated, workers):
+    """Return remaining output tokens and aggregate wall-clock tokens per second."""
     key = demand_key(run)
     if not key:
         return None
@@ -222,27 +222,32 @@ def remaining_tokens(run, done, active, generated):
     demand = {task: median(values) for task, values in history.items()}
     if any(task not in demand for task in pending.values()):
         return None
-    finished = [trial_output(run, row) for row in done.values() if not row.get("reused")]
-    if None in finished:
+    finished = 0
+    rates = []
+    for row in done.values():
+        if row.get("reused"):
+            continue
+        tokens = trial_output(run, row)
+        if tokens is None:
+            return None
+        finished += tokens
+        wall = row.get("elapsed_s") or 0
+        if tokens > 0 and wall > 0:
+            rates.append(tokens / wall)
+    if not rates:
         return None
-    in_flight = max(0, generated - sum(finished))
+    in_flight = max(0, generated - finished)
     running = sum(demand[pending[key]] for key in pending.keys() & active)
     queued = sum(demand[pending[key]] for key in pending.keys() - active)
-    return round(queued + max(0, running - in_flight))
+    left = round(queued + max(0, running - in_flight))
+    if left:
+        return left, median(rates) * min(workers, len(pending))
 
 
-def recent_rate(samples, elapsed, generated):
-    """Use the most recent alert at least ten minutes back, or the run baseline."""
-    start, before = next((sample for sample in reversed(samples) if elapsed - sample[0] >= 600), (0, 0))
-    samples.append((elapsed, generated))
-    return (generated - before) / (elapsed - start)
-
-
-def run_progress(run, receipt, slots, row, completed, total, live_samples):
+def run_progress(run, receipt, slots, workers, row, completed, total, live):
     starts = read_starts(run)
     if not starts or not row.get("started_at") or row.get("elapsed_s") is None:
         return
-    live = live_samples is not None
     end = time.time() if live else timestamp(row["started_at"]) + row["elapsed_s"]
     elapsed = end - min(starts.values())
     if elapsed <= 0:
@@ -261,11 +266,10 @@ def run_progress(run, receipt, slots, row, completed, total, live_samples):
 
     if endpoint := endpoint_summary(run, receipt, slots, elapsed, live):
         summary, generated = endpoint
-        if remaining:
-            speed = recent_rate(live_samples, elapsed, generated)
-            if speed > 0 and (left := remaining_tokens(run, done, active, generated)):
-                eta = time.strftime("%H:%M %Z", time.localtime(end + left / speed))
-                yield f"ETA (est.) · {eta} · {token_count(left)} left at {speed:.1f} tok/s"
+        if remaining and (estimate := estimate_remaining(run, done, active, generated, workers)):
+            left, speed = estimate
+            eta = time.strftime("%H:%M %Z", time.localtime(end + left / speed))
+            yield f"ETA (est.) · {eta} · {token_count(left)} left at {speed:.1f} tok/s"
         yield summary
 
 
@@ -380,7 +384,7 @@ def prompt_details(engine, timings, prefill):
     return f"{clock} · {short_duration(seconds)}"
 
 
-def message(run, label, total, row, counts, *, live_samples=None):
+def message(run, label, total, row, counts, *, live=False):
     status = outcome(run, row)
     icon = {"passed": "✅", "failed": "❌", "infra": "⚠️"}[status]
     task = task_name(row["task_id"])
@@ -434,7 +438,7 @@ def message(run, label, total, row, counts, *, live_samples=None):
         if isinstance(passed, (int, float)) and isinstance(tests, (int, float)):
             details.append(f"{name} · {passed:g}/{tests:g} passed")
     try:
-        details.extend(run_progress(run, receipt, slots, row, completed, total, live_samples))
+        details.extend(run_progress(run, receipt, slots, workers, row, completed, total, live))
     except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"Optional run metrics unavailable ({type(error).__name__}).", file=sys.stderr, flush=True)
     line = task
@@ -650,7 +654,6 @@ def watch(run, state, label, total, deliver, active=None):
     replay = is_replay(run)
     saved = read_json(state) if state.is_file() else {"offset": 0}
     offset = saved["offset"]
-    samples = []
 
     def early_exit(count):
         if replay:
@@ -685,7 +688,7 @@ def watch(run, state, label, total, deliver, active=None):
                     text = replay_message(run, label, total)
                 elif not replay and not row.get("reused"):
                     live = bool(active and not finished and stream.tell() == journal.stat().st_size)
-                    text = message(run, label, total, row, counts, live_samples=samples if live else None)
+                    text = message(run, label, total, row, counts, live=live)
                 if text:
                     delivery = deliver(text)
                     print(f"Attempt {counts.total()}: Telegram acknowledged ({delivery}).", flush=True)

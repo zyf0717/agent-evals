@@ -121,20 +121,26 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertNotIn("ETA", alert)
         self.assertNotIn("Endpoint", alert)
 
-    def test_live_eta_uses_cross_engine_medians_and_recent_aggregate_rate(self):
+    def test_live_eta_uses_task_history_and_median_completed_wall_speed(self):
         run = self.run / "current"
         run.mkdir()
         meta = dict(dataset="mini", dataset_revision="v1", model_slug="qwen4", reasoning_effort="xhigh")
         (run / "run.json").write_text(json.dumps(dict(meta, engine="Basalt", model_slug="qwen4-nvfp4")))
         (run / "metrics-before.txt").write_text("llamacpp:tokens_predicted_total 100")
         manifest = [dict(task_id=task, trial=1, seed="seed", output_dir=f"{task}/t1")
-                    for task in ("old", "done", "active", "queued")]
+                    for task in ("old", "first", "second", "stalled", "active", "queued")]
         write_rows(run / "manifest.jsonl", manifest)
         write_rows(run / "trial-starts.jsonl", [
-            {"trial": "done/t1", "started_at": stamp(0)}, {"trial": "active/t1", "started_at": stamp(1)},
+            {"trial": "stalled/t1", "started_at": stamp(0)}, {"trial": "first/t1", "started_at": stamp(0)},
+            {"trial": "second/t1", "started_at": stamp(180)}, {"trial": "active/t1", "started_at": stamp(405)},
         ])
-        row = dict(self.row, task_id="done", started_at=stamp(0))
-        write_rows(run / "attempts.jsonl", [dict(row, task_id="old", reused=True), row])
+        row = dict(self.row, task_id="stalled", started_at=stamp(0), elapsed_s=1000)
+        write_rows(run / "attempts.jsonl", [
+            dict(self.row, task_id="old", reused=True),
+            dict(row, task_id="first", elapsed_s=180),
+            dict(row, task_id="second", started_at=stamp(180), elapsed_s=225),
+            row,
+        ])
         (run / "result.json").write_text('{"agent_result":{"n_output_tokens":9000}}')
         for name, tokens, effort in (("first", 3000, "xhigh"), ("second", 4000, "xhigh"),
                                      ("outlier", 50000, "xhigh"), ("other", 100, "high")):
@@ -148,23 +154,23 @@ class NotifyTelegramTests(unittest.TestCase):
             ])
 
         receipt = {"base_url": "http://localhost/v1"}
-        samples = [(100, 500), (400, 7000), (900, 9000)]
         with (patch.object(notify_telegram.time, "time", return_value=1000),
               patch.object(notify_telegram.receipts, "http_get_text",
-                           return_value="llamacpp:tokens_predicted_total 10100")):
-            lines = list(notify_telegram.run_progress(run, receipt, 2, row, 2, 4, samples))
+                           return_value="llamacpp:tokens_predicted_total 28100")):
+            lines = list(notify_telegram.run_progress(run, receipt, 1, 2, row, 4, 6, live=True))
             write_rows(run / "manifest.jsonl", [*manifest, dict(manifest[-1], task_id="new", output_dir="new/t1")])
-            partial = list(notify_telegram.run_progress(run, receipt, 2, row, 2, 5, []))
-            self.assertEqual(partial, ["Run · 16m 40s elapsed · 1 active · 3 remaining", "Endpoint · 10.0 tok/s"])
+            partial = list(notify_telegram.run_progress(run, receipt, 1, 2, row, 4, 7, live=True))
+            self.assertEqual(partial, ["Run · 16m 40s elapsed · 1 active · 3 remaining", "Endpoint · 28.0 tok/s"])
             write_rows(run / "manifest.jsonl", manifest)
-        # 2 × 4000 expected, 1000 already generated in flight, 3000 in the last 600s.
-        self.assertEqual(lines[1], datetime.fromtimestamp(2400).astimezone().strftime("ETA (est.) · %H:%M %Z")
-                         + " · 7.0k left at 5.0 tok/s")
-        self.assertEqual(samples[-1], (1000, 10000))
+        # 2 × 4000 expected less 1000 in flight, at 2 workers × median(50, 40, 9).
+        self.assertEqual(lines[1], datetime.fromtimestamp(1087.5).astimezone().strftime("ETA (est.) · %H:%M %Z")
+                         + " · 7.0k left at 80.0 tok/s")
         done = {notify_telegram.attempt_key(r): r for r in notify_telegram.read_jsonl(run / "attempts.jsonl")}
-        self.assertEqual(notify_telegram.remaining_tokens(run, done, {"active/t1"}, 20000), 4000)
+        self.assertEqual(notify_telegram.estimate_remaining(run, done, {"active/t1"}, 35000, 2), (4000, 80))
+        write_rows(run / "manifest.jsonl", manifest[:-1])
+        self.assertEqual(notify_telegram.estimate_remaining(run, done, {"active/t1"}, 28000, 2), (3000, 40))
         (run / "run.json").write_text(json.dumps(dict(meta, dataset_revision="v2")))
-        self.assertIsNone(notify_telegram.remaining_tokens(run, done, {"active/t1"}, 10000))
+        self.assertIsNone(notify_telegram.estimate_remaining(run, done, {"active/t1"}, 28000, 2))
 
     def test_live_counters_only_for_latest_attempt_and_fail_open(self):
         (self.run / "receipt.json").write_text('{"base_url":"http://localhost/v1"}')
