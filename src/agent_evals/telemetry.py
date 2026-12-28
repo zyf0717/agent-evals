@@ -3,10 +3,25 @@
 from collections import Counter, defaultdict
 import gzip
 import json
+import re
 from statistics import median
 
 from .aggregate_hard51 import read_json, read_jsonl
 from .harbor import crucible_trial_id
+
+
+def endpoint_counters(text):
+    """Return generated tokens, cumulative inference seconds and counter epoch."""
+    if text.lstrip().startswith("{"):
+        snapshot = json.loads(text)
+        totals = snapshot["totals"]
+        tokens = totals.get("written", totals.get("output_tokens"))
+        busy = None
+        if "prompt_ms" in totals and "decode_ms" in totals:
+            busy = (totals["prompt_ms"] + totals["decode_ms"]) / 1000
+        return tokens, busy, (snapshot.get("started"), totals.get("since"))
+    match = re.search(r"^(?:llamacpp:tokens_predicted|crucible_completion_tokens)_total\s+(\S+)", text, re.M)
+    return (float(match[1]) if match else None), None, None
 
 
 def optional_snapshot(run, name):

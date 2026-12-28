@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from contextlib import contextmanager
 import fcntl
 from http.client import HTTPException
-from itertools import pairwise
+from itertools import islice, pairwise
 import json
 import os
 from pathlib import Path
@@ -16,13 +16,16 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from . import harbor
-from .aggregate_hard51 import rate, read_json, read_jsonl, time_window
+from . import harbor, receipts
+from .aggregate_hard51 import rate, read_json, read_jsonl, time_window, timestamp
 from .manifest import read_manifest
-from .metrics import response_records
+from .metrics import message_responses, read_starts, read_trajectory
 from .telemetry import (
-    engine_completions, latencies, match_strata_requests, matched_completions, optional_snapshot,
+    endpoint_counters, engine_completions, latencies, match_strata_requests, matched_completions, optional_snapshot,
 )
+
+
+SEPARATE_PREFILL = {"basalt", "basalt-ada", "strata"}
 
 
 def attempt_key(row):
@@ -49,7 +52,13 @@ def outcome(run, row):
 
 def duration(seconds):
     minutes, seconds = divmod(round(seconds), 60)
-    return f"{minutes}m {seconds:02d}s"
+    hours, minutes = divmod(minutes, 60)
+    prefix = f"{hours}h " if hours else ""
+    return f"{prefix}{minutes}m {seconds:02d}s"
+
+
+def short_duration(seconds):
+    return f"{seconds:.1f}s" if seconds < 60 else duration(seconds)
 
 
 def task_name(task_id):
@@ -66,14 +75,19 @@ def worker_count(run, metadata):
     return optional_snapshot(run, "wave.json").get("concurrency", metadata.get("concurrency", 1))
 
 
-def run_config(run):
+def run_config(run, receipt=None):
+    if receipt is None:
+        receipt = optional_snapshot(run, "receipt.json")
     metadata = optional_snapshot(run, "run.json")
-    receipt = optional_snapshot(run, "receipt.json")
     health = receipt.get("health") or {}
     workers = worker_count(run, metadata)
     slots = metadata.get("serving_slots") or health.get("sessions") or health.get("slots")
     service = "Crucible" if receipt.get("crucible_version") else (health.get("service") or "").capitalize()
+    if not service and (receipt.get("resolved_model") or "").startswith("halogen-"):
+        service = "Halogen"
     engine = metadata.get("engine") or service
+    if service and engine == service and (version := receipts.health_version(receipt)):
+        engine = f"{service} {version}"
     # Older Strata runs recorded only the version in run.json.
     if service and engine[0].isdigit():
         engine = f"{service} {engine}"
@@ -126,36 +140,89 @@ def replay_message(run, label, total):
         lines.append(line)
     if not lost and not gained:
         lines.append("No flips")
+    details = []
     for direction, tasks in (("Pass → fail", lost), ("Fail → pass", gained), ("Unscored", unscored)):
         if tasks:
-            lines.append(f"{direction} ({len(tasks)}) · {', '.join(sorted(tasks))}")
+            details.append(f"{direction} ({len(tasks)}) · {', '.join(sorted(tasks))}")
+    if details:
+        lines.extend(["", *details])
     return "\n".join(lines)
 
 
-def task_metrics(run, row):
-    if not row.get("result_path"):
-        return None, None, []
-    path = run / row["result_path"]
-    result = read_json(path)
-    window = time_window(result)
-    return window, time_window(result.get("agent_execution")), list(response_records(path))
+def endpoint_summary(run, receipt, slots, elapsed, live):
+    baseline = next((path for path in (
+        run / "metrics-before.json", run / "metrics-before.txt", run / "metrics-before.prom",
+        run / "telemetry/metrics-before.prom", run / "telemetry/metrics-before.json",
+    ) if path.is_file()), None)
+    if not baseline:
+        return None
+    before, start_busy, epoch = endpoint_counters(baseline.read_text())
+    if before is None:
+        return None
+    if live:
+        url = receipt.get("base_url") or ""
+        if not url.startswith(("http://", "https://")):
+            return None
+        snapshot = receipts.http_get_text(receipts.api_base_to_root(url) + "/metrics", timeout=2)
+    else:
+        final = baseline.with_name("metrics-after" + baseline.suffix)
+        if not final.is_file():
+            return None
+        snapshot = final.read_text()
+    after, end_busy, end_epoch = endpoint_counters(snapshot)
+    if after is None or epoch != end_epoch or after < before:
+        return None
+    line = f"Endpoint · {(after - before) / elapsed:.1f} tok/s"
+    # Per-request clocks can overlap on engines with multiple slots.
+    if slots == 1 and start_busy is not None and end_busy is not None:
+        busy = (end_busy - start_busy) / elapsed
+        if 0 <= busy <= 1:
+            line += f" · {busy:.0%} busy (est.)"
+    return line
 
 
-def queue_waits(run, trial, execution, responses, engine):
+def run_progress(run, receipt, slots, workers, row, completed, total, live):
+    starts = read_starts(run)
+    if not starts or not row.get("started_at") or row.get("elapsed_s") is None:
+        return
+    end = time.time() if live else timestamp(row["started_at"]) + row["elapsed_s"]
+    elapsed = end - min(starts.values())
+    if elapsed <= 0:
+        return
+    line = f"Run · {duration(elapsed)} elapsed"
+    remaining = total - completed
+    if remaining:
+        attempts = islice(read_jsonl(run / "attempts.jsonl"), completed)
+        done = {attempt_key(entry) for entry in attempts if not entry.get("reused")}
+        active = sum(at <= end and key not in done for key, at in starts.items())
+        yield f"{line} · {active} active · {remaining} remaining"
+        if len(done) >= workers:
+            eta = end + elapsed * remaining / len(done)
+            yield time.strftime("ETA (est.) · %H:%M %Z", time.localtime(eta))
+    else:
+        yield line
+    if live or not remaining:
+        if summary := endpoint_summary(run, receipt, slots, elapsed, live):
+            yield summary
+
+
+def native_timings(run, trial, execution, responses, engine):
     if not execution or not responses:
-        return []
+        return [], None
     records = ((trial, execution, *record) for record in responses)
     directory = run / "telemetry"
     if engine in ("crucible", "gufo") and (directory / f"{engine}.jsonl").is_file():
         candidates = engine_completions(directory, engine, {})
         matched = matched_completions(run, records, engine, candidates)
         waits = [row["queue_s"] for row in matched if row.get("queue_s") is not None]
-        return waits if len(waits) == len(responses) else []
+        prefill = [row["prefill_s"] for row in matched if row.get("prefill_s") is not None]
+        return (waits if len(waits) == len(responses) else [],
+                sum(prefill) if len(prefill) == len(responses) else None)
 
     request_path = run / "native-requests.jsonl"
     event_path = run / "native-events.jsonl"
     if not (request_path.is_file() and event_path.is_file()):
-        return []
+        return [], None
     # Restrict the join to this trial's agent lifetime. A native record can
     # describe the other worker's request even when its timestamp overlaps.
     events = defaultdict(dict)
@@ -165,7 +232,7 @@ def queue_waits(run, trial, execution, responses, engine):
     requests = (row for row in read_jsonl(request_path) if row["id"] in events)
     matches = match_strata_requests(records, requests, events)
     waits = [wait for _, _, wait in matches]
-    return waits if len(waits) == len(responses) else []
+    return (waits if len(waits) == len(responses) else []), None
 
 
 def estimated_waits(responses):
@@ -175,7 +242,7 @@ def estimated_waits(responses):
         if previous is None or observed is None or tool is None or tool < 0:
             continue
         timing = response["timings"]
-        if timing.get("prompt_ms") is None:
+        if timing.get("prompt_ms") is None or timing.get("predicted_ms") is None:
             continue
         work = (timing["prompt_ms"] + timing["predicted_ms"]) / 1000
         wait = observed - previous - tool - work
@@ -186,49 +253,126 @@ def estimated_waits(responses):
 
 def queue_summary(waits, wall, *, estimated=False):
     seconds = sum(waits)
-    elapsed = f"{seconds:.1f}s" if seconds < 60 else duration(seconds)
-    share = f" ({seconds / wall:.0%} of wall)" if wall else ""
     label = "Queue (est.)" if estimated else "Queue"
-    return f"{label} · {elapsed}{share} · p95 {latencies(waits)['p95']:.1f}s"
+    share = f"{seconds / wall:.0%} {label.lower()}" if wall else None
+    return share, f"{label} · {short_duration(seconds)} · p95 {latencies(waits)['p95']:.1f}s"
 
 
-def message(run, label, total, row, counts):
+def token_count(tokens):
+    return f"{tokens / 1000:.1f}k" if tokens >= 1000 else str(tokens)
+
+
+def context_details(timings, context, health):
+    if timings and all(t.get("cache_n") is not None and t.get("prompt_n") is not None for t in timings):
+        inputs = [t["cache_n"] + t["prompt_n"] for t in timings]
+        if peak := max(inputs):
+            line = f"Peak input · {token_count(peak)}"
+            capacity = health.get("max_context") or health.get("context")
+            if capacity:
+                line += f" / {token_count(capacity)} · {peak / capacity:.0%}"
+            yield line
+            cached = sum(t["cache_n"] for t in timings)
+            yield f"Cache reuse · {cached / sum(inputs):.2%}"
+    if context.get("n_compactions") is not None:
+        yield f"Compactions · {context['n_compactions']}"
+    drafted = accepted = 0
+    for timing in timings:
+        head = timing.get("speculation", {}).get("head", {})
+        offered = head.get("drafted", timing.get("draft_n"))
+        kept = head.get("accepted", timing.get("draft_n_accepted"))
+        if offered is not None and kept is not None:
+            drafted += offered
+            accepted += kept
+    if drafted:
+        yield f"Draft acceptance · {accepted / drafted:.1%}"
+
+
+def output_details(timings, wall):
+    if not timings or any(t.get("predicted_n") is None for t in timings):
+        return None, []
+    generated = sum(t["predicted_n"] for t in timings)
+    requests = len(timings)
+    lines = [f"Output · {token_count(generated)} generated · {requests} request{'s' if requests != 1 else ''}"]
+    speed = None
+    if all(t.get("predicted_ms") is not None for t in timings):
+        decode = sum(t["predicted_ms"] for t in timings) / 1000
+        speed = rate(generated, decode)
+        if speed is not None:
+            lines.append(f"Decode · {speed:.0f} tok/s · {duration(decode)}")
+    if wall:
+        lines.append(f"Effective · {generated / wall:.1f} tok/s")
+    return speed, lines
+
+
+def prompt_details(engine, timings, prefill):
+    if prefill is not None:
+        return f"Prefill · {short_duration(prefill)}"
+    # Crucible includes queue time in prompt_ms. Only use its native prefill clock.
+    if not timings or engine == "crucible" or any(t.get("prompt_ms") is None for t in timings):
+        return None
+    seconds = sum(t["prompt_ms"] for t in timings) / 1000
+    clock = "Prefill" if engine in SEPARATE_PREFILL else "Prompt"
+    return f"{clock} · {short_duration(seconds)}"
+
+
+def message(run, label, total, row, counts, *, live=False):
     status = outcome(run, row)
     icon = {"passed": "✅", "failed": "❌", "infra": "⚠️"}[status]
     task = task_name(row["task_id"])
     wall = row.get("elapsed_s")
     completed = counts.total()
-    title = f"{label} · {completed}/{total}"
-    engine, slots, workers = run_config(run)
-    oversubscribed = slots is not None and workers > slots
-    queue = "Queue · unavailable" if oversubscribed else None
-    details = []
+    receipt = optional_snapshot(run, "receipt.json")
+    engine, slots, workers = run_config(run, receipt)
+    service = engine.partition(" ")[0]
+    metrics = [f"{service} C{workers}" if service else f"C{workers}"]
+    details = [run_details(engine, slots, workers)]
+    verifier = row.get("verifier_metrics") or {}
     try:
-        window, execution, responses = task_metrics(run, row)
-        if wall is None and window:
+        path = run / row["result_path"] if row.get("result_path") else None
+        result = read_json(path) if path else {}
+        verifier = verifier or (result.get("verifier_result") or {}).get("rewards") or {}
+        if wall is None and (window := time_window(result)):
             wall = window[1] - window[0]
-        if responses:
-            generated = sum(response["timings"]["predicted_n"] for response, _, _ in responses)
-            decode_ms = sum(response["timings"]["predicted_ms"] for response, _, _ in responses)
-            speed = rate(generated * 1000, decode_ms)
-            tokens = f"{generated / 1000:.1f}k" if generated >= 1000 else str(generated)
-            text = f"Output · {tokens} generated"
-            details.append(f"{text} · {speed:.0f} tok/s decode" if speed is not None else text)
-            service = engine.lower().partition(" ")[0]
-            waits = queue_waits(run, attempt_key(row), execution, responses, service)
-            if waits:
-                queue = queue_summary(waits, wall)
-            elif oversubscribed and service in ("basalt", "basalt-ada", "strata"):
-                # Only estimate on engines whose prompt clock excludes queuing.
-                if waits := estimated_waits(responses):
-                    queue = queue_summary(waits, wall, estimated=True)
-    except (OSError, ValueError, KeyError, AttributeError) as error:
+        execution = time_window(result.get("agent_execution"))
+        verification = time_window(result.get("verifier"))
+        if execution:
+            details.append(f"Agent · {duration(execution[1] - execution[0])}")
+        if verification:
+            details.append(f"Verification · {duration(verification[1] - verification[0])}")
+        trajectory = read_trajectory(path) if path else {}
+        responses = list(message_responses(trajectory.get("messages", [])))
+        context = trajectory.get("info", {}).get("context") or {}
+        timings = [response["timings"] for response, _, _ in responses]
+        speed, output = output_details(timings, wall)
+        details.extend(output)
+        if speed is not None:
+            metrics.append(f"{speed:.0f} tok/s decode")
+        name = service.lower()
+        waits, prefill = native_timings(run, attempt_key(row), execution, responses, name)
+        if prompt := prompt_details(name, timings, prefill):
+            details.append(prompt)
+        estimated = not waits and name in SEPARATE_PREFILL and slots is not None and workers > slots
+        if estimated:
+            waits = estimated_waits(responses)
+        if waits:
+            share, timing = queue_summary(waits, wall, estimated=estimated)
+            if share:
+                metrics.append(share)
+            details.append(timing)
+        details.extend(context_details(timings, context, receipt.get("health") or {}))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"Optional metrics unavailable for {attempt_key(row)} ({type(error).__name__}).",
               file=sys.stderr, flush=True)
 
-    if queue:
-        details.append(queue)
-    line = f"{icon} {task}"
+    for key, name in (("f2p", "New tests"), ("p2p", "Regression tests")):
+        passed, tests = verifier.get(f"{key}_passed"), verifier.get(f"{key}_total")
+        if isinstance(passed, (int, float)) and isinstance(tests, (int, float)):
+            details.append(f"{name} · {passed:g}/{tests:g} passed")
+    try:
+        details.extend(run_progress(run, receipt, slots, workers, row, completed, total, live))
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
+        print(f"Optional run metrics unavailable ({type(error).__name__}).", file=sys.stderr, flush=True)
+    line = task
     if row["trial"] != 1:
         line += f" t{row['trial']}"
     if wall is not None:
@@ -237,11 +381,11 @@ def message(run, label, total, row, counts):
         line += " · infra"
         if reason := row.get("failure_kind") or row.get("exception"):
             line += f" · {reason}"
-    totals = f"Run total · {counts['passed']} passed · {counts['failed']} failed"
+    totals = f"{icon} {completed}/{total} · {counts['passed']} passed · {counts['failed']} failed"
     if counts["infra"]:
         totals += f" · {counts['infra']} infra"
     pass_percent = f"{100 * counts['passed'] / completed:.2f}".rstrip("0").rstrip(".")
-    return "\n".join((title, run_details(engine, slots, workers), line, f"{totals} · {pass_percent}%", *details))
+    return "\n".join((f"{totals} · {pass_percent}%", label, line, " · ".join(metrics), "", *details))
 
 
 def reviewed_attempts(run):
@@ -373,10 +517,25 @@ def start_observer(run):
               file=sys.stderr, flush=True)
 
 
+def telegram_payload(chat_id, text):
+    """Replace the preview's blank line with a single break before the quote."""
+    def units(value):
+        # Telegram offsets count UTF-16 code units, including both halves of emoji.
+        return len(value.encode("utf-16-le")) // 2
+
+    headline = text.partition("\n")[0]
+    entities = [{"type": "bold", "offset": 0, "length": units(headline)}]
+    summary, _, details = text.partition("\n\n")
+    if details:
+        text = f"{summary}\n{details}"
+        entities.append({"type": "expandable_blockquote", "offset": units(summary) + 1, "length": units(details)})
+    return {"chat_id": chat_id, "text": text, "entities": entities}
+
+
 def send_message(token, chat_id, text):
     request = Request(
         f"https://api.telegram.org/bot{token}/sendMessage",
-        data=json.dumps({"chat_id": chat_id, "text": text}).encode(),
+        data=json.dumps(telegram_payload(chat_id, text)).encode(),
         headers={"Content-Type": "application/json"},
     )
     delay = 5
@@ -431,7 +590,8 @@ def watch(run, state, label, total, deliver, active=None):
         if replay:
             return
         if not saved.get("early_exit") or offset != saved["offset"]:
-            deliver(f"{label} · RUN ENDED EARLY\n{run_details(*run_config(run))}\n{count}/{total} attempts recorded.")
+            config = run_config(run)
+            deliver(f"{label} · RUN ENDED EARLY\n{run_details(*config)}\n{count}/{total} attempts recorded.")
             checkpoint(state, offset, early_exit=True)
 
     while not journal.is_file():
@@ -458,7 +618,8 @@ def watch(run, state, label, total, deliver, active=None):
                 if replay and counts.total() == total:
                     text = replay_message(run, label, total)
                 elif not replay and not row.get("reused"):
-                    text = message(run, label, total, row, counts)
+                    live = bool(active and not finished and stream.tell() == journal.stat().st_size)
+                    text = message(run, label, total, row, counts, live=live)
                 if text:
                     delivery = deliver(text)
                     print(f"Attempt {counts.total()}: Telegram acknowledged ({delivery}).", flush=True)

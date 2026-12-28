@@ -48,17 +48,114 @@ class NotifyTelegramTests(unittest.TestCase):
         (self.run / "run.json").write_text('{"engine": "Basalt 0.11.0", "serving_slots": 1}')
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
         self.assertEqual(actual, "\n".join((
-            "HARD-51 · 1/51",
+            "✅ 1/51 · 1 passed · 0 failed · 100%",
+            "HARD-51",
+            "example · 1m 40s",
+            "Basalt C1 · 160 tok/s decode",
+            "",
             "Basalt 0.11.0 · 1 slot · 1 worker",
-            "✅ example · 1m 40s",
-            "Run total · 1 passed · 0 failed · 100%",
-            "Output · 1.0k generated · 160 tok/s decode",
+            "Agent · 1m 33s",
+            "Output · 1.0k generated · 1 request",
+            "Decode · 160 tok/s · 0m 06s",
+            "Effective · 10.0 tok/s",
+            "Prefill · 0.5s",
+            "Peak input · 80",
+            "Cache reuse · 37.50%",
         )))
+
+    def test_halogen_details_use_weighted_counts_and_preserve_zeroes(self):
+        (self.run / "receipt.json").write_text(json.dumps({
+            "resolved_model": "halogen-qwen", "health": {"version": {"engine": "0.22"}, "context": 200},
+        }))
+        (self.run / "result.json").write_text(json.dumps({
+            "verifier": {"started_at": stamp(94), "finished_at": stamp(99)},
+            "verifier_result": {"rewards": {"f2p_passed": 0, "f2p_total": 2, "p2p_passed": 8, "p2p_total": 9}},
+        }))
+        trajectory = self.run / "agent" / "mini-swe-agent.trajectory.json"
+        data = json.loads(trajectory.read_text())
+        data["info"] = {"context": {"n_compactions": 0}}
+        timing = data["messages"][0]["extra"]["response"]["timings"]
+        timing["speculation"] = {"head": {"drafted": 10, "accepted": 2}}
+        second = dict(timing, cache_n=90, prompt_n=30, speculation={"head": {"drafted": 30, "accepted": 24}})
+        data["messages"].append({"role": "assistant", "extra": {"response": {"timings": second}}})
+        trajectory.write_text(json.dumps(data))
+        alert = notify_telegram.message(self.run, "wave", 1, self.row, Counter(passed=1))
+        for detail in ("Halogen 0.22", "Verification · 0m 05s", "Prompt · 1.0s", "Peak input · 120 / 200 · 60%",
+                       "Cache reuse · 60.00%", "Compactions · 0", "Draft acceptance · 65.0%",
+                       "New tests · 0/2 passed", "Regression tests · 8/9 passed"):
+            self.assertIn(detail, alert)
+
+    def test_crucible_prefill_requires_native_match(self):
+        (self.run / "run.json").write_text('{"engine":"Crucible"}')
+        entry = {"output_dir": notify_telegram.attempt_key(self.row), "seed": "trial"}
+        write_rows(self.run / "manifest.jsonl", [entry])
+        alert = notify_telegram.message(self.run, "wave", 1, self.row, Counter(passed=1))
+        self.assertNotIn("Prefill", alert)
+        directory = self.run / "telemetry"
+        directory.mkdir()
+        event = {"prompt_tokens": 80, "cached_tokens": 30, "completion_tokens": 1000,
+                 "client_request_id": notify_telegram.harbor.crucible_trial_id(entry),
+                 "decode_s": 6.25, "queue_s": 1.0, "prefill_s": 0.3}
+        write_rows(directory / "crucible.jsonl", [
+            {"MESSAGE": "crucible_turn " + json.dumps(event), "__REALTIME_TIMESTAMP": 42000000},
+        ])
+        alert = notify_telegram.message(self.run, "wave", 1, self.row, Counter(passed=1))
+        self.assertIn("Prefill · 0.3s", alert)
+        self.assertIn("Queue · 1.0s", alert)
+
+    def test_progress_excludes_reused_and_future_trials_and_keeps_preview_offline(self):
+        (self.run / "receipt.json").write_text('{"base_url":"http://localhost/v1"}')
+        (self.run / "metrics-before.txt").write_text("llamacpp:tokens_predicted_total 100")
+        write_rows(self.run / "trial-starts.jsonl", [
+            {"trial": notify_telegram.attempt_key(self.row), "started_at": stamp(10)},
+            {"trial": "other/t1", "started_at": stamp(15)},
+            {"trial": "later/t1", "started_at": stamp(130)},
+        ])
+        write_rows(self.run / "attempts.jsonl", [
+            dict(self.row, task_id="old", reused=True), dict(self.row, started_at=stamp(10)),
+        ])
+        with patch.object(notify_telegram.receipts, "http_get_text") as fetch:
+            alert = notify_telegram.preview(self.run, "wave", 4)
+            fetch.assert_not_called()
+        self.assertIn("Run · 1m 40s elapsed · 1 active · 2 remaining", alert)
+        self.assertIn(datetime.fromtimestamp(310).strftime("ETA (est.) · %H:%M"), alert)
+        self.assertNotIn("Endpoint", alert)
+
+    def test_live_counters_only_for_latest_attempt_and_fail_open(self):
+        (self.run / "receipt.json").write_text('{"base_url":"http://localhost/v1"}')
+        (self.run / "metrics-before.txt").write_text("llamacpp:tokens_predicted_total 100")
+        write_rows(self.run / "trial-starts.jsonl", [{"trial": "first/t1", "started_at": stamp(0)}])
+        write_rows(self.run / "attempts.jsonl", [dict(self.row, task_id="first", started_at=stamp(0)),
+                                                 dict(self.row, started_at=stamp(100))])
+        for sample, expected in (("llamacpp:tokens_predicted_total 2100", True), (TimeoutError(), False)):
+            with (
+                self.subTest(sample=sample),
+                patch.object(notify_telegram.time, "time", return_value=200),
+                patch.object(notify_telegram.time, "sleep"),
+                patch.object(notify_telegram.receipts, "http_get_text", side_effect=[sample]) as fetch,
+            ):
+                deliver = Mock()
+                notify_telegram.watch(self.run, self.run / str(expected), "wave", 2, deliver,
+                                      active=Mock(side_effect=[True, False]))
+                fetch.assert_called_once_with("http://localhost/metrics", timeout=2)
+                self.assertEqual(deliver.call_count, 2)
+                self.assertEqual("Endpoint · 10.0 tok/s" in deliver.call_args.args[0], expected)
+
+    def test_endpoint_deltas_skip_resets_and_overlapping_busy_clocks(self):
+        (self.run / "metrics-before.json").write_text(
+            '{"started":1,"totals":{"written":100,"prompt_ms":300,"decode_ms":700}}')
+        final = self.run / "metrics-after.json"
+        final.write_text('{"started":1,"totals":{"written":2100,"prompt_ms":1300,"decode_ms":89700}}')
+        summary = notify_telegram.endpoint_summary
+        self.assertEqual(summary(self.run, {}, 1, 100, False), "Endpoint · 20.0 tok/s · 90% busy (est.)")
+        self.assertEqual(summary(self.run, {}, 2, 100, False), "Endpoint · 20.0 tok/s")
+        final.write_text('{"started":2,"totals":{"written":2100}}')
+        self.assertIsNone(summary(self.run, {}, 1, 100, False))
 
     def test_pass_percentage_uses_all_completed_attempts(self):
         counts = Counter(passed=2, failed=3, infra=1)
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, counts)
-        self.assertEqual(actual.splitlines()[3], "Run total · 2 passed · 3 failed · 1 infra · 33.33%")
+        self.assertEqual(actual.splitlines()[0], "✅ 6/51 · 2 passed · 3 failed · 1 infra · 33.33%")
 
     def test_in_run_verdicts_survive_restart_without_changing_scores(self):
         rows = []
@@ -75,12 +172,12 @@ class NotifyTelegramTests(unittest.TestCase):
         deliver = Mock()
         write_rows(journal, rows[:1])
         notify_telegram.watch(self.run, state, "wave", 1, deliver)
-        self.assertEqual(deliver.call_args.args[0].splitlines()[2], "✅ NonZeroAgentExitCodeError · 1m 40s")
+        self.assertEqual(deliver.call_args.args[0].splitlines()[2], "NonZeroAgentExitCodeError · 1m 40s")
         write_rows(journal, rows)
         notify_telegram.watch(self.run, state, "wave", 2, deliver)
         alert = deliver.call_args.args[0]
-        self.assertEqual(alert.splitlines()[2], "❌ NetworkConnectionError · 1m 40s")
-        self.assertIn("Run total · 1 passed · 1 failed · 50%", alert)
+        self.assertEqual(alert.splitlines()[2], "NetworkConnectionError · 1m 40s")
+        self.assertIn("❌ 2/2 · 1 passed · 1 failed · 50%", alert)
         self.assertEqual(notify_telegram.preview(self.run, "wave", 2), alert)
         self.assertEqual(json.loads(results.read_text()), {"trials": rows})
 
@@ -95,7 +192,8 @@ class NotifyTelegramTests(unittest.TestCase):
                     path.write_text(data)
                 write_rows(self.run / "attempts.jsonl", [row])
                 alert = notify_telegram.preview(self.run, "wave", 1)
-                self.assertIn("⚠️ example · 1m 40s · infra · verifier", alert)
+                self.assertTrue(alert.startswith("⚠️ 1/1"))
+                self.assertIn("example · 1m 40s · infra · verifier", alert)
                 self.assertIn("1 infra · 0%", alert)
 
     def test_estimate_excludes_tools_and_inference(self):
@@ -111,19 +209,22 @@ class NotifyTelegramTests(unittest.TestCase):
 
         (self.run / "wave.json").write_text('{"concurrency":4}')
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
-        self.assertEqual(actual.splitlines()[-1], "Queue (est.) · 30.0s (30% of wall) · p95 20.0s")
+        summary, details = actual.split("\n\n")
+        self.assertIn("Basalt C4 · 160 tok/s decode · 30% queue (est.)", summary)
+        self.assertIn("Queue (est.) · 30.0s · p95 20.0s", details)
 
-    def test_oversubscribed_gufo_uses_native_queue_or_reports_unavailable(self):
+    def test_oversubscribed_gufo_requires_native_queue(self):
         (self.run / "run.json").write_text('{"engine":"Gufo","serving_slots":1,"concurrency":4}')
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
-        self.assertEqual(actual.splitlines()[-1], "Queue · unavailable")
+        self.assertNotIn("Queue", actual)
         directory = self.run / "telemetry"
         directory.mkdir()
         msg = ("event=completed prompt_tokens=80 cached_tokens=30 generated_tokens=1000 "
                "ttft_ms=1550 queue_ms=1000 cache_restore_ms=2")
         write_rows(directory / "gufo.jsonl", [{"MESSAGE": msg, "__REALTIME_TIMESTAMP": 42000000}])
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
-        self.assertEqual(actual.splitlines()[-1], "Queue · 1.0s (1% of wall) · p95 1.0s")
+        self.assertIn("1% queue", actual.splitlines()[3])
+        self.assertIn("Queue · 1.0s · p95 1.0s", actual)
 
     def test_concurrent_message_uses_only_matched_requests(self):
         native = {"id": "target", "engine_generated": 1000, "decode_ms": 6250,
@@ -140,8 +241,8 @@ class NotifyTelegramTests(unittest.TestCase):
         write_rows(self.run / "native-events.jsonl", events)
         failed = {**self.row, "reward": 0}
         actual = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
-        self.assertEqual(actual.splitlines()[2], "❌ example · 1m 40s")
-        self.assertEqual(actual.splitlines()[-1], "Queue · 20.0s (20% of wall) · p95 20.0s")
+        self.assertTrue(actual.startswith("❌ 1/51"))
+        self.assertIn("Queue · 20.0s · p95 20.0s", actual)
         write_rows(self.run / "native-events.jsonl", events[:2])
         self.assertNotIn("Queue", notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1)))
 
@@ -157,7 +258,7 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertNotIn("Queue", ambiguous)
         write_rows(self.run / "native-events.jsonl", events[:3])
         matched = notify_telegram.message(self.run, "HARD-51", 51, failed, Counter(failed=1))
-        self.assertIn("Queue · 20.0s (20% of wall) · p95 20.0s", matched)
+        self.assertIn("Queue · 20.0s · p95 20.0s", matched)
 
     def test_deepswe_alert_uses_dataset_name_for_custom_run_ids(self):
         (self.run / "manifest.jsonl").touch()
@@ -167,21 +268,23 @@ class NotifyTelegramTests(unittest.TestCase):
         label, _, _ = notify_telegram.identity(self.run, None)
         self.assertEqual(label, "DeepSWE-mini · glimmer xhigh")
 
-    def test_wave_workers_and_serving_slots_are_separate_on_second_line(self):
+    def test_headline_uses_wave_workers_and_details_include_serving_slots(self):
         (self.run / "manifest.jsonl").touch()
         (self.run / "run.json").write_text('{"concurrency": 1, "engine": "Crucible 0.57.0", "serving_slots": 4}')
         (self.run / "wave.json").write_text('{"concurrency": 2}')
         write_rows(self.run / "attempts.jsonl", [self.row])
         label, _, _ = notify_telegram.identity(self.run, "HARD-51")
         actual = notify_telegram.preview(self.run, label, 51)
-        self.assertEqual(actual.splitlines()[:2], ["HARD-51 · 1/51", "Crucible 0.57.0 · 4 slots · 2 workers"])
+        summary, details = actual.split("\n\n")
+        self.assertIn("Crucible C2", summary)
+        self.assertIn("Crucible 0.57.0 · 4 slots · 2 workers", details)
 
     def test_receipt_supplies_missing_engine_name_and_slots(self):
         (self.run / "run.json").write_text('{"engine": "0.1.79", "concurrency": 4}')
         (self.run / "receipt.json").write_text('{"health": {"service": "strata", "slots": 1}}')
         actual = notify_telegram.message(self.run, "HARD-51", 51, self.row, Counter(passed=1))
-        self.assertEqual(actual.splitlines()[1], "Strata 0.1.79 · 1 slot · 4 workers")
-        self.assertEqual(actual.splitlines()[-1], "Queue · unavailable")
+        self.assertIn("Strata 0.1.79 · 1 slot · 4 workers", actual)
+        self.assertNotIn("Queue", actual)
 
     def test_applies_review_to_scorecard_when_observer_finishes(self):
         (self.run / "result.json").write_text(json.dumps({
@@ -263,7 +366,7 @@ class NotifyTelegramTests(unittest.TestCase):
         notify_telegram.watch(self.run, state, "C4", 4, deliver)
         expected = "\n".join((
             "C4", "In-run · 3/4 passed · 1 failed", "Replay · 2/4 passed · 1 failed · 1 unscored",
-            "Pass → fail (1) · lost", "Fail → pass (1) · gained", "Unscored (1) · timeout",
+            "", "Pass → fail (1) · lost", "Fail → pass (1) · gained", "Unscored (1) · timeout",
         ))
         deliver.assert_called_once_with(expected)
         self.assertEqual(notify_telegram.preview(self.run, "C4", 4), expected)
@@ -362,6 +465,28 @@ class NotifyTelegramTests(unittest.TestCase):
             self.assertNotIn("private-token", str(raised.exception))
             self.assertFalse(state.exists())
 
+    def test_telegram_collapses_only_details_with_utf16_offsets_and_literal_text(self):
+        label = "DeepSWE-mini · 🧪 <Qwen> & friends"
+        text = notify_telegram.message(self.run, label, 16, self.row, Counter(passed=7, failed=5))
+        response = BytesIO(b'{"ok":true,"result":{"message_id":42}}')
+        with patch.object(notify_telegram, "urlopen", return_value=response) as request:
+            notify_telegram.send_message("token", 123, text)
+        body = json.loads(request.call_args.args[0].data)
+        summary, details = text.split("\n\n", 1)
+        self.assertEqual(body["text"], f"{summary}\n{details}")
+        self.assertNotIn("parse_mode", body)
+        encoded = body["text"].encode("utf-16-le")
+
+        def span(entity):
+            start = entity["offset"] * 2
+            return encoded[start:start + entity["length"] * 2].decode("utf-16-le")
+
+        bold, quote = body["entities"]
+        self.assertEqual(bold["type"], "bold")
+        self.assertEqual(span(bold), "✅ 12/16 · 7 passed · 5 failed · 58.33%")
+        self.assertEqual(quote["type"], "expandable_blockquote")
+        self.assertEqual(span(quote), details)
+
     def test_transient_errors_retry_until_telegram_acknowledges(self):
         response = BytesIO(b'{"ok":true,"result":{"message_id":42}}')
         errors = [OSError("private-token"), HTTPError("", 429, "", {}, None), HTTPError("", 503, "", {}, None)]
@@ -375,4 +500,5 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertEqual(warnings.getvalue().count("Warning"), 3)
         self.assertNotIn("private-token", warnings.getvalue())
         body = json.loads(request.call_args.args[0].data)
-        self.assertEqual(body, {"chat_id": "test-chat", "text": "example"})
+        self.assertEqual(body, {"chat_id": "test-chat", "text": "example",
+                                "entities": [{"type": "bold", "offset": 0, "length": 7}]})

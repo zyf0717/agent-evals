@@ -479,10 +479,36 @@ and needs no credentials.
 uv run --locked agent-evals notify-telegram "runs/$RUN" --preview
 ```
 
-The second line shows the engine, serving slots and trial workers, for example
-`Basalt 0.11.0 · 1 slot · 4 workers`. Missing engine or slot details are omitted.
-Alerts show the verdict, wall time, generated tokens, active decode speed
-and running score. If an attempt is unscored but Harbor saved a binary
+The bold headline shows the latest verdict, completed attempts, running counts
+and pass percentage. The summary identifies the run and task, wall time,
+engine, worker count (`C3` means three workers), active decode speed and
+queue share of trial wall time when available. Expand the quote for the
+following details. Fields without supporting telemetry are omitted.
+
+- Engine version, slots, workers, agent and verification times, generated tokens
+  and timed requests. Decode speed uses active decode time. Effective speed
+  uses the whole trial, including tools, queuing and verification.
+- Prefill and queue times, peak input relative to the context window, cache
+  reuse across input tokens, compactions and accepted draft token percentage.
+  Gufo and Halogen report their prompt clock as `Prompt`. Crucible needs
+  matched native prefill times because its prompt clock includes queue time.
+- New and regression tests passed when the verifier reports counts.
+- Elapsed time since the first dispatch and remaining attempts, including
+  active ones. Once the number of new completions reaches the worker count,
+  the observer estimates the finish time from the average completion rate
+  and displays it in local time. Reused trials are excluded from that rate.
+  A slow final task can push the finish well past the estimate.
+- Endpoint output tokens per second across all clients since the baseline
+  capture, averaged over run time. Single-slot engines with cumulative
+  prompt and decode clocks also show estimated busy time. This measures
+  inference time, distinct from GPU utilization.
+
+For the newest live alert, the observer reads `/metrics` once with a two-second
+timeout if a baseline exists. A failed lookup leaves the alert usable.
+The plain-text preview separates the details with a blank line, shows progress
+as of the last recorded completion and uses only saved endpoint snapshots.
+
+If an attempt is unscored but Harbor saved a binary
 verifier reward, Telegram shows the pass or fail and includes it in the
 running total. Without a usable verdict it shows `infra`.
 This display rule leaves benchmark scores and review requirements unchanged.
@@ -491,20 +517,19 @@ When local Strata, Crucible or Gufo telemetry uniquely
 matches every recorded request for the trial, alerts show total queue time,
 its share of wall time and p95.
 
-When workers outnumber slots, alerts always include a queue line. Without
-complete native timings, Basalt (including Basalt-Ada) and Strata show
-`Queue (est.)`. The estimate subtracts
+When workers outnumber slots and complete native timings are missing,
+Basalt (including Basalt-Ada) and Strata mark
+both the queue share and the detailed queue line with `(est.)`. The estimate subtracts
 prefill and decode time from the interval between the last tool result and
 the next reply. It includes client and network overhead and skips the first
-request and intervals with missing or inconsistent timings. Other engines
-or trials without usable intervals show `Queue · unavailable`.
+request and intervals with missing or inconsistent timings.
 
 For independent verification, run one source set at a time in separate run
 directories. A wave with `"agent": "recovery_agents:ExactReplayAgent"` in
 `run.json` sends one comparison when the last manifest task finishes.
 The in-run column uses `source_reward` from `inputs.json` and falls back to
 the source trial's saved verifier reward. The replay column uses accepted
-replay verdicts. The summary lists pass → fail and fail → pass tasks.
+replay verdicts. Expand the comparison to see pass → fail and fail → pass tasks.
 Tasks missing either verdict appear separately and never count as flips.
 
 After fixing credentials, restart delivery with the same settings file and
