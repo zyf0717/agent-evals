@@ -1,0 +1,106 @@
+{
+  "article": "https://github.com/jesdga95/basalt/releases/tag/v0.11.0",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-27-qwen4-basalt-xhigh",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/blob/e986e975935d96b01f491dd9f9bf4ca9dce112d5/Qwen4-35B-A3B-NVFP4.basalt",
+    "context_tokens": 262144,
+    "hardware": "24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "NVFP4"
+  },
+  "notes": [
+    "Two to four workers shared one Basalt inference slot (build `14a54d7236`) with a 262,144-token context. The endpoint reported NVFP4. The model link identifies the published pack. The run records do not establish a local file checksum.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. The agent budget was six hours per task and the verifier budget was 30 minutes. Dates are UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "The offline audit checked saved Harbor grades against verifier rewards and reconciled total and passed test counts with the CTRF reports. Each trial records the collected committed patch hash, actual workers and fail-to-pass and pass-to-pass counts. No independent replay was performed."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-27-xhigh-c4-r1",
+      "concurrency": 4,
+      "date": "2026-12-27",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "f1d20cd41d78ca533964a50536ba775d49be13b5",
+      "id": "2026-12-27-xhigh-c4-r1",
+      "notes": [],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-27-xhigh-c3-r1",
+      "concurrency": 3,
+      "date": "2026-12-27",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "f1d20cd41d78ca533964a50536ba775d49be13b5",
+      "id": "2026-12-27-xhigh-c3-r1",
+      "notes": [],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-28-xhigh-mixed-r1",
+      "concurrency": 2,
+      "date": "2026-12-28",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "f1d20cd41d78ca533964a50536ba775d49be13b5",
+      "id": "2026-12-28-xhigh-mixed-r1",
+      "notes": [
+        "The first 14 tasks finished with three workers and seven passed. The resumed run kept those grades and restarted the interrupted Valibot and Yaegi trials with two workers and their original seeds. Valibot passed and Yaegi failed. Timing covers only the selected attempts."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Qwen4-35B-A3B at xhigh effort on Basalt (27\u201328 December 2026)"
+}

@@ -1,0 +1,87 @@
+{
+  "cohorts": {
+    "2026-12-27-xhigh-c3-r1": {
+      "decode_tokens_per_second": 221.476389,
+      "end_to_end_tokens_per_second": 156.640493,
+      "expected": 16,
+      "failed": 4,
+      "fresh_prefill_tokens_per_second": 1496.338126,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.75,
+      "passed": 12,
+      "prompt_cache_fraction": 0.993508,
+      "recovered": 0,
+      "requests": 2405,
+      "reviewed_agent_exits": 0,
+      "scored": 16,
+      "scored_tasks": 16,
+      "task_pass_rate": 0.75,
+      "timed_trials": 16
+    },
+    "2026-12-27-xhigh-c4-r1": {
+      "decode_tokens_per_second": 217.121682,
+      "end_to_end_tokens_per_second": 176.187189,
+      "expected": 16,
+      "failed": 5,
+      "fresh_prefill_tokens_per_second": 1321.212406,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.6875,
+      "passed": 11,
+      "prompt_cache_fraction": 0.993769,
+      "recovered": 0,
+      "requests": 2462,
+      "reviewed_agent_exits": 0,
+      "scored": 16,
+      "scored_tasks": 16,
+      "task_pass_rate": 0.6875,
+      "timed_trials": 16
+    },
+    "2026-12-28-xhigh-mixed-r1": {
+      "decode_tokens_per_second": 219.635338,
+      "end_to_end_tokens_per_second": null,
+      "expected": 16,
+      "failed": 8,
+      "fresh_prefill_tokens_per_second": 1450.766006,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.5,
+      "passed": 8,
+      "prompt_cache_fraction": 0.993814,
+      "recovered": 2,
+      "requests": 2371,
+      "reviewed_agent_exits": 0,
+      "scored": 16,
+      "scored_tasks": 16,
+      "task_pass_rate": 0.5,
+      "timed_trials": 16
+    }
+  },
+  "groups": {
+    "xhigh": {
+      "decode_tokens_per_second": 219.329283,
+      "end_to_end_tokens_per_second": null,
+      "expected": 48,
+      "failed": 17,
+      "fresh_prefill_tokens_per_second": 1417.563416,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.645833,
+      "passed": 31,
+      "prompt_cache_fraction": 0.993695,
+      "recovered": 2,
+      "requests": 7238,
+      "reviewed_agent_exits": 0,
+      "scored": 48,
+      "scored_tasks": 16,
+      "task_cluster_ci95": [
+        0.458333,
+        0.8125
+      ],
+      "task_pass_rate": 0.645833,
+      "timed_trials": 48
+    }
+  },
+  "paired_effort": null
+}
