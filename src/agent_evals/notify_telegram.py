@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+from statistics import median
 import subprocess
 import sys
 import time
@@ -178,13 +179,70 @@ def endpoint_summary(run, receipt, slots, elapsed, live):
         busy = (end_busy - start_busy) / elapsed
         if 0 <= busy <= 1:
             line += f" · {busy:.0%} busy (est.)"
-    return line
+    return line, after - before
 
 
-def run_progress(run, receipt, slots, workers, row, completed, total, live):
+def demand_key(run):
+    meta = optional_snapshot(run, "run.json")
+    model = meta.get("model_slug")
+    effort = meta.get("reasoning_effort") or meta.get("effort")
+    if model and effort:
+        return (meta.get("dataset"), meta.get("dataset_revision"), model.removesuffix("-nvfp4"),
+                effort, meta.get("agent"), meta.get("agent_version"))
+
+
+def trial_output(run, row):
+    try:
+        return read_json(run / row["result_path"])["agent_result"]["n_output_tokens"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def remaining_tokens(run, done, active, generated):
+    """Estimate queued and active work using scored trials from sibling runs."""
+    key = demand_key(run)
+    if not key:
+        return None
+    pending = {e["output_dir"]: e["task_id"] for e in read_manifest(run / "manifest.jsonl")
+               if e["output_dir"] not in done}
+    history = defaultdict(list)
+    for journal in run.parent.glob("*/attempts.jsonl"):
+        other = journal.parent
+        try:
+            if other == run or demand_key(other) != key:
+                continue
+            for row in read_jsonl(journal):
+                if row.get("status") == "scored" and not row.get("reused"):
+                    tokens = trial_output(other, row)
+                    if tokens and tokens > 0:
+                        history[row["task_id"]].append(tokens)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+
+    demand = {task: median(values) for task, values in history.items()}
+    if any(task not in demand for task in pending.values()):
+        return None
+    finished = [trial_output(run, row) for row in done.values() if not row.get("reused")]
+    if None in finished:
+        return None
+    in_flight = max(0, generated - sum(finished))
+    running = sum(demand[pending[key]] for key in pending.keys() & active)
+    queued = sum(demand[pending[key]] for key in pending.keys() - active)
+    return round(queued + max(0, running - in_flight))
+
+
+def recent_rate(samples, elapsed, generated):
+    """Use the most recent alert at least ten minutes back, or the run baseline."""
+    start, before = next((sample for sample in reversed(samples) if elapsed - sample[0] >= 600), (0, 0))
+    samples.append((elapsed, generated))
+    return (generated - before) / (elapsed - start)
+
+
+def run_progress(run, receipt, slots, row, completed, total, live_samples):
     starts = read_starts(run)
     if not starts or not row.get("started_at") or row.get("elapsed_s") is None:
         return
+    live = live_samples is not None
     end = time.time() if live else timestamp(row["started_at"]) + row["elapsed_s"]
     elapsed = end - min(starts.values())
     if elapsed <= 0:
@@ -193,17 +251,22 @@ def run_progress(run, receipt, slots, workers, row, completed, total, live):
     remaining = total - completed
     if remaining:
         attempts = islice(read_jsonl(run / "attempts.jsonl"), completed)
-        done = {attempt_key(entry) for entry in attempts if not entry.get("reused")}
-        active = sum(at <= end and key not in done for key, at in starts.items())
-        yield f"{line} · {active} active · {remaining} remaining"
-        if len(done) >= workers:
-            eta = end + elapsed * remaining / len(done)
-            yield time.strftime("ETA (est.) · %H:%M %Z", time.localtime(eta))
+        done = {attempt_key(entry): entry for entry in attempts}
+        active = {key for key, at in starts.items() if at <= end and key not in done}
+        yield f"{line} · {len(active)} active · {remaining} remaining"
+        if not live:
+            return
     else:
         yield line
-    if live or not remaining:
-        if summary := endpoint_summary(run, receipt, slots, elapsed, live):
-            yield summary
+
+    if endpoint := endpoint_summary(run, receipt, slots, elapsed, live):
+        summary, generated = endpoint
+        if remaining:
+            speed = recent_rate(live_samples, elapsed, generated)
+            if speed > 0 and (left := remaining_tokens(run, done, active, generated)):
+                eta = time.strftime("%H:%M %Z", time.localtime(end + left / speed))
+                yield f"ETA (est.) · {eta} · {token_count(left)} left at {speed:.1f} tok/s"
+        yield summary
 
 
 def native_timings(run, trial, execution, responses, engine):
@@ -259,6 +322,8 @@ def queue_summary(waits, wall, *, estimated=False):
 
 
 def token_count(tokens):
+    if tokens >= 1_000_000:
+        return f"{tokens / 1_000_000:.2f}M"
     return f"{tokens / 1000:.1f}k" if tokens >= 1000 else str(tokens)
 
 
@@ -315,7 +380,7 @@ def prompt_details(engine, timings, prefill):
     return f"{clock} · {short_duration(seconds)}"
 
 
-def message(run, label, total, row, counts, *, live=False):
+def message(run, label, total, row, counts, *, live_samples=None):
     status = outcome(run, row)
     icon = {"passed": "✅", "failed": "❌", "infra": "⚠️"}[status]
     task = task_name(row["task_id"])
@@ -369,7 +434,7 @@ def message(run, label, total, row, counts, *, live=False):
         if isinstance(passed, (int, float)) and isinstance(tests, (int, float)):
             details.append(f"{name} · {passed:g}/{tests:g} passed")
     try:
-        details.extend(run_progress(run, receipt, slots, workers, row, completed, total, live))
+        details.extend(run_progress(run, receipt, slots, row, completed, total, live_samples))
     except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"Optional run metrics unavailable ({type(error).__name__}).", file=sys.stderr, flush=True)
     line = task
@@ -585,6 +650,7 @@ def watch(run, state, label, total, deliver, active=None):
     replay = is_replay(run)
     saved = read_json(state) if state.is_file() else {"offset": 0}
     offset = saved["offset"]
+    samples = []
 
     def early_exit(count):
         if replay:
@@ -619,7 +685,7 @@ def watch(run, state, label, total, deliver, active=None):
                     text = replay_message(run, label, total)
                 elif not replay and not row.get("reused"):
                     live = bool(active and not finished and stream.tell() == journal.stat().st_size)
-                    text = message(run, label, total, row, counts, live=live)
+                    text = message(run, label, total, row, counts, live_samples=samples if live else None)
                 if text:
                     delivery = deliver(text)
                     print(f"Attempt {counts.total()}: Telegram acknowledged ({delivery}).", flush=True)

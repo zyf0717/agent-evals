@@ -493,11 +493,15 @@ following details. Fields without supporting telemetry are omitted.
   Gufo and Halogen report their prompt clock as `Prompt`. Crucible needs
   matched native prefill times because its prompt clock includes queue time.
 - New and regression tests passed when the verifier reports counts.
-- Elapsed time since the first dispatch and remaining attempts, including
-  active ones. Once the number of new completions reaches the worker count,
-  the observer estimates the finish time from the average completion rate
-  and displays it in local time. Reused trials are excluded from that rate.
-  A slow final task can push the finish well past the estimate.
+- Elapsed time since the first dispatch, active and remaining attempts, and
+  estimated finish time in local time. Live alerts estimate each remaining
+  task's output from the median of scored trials in sibling runs with matching
+  dataset revision, model, effort and agent. Engines and slot counts can differ.
+  The observer subtracts work already generated for active trials and divides
+  by aggregate output per wall second since the most recent alert at least
+  ten minutes ago, using the run average until then. This assumes a dedicated
+  endpoint. The observer excludes reused trials and omits the ETA if any
+  remaining task lacks matching history or live throughput is unavailable.
 - Endpoint output tokens per second across all clients since the baseline
   capture, averaged over run time. Single-slot engines with cumulative
   prompt and decode clocks also show estimated busy time. This measures
