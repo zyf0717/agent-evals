@@ -100,6 +100,16 @@ of exclusive access. It records `outcome=fail`, `recovery=manual_timeout`
 and the cutoff record hash in `verdict_sha256`. This counts as a failure
 without a retry, patch, verifier grade or complete telemetry.
 
+For a reproduced hang caused by a submitted patch, record the decision in
+`model-failure.json` in the primary DeepSWE-mini run directory. Include
+`task_id`, `trial`, `classification: "model_failure"`, `outcome: "fail"`,
+the committed `patch_sha256` and a `reason` explaining the reproduction.
+The exporter applies it before retries only to an ungraded
+`VerifierTimeoutError` with that patch. It preserves the raw scorecard,
+hashes the decision in `verdict_sha256` and sets `recovery=model_failure`.
+The trial retains its telemetry and patch hash with blank test counts.
+Dashboard counts of manually adjudicated timeouts include these failures.
+
 See [DeepSWE-mini scoring](deepswe-mini.md#published-comparisons) for
 coverage and weighting. The trial and pooled counts include unbalanced
 repeats. A study group containing an incomplete run has a blank task score.

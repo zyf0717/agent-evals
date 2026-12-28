@@ -92,7 +92,7 @@ def cumulative_runs(benchmark=BENCHMARK):
                     continue
                 workers = Counter(int(row["workers"]) for row in rows)
                 mix = ", ".join(f"{n} × C{w}" for w, n in sorted(workers.items(), reverse=True))
-                verified = [r for r in rows if r.get("recovery") != "manual_timeout"]
+                verified = [r for r in rows if r.get("recovery") not in ("manual_timeout", "model_failure")]
                 extra = dict(by_task=by_task, worker_mix=mix, manual_timeouts=len(rows) - len(verified),
                              verified_within_3h=sum(bool(r.get("agent_seconds")) and float(r["agent_seconds"]) <= 10800
                                                     for r in verified))

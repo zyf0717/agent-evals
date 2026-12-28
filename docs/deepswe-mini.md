@@ -37,6 +37,13 @@ as the only worker on the endpoint. The agent had made no commit. The raw
 scorecard leaves this trial unscored and the study counts it as a failure
 without a verifier grade. Other infrastructure errors remain unscored.
 
+For the first two Qwen4 high Basalt-Ada runs on 28 December, we count
+Koota as a model failure. Both committed patches allocate a hidden trait
+per aspect. In the same `Added` test, that choice exposed a pre-existing
+loop in Koota at mask `2^30`. The signed shift reaches zero and never
+advances. We reproduced the hang with each patch in isolation. Diagnostic
+changes to the loop contribute no grade or test counts.
+
 `pooled_score_percent` weights each scored attempt equally, like
 `100 * summary.resolved_rate_scored`. These can differ when the number of
 scored attempts varies by task. The count arrays follow `task_ids` order.

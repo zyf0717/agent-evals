@@ -65,7 +65,7 @@ def scorecard_verdicts(root, run, source, eligible):
             yield key, Verdict(reward, "scored", result, scorecard, review)
         else:
             outcome = "missing" if f"{key[0]}:t{key[1]}" in missing else "infra_error"
-            yield key, Verdict(None, outcome)
+            yield key, Verdict(None, outcome, result)
     if reviews:
         raise ValueError("reviewed trial absent from scorecard")
 
@@ -103,6 +103,17 @@ def select_trials(runs, expected, primary, recoveries, *, mini=False):
         if key not in expected or key in selected:
             raise ValueError(f"{key}: unexpected or duplicate primary trial")
         selected[key] = verdict
+
+    if mini:
+        decision = input_path(runs, primary["path"]) / "model-failure.json"
+        if decision.is_file():
+            record = aggregate_hard51.read_json(decision)
+            key = record["task_id"], record["trial"]
+            original = selected.get(key)
+            if (record["classification"] != "model_failure" or record["outcome"] != "fail"
+                    or not original or original.outcome != "infra_error" or not original.result):
+                raise ValueError(f"{key}: model failure requires an unscored primary result")
+            selected[key] = Verdict(0, "scored", original.result, decision, "model_failure")
 
     original_scores = {key for key, verdict in selected.items() if verdict.outcome == "scored"}
     recovered = set()
@@ -162,19 +173,12 @@ def apply_manual_timeout(rows, run, cutoff):
 
 
 def mini_evidence(verdict):
-    """Audit the separate verifier's committed patch and binary grade offline."""
+    """Audit the committed patch and its verifier grade or timeout decision."""
     if verdict.outcome != "scored":
         return dict.fromkeys(MINI_FIELDS, "")
     read = aggregate_hard51.read_json
     trial = verdict.result.parent
     raw = read(verdict.result)
-    rewards = read(trial / "verifier/reward.json")
-    tests = read(trial / "verifier/ctrf.json")["results"]["tests"]
-    if (raw["verifier_environment_mode"] != "separate" or not raw["reward_valid"]
-            or rewards != raw["verifier_result"]["rewards"] or rewards["reward"] != verdict.reward
-            or len(tests) != rewards["f2p_total"] + rewards["p2p_total"]
-            or sum(t["status"] == "passed" for t in tests) != rewards["f2p_passed"] + rewards["p2p_passed"]):
-        raise ValueError(f"{raw['task_name']}: inconsistent separate verifier evidence")
     artifacts = read(trial / "artifacts/manifest.json")
     if not any(a["destination"] == "artifacts/logs/artifacts" and a["status"] == "ok" for a in artifacts):
         raise ValueError(f"{raw['task_name']}: patch collection failed")
@@ -187,9 +191,23 @@ def mini_evidence(verdict):
             if digest(original / verdict.result.relative_to(run)) != digest(verdict.result):
                 raise ValueError("resumed trial differs from its original result")
             run = original
-    return {"workers": read(run / "run.json")["concurrency"],
-            "patch_sha256": digest(trial / "artifacts/logs/artifacts/model.patch"),
-            **{key: rewards[key] for key in TEST_COUNTS}}
+    evidence = {"workers": read(run / "run.json")["concurrency"],
+                "patch_sha256": digest(trial / "artifacts/logs/artifacts/model.patch")}
+    if verdict.recovery == "model_failure":
+        record = read(verdict.evidence)
+        if (raw["verifier_environment_mode"] != "separate" or raw["verifier_result"] is not None
+                or (raw.get("exception_info") or {}).get("exception_type") != "VerifierTimeoutError"
+                or record["patch_sha256"] != evidence["patch_sha256"] or not record["reason"].strip()):
+            raise ValueError(f"{raw['task_name']}: model failure requires a matching patch and verifier timeout")
+        return {**evidence, **dict.fromkeys(TEST_COUNTS, "")}
+    rewards = read(trial / "verifier/reward.json")
+    tests = read(trial / "verifier/ctrf.json")["results"]["tests"]
+    if (raw["verifier_environment_mode"] != "separate" or not raw["reward_valid"]
+            or rewards != raw["verifier_result"]["rewards"] or rewards["reward"] != verdict.reward
+            or len(tests) != rewards["f2p_total"] + rewards["p2p_total"]
+            or sum(t["status"] == "passed" for t in tests) != rewards["f2p_passed"] + rewards["p2p_passed"]):
+        raise ValueError(f"{raw['task_name']}: inconsistent separate verifier evidence")
+    return {**evidence, **{key: rewards[key] for key in TEST_COUNTS}}
 
 
 def trial_row(key, verdict, retained_recovery):

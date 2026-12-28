@@ -126,6 +126,8 @@ class CumulativeTests(unittest.TestCase):
                 if i != missing:
                     if i == 0:
                         rows.append(f"{name},{task},fail,,4,manual_timeout,")
+                    elif i == 1:
+                        rows.append(f"{name},{task},fail,10,4,model_failure,900")
                     else:
                         rows.append(f"{name},{task},fail,10,4,,10800")
             rows.append(f"{name},{tasks[-1]},pass,10,1,,10801")
@@ -133,8 +135,8 @@ class CumulativeTests(unittest.TestCase):
         runs, scores = self.collect()
         key, = scores
         self.assertEqual([r["run"] for r in runs[key]], ["c"])
-        self.assertEqual(runs[key][0]["manual_timeouts"], 1)
-        self.assertEqual(runs[key][0]["verified_within_3h"], 15)
+        self.assertEqual(runs[key][0]["manual_timeouts"], 2)
+        self.assertEqual(runs[key][0]["verified_within_3h"], 14)
         self.assertEqual(cumulative.rate(runs[key]), 0.5 / 16)
         self.assertEqual(len(scores[key][tasks[-1]]), 2)
         groups = cumulative.display_groups([key, ("Absent", "INT4", "high")])

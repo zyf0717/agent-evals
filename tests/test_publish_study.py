@@ -134,6 +134,30 @@ class PublicationRecoveryTest(unittest.TestCase):
         self.assertEqual(row["verdict_sha256"], hashlib.sha256(cutoff.read_bytes()).hexdigest())
         self.assertEqual((row["result_sha256"], row["patch_sha256"], row["f2p_total"]), ("", "", ""))
 
+    def test_mini_model_failure_is_bound_to_an_ungraded_timeout_and_committed_patch(self):
+        primary = self.scorecard("primary", {"first": None})
+        raw = dict(task_name="first", verifier_environment_mode="separate", verifier_result=None,
+                   exception_info={"exception_type": "VerifierTimeoutError"})
+        self.put("primary/first.json", raw)
+        self.put("primary/run.json", {"concurrency": 2})
+        self.put("primary/artifacts/manifest.json", [{"destination": "artifacts/logs/artifacts", "status": "ok"}])
+        patch = self.put("primary/artifacts/logs/artifacts/model.patch", "committed")
+        patch_hash = hashlib.sha256(patch.read_bytes()).hexdigest()
+        self.assertEqual(select_trials(self.runs, self.keys, primary, [], mini=True)[0]["outcome"], "infra_error")
+        record = self.put("primary/model-failure.json", dict(task_id="first", trial=1, reason="Reproduced loop",
+                          outcome="fail", classification="model_failure", patch_sha256=patch_hash))
+        row = select_trials(self.runs, self.keys, primary, [], mini=True)[0]
+        self.assertEqual((row["outcome"], row["recovery"], row["patch_sha256"]), ("fail", "model_failure", patch_hash))
+        self.assertEqual(row["verdict_sha256"], hashlib.sha256(record.read_bytes()).hexdigest())
+        self.assertEqual((row["f2p_total"], row["p2p_total"]), ("", ""))
+        self.put("primary/first.json", dict(raw, verifier_result={"rewards": {"reward": 1}}))
+        with self.assertRaisesRegex(ValueError, "verifier timeout"):
+            select_trials(self.runs, self.keys, primary, [], mini=True)
+        self.put("primary/first.json", raw)
+        patch.write_text("different patch")
+        with self.assertRaisesRegex(ValueError, "matching patch"):
+            select_trials(self.runs, self.keys, primary, [], mini=True)
+
     def test_mini_audits_the_committed_patch_and_selected_recovery(self):
         primary = self.scorecard("primary", {"first": None})
         retry = self.scorecard("retry", {"first": 1})

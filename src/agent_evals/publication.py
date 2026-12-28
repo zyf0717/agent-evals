@@ -141,7 +141,11 @@ def validate_rows(meta, rows):
         keys.add(key)
         by_run[row["run"]].append(row)
         outcome = row["outcome"]
-        if outcome not in OUTCOMES or row["recovery"] not in ("", "retry", "replay", "review", "manual_timeout"):
+        model_failure = row["recovery"] == "model_failure"
+        if model_failure:
+            if meta["task_set"] != MINI or outcome != "fail" or any(row[f] != "" for f in TEST_COUNTS):
+                raise ValueError("invalid DeepSWE-mini model failure")
+        elif outcome not in OUTCOMES or row["recovery"] not in ("", "retry", "replay", "review", "manual_timeout"):
             raise ValueError("invalid outcome or recovery")
         for field in NUMERIC - {"trial"}:
             if row[field] != "" and (type(row[field]) not in (int, float)
@@ -159,10 +163,11 @@ def validate_rows(meta, rows):
                 raise ValueError("scored trial requires evidence hashes")
             if meta["task_set"] == MINI:
                 if (not HASH.fullmatch(row["patch_sha256"]) or row["recovery"] == "replay"
-                        or type(row["workers"]) is not int or row["workers"] < 1
-                        or any(type(row[f]) is not int or row[f] < 0 for f in TEST_COUNTS)
-                        or any(row[k + "_passed"] > row[k + "_total"] for k in ("f2p", "p2p"))):
+                        or type(row["workers"]) is not int or row["workers"] < 1):
                     raise ValueError("invalid DeepSWE-mini audit evidence")
+                if not model_failure and (any(type(row[f]) is not int or row[f] < 0 for f in TEST_COUNTS)
+                                          or any(row[k + "_passed"] > row[k + "_total"] for k in ("f2p", "p2p"))):
+                    raise ValueError("invalid DeepSWE-mini test counts")
         elif any(row[f] != "" for f in fields[4:]):
             raise ValueError("unscored trials may contain only trial identity and outcome")
         has_timing = row["requests"] != ""
@@ -300,7 +305,7 @@ def table(summary):
     return "\n".join(lines)
 
 
-def study_readme(meta, summary):
+def study_readme(meta, summary, *, model_failures=False):
     sha = meta["benchmark_sha"]
     if meta["task_set"] == MINI:
         intro = "Independent reruns on the 16-task DeepSWE-mini subset."
@@ -309,6 +314,9 @@ def study_readme(meta, summary):
                  f"[Protocol](../../../../docs/deepswe-mini.md) · [Engine]({meta['article']})")
         method = ("Pass rate averages the 16 per-task pass rates. Every contributing run must score all "
                   "16 tasks after recovery. Only the separate verifier’s binary reward grades the committed patch.")
+        if model_failures:
+            method += (" Trials marked `model_failure` count as failures without a verifier grade because "
+                       "the submitted patch reproducibly caused the verifier to hang.")
     else:
         intro = "Independent reruns on the SWE-bench Pro v2 HARD-51 subset."
         links = (f"[Pinned upstream task list](https://github.com/scaleapi/SWE-bench_Pro-os/blob/{sha}/v2/hard51_ids.txt) · "
@@ -359,7 +367,8 @@ def study_files(meta, rows):
     validate_rows(meta, rows)
     summary = build_summary(meta, rows)
     files = {"metadata.json": json_text(meta), "trials.csv": csv_text(trial_fields(meta), rows),
-             "summary.json": json_text(summary), "README.md": study_readme(meta, summary)}
+             "summary.json": json_text(summary),
+             "README.md": study_readme(meta, summary, model_failures=any(r["recovery"] == "model_failure" for r in rows))}
     for content in files.values():
         check_public(content)
     files["checksums.sha256"] = "".join(
