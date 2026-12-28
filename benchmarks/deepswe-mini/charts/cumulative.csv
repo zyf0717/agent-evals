@@ -1,97 +1,113 @@
 task_id,model,quantization,effort,passed,scored,output_tokens,mean_output_tokens
-aiomonitor-task-snapshots-diff,Mistral 5 Nano,MXFP4,high,1,1,61432,61432.00
+aiomonitor-task-snapshots-diff,Mistral 5 Nano,MXFP4,high,2,3,189644,63214.67
 aiomonitor-task-snapshots-diff,Mistral 5 Nano,MXFP4,xhigh,1,2,206860,103430.00
 aiomonitor-task-snapshots-diff,Mistral 5 Nano,UD-Q4_K_XL,xhigh,1,2,215901,107950.50
-aiomonitor-task-snapshots-diff,Muse Glimmer 1.5 30B,INT4,high,1,1,32247,32247.00
+aiomonitor-task-snapshots-diff,Muse Glimmer 1.5 30B,INT4,high,3,3,96062,32020.67
 aiomonitor-task-snapshots-diff,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,181381,45345.25
-aiomonitor-task-snapshots-diff,Qwen4-35B-A3B,NVFP4,xhigh,4,5,458495,91699.00
-bandit-structured-nosec-directives,Mistral 5 Nano,MXFP4,high,0,1,108356,108356.00
+aiomonitor-task-snapshots-diff,Qwen4-35B-A3B,NVFP4,high,3,3,122735,40911.67
+aiomonitor-task-snapshots-diff,Qwen4-35B-A3B,NVFP4,xhigh,5,6,558859,93143.17
+bandit-structured-nosec-directives,Mistral 5 Nano,MXFP4,high,0,3,265410,88470.00
 bandit-structured-nosec-directives,Mistral 5 Nano,MXFP4,xhigh,0,2,214848,107424.00
 bandit-structured-nosec-directives,Mistral 5 Nano,UD-Q4_K_XL,xhigh,0,2,253766,126883.00
-bandit-structured-nosec-directives,Muse Glimmer 1.5 30B,INT4,high,0,1,51864,51864.00
+bandit-structured-nosec-directives,Muse Glimmer 1.5 30B,INT4,high,0,3,146977,48992.33
 bandit-structured-nosec-directives,Muse Glimmer 1.5 30B,INT4,xhigh,0,4,242668,60667.00
-bandit-structured-nosec-directives,Qwen4-35B-A3B,NVFP4,xhigh,2,5,495779,99155.80
-dasel-html-document-format,Mistral 5 Nano,MXFP4,high,1,1,46550,46550.00
+bandit-structured-nosec-directives,Qwen4-35B-A3B,NVFP4,high,1,3,145720,48573.33
+bandit-structured-nosec-directives,Qwen4-35B-A3B,NVFP4,xhigh,2,6,589874,98312.33
+dasel-html-document-format,Mistral 5 Nano,MXFP4,high,3,3,134574,44858.00
 dasel-html-document-format,Mistral 5 Nano,MXFP4,xhigh,2,2,154550,77275.00
 dasel-html-document-format,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,180565,90282.50
-dasel-html-document-format,Muse Glimmer 1.5 30B,INT4,high,1,1,43116,43116.00
+dasel-html-document-format,Muse Glimmer 1.5 30B,INT4,high,3,3,124054,41351.33
 dasel-html-document-format,Muse Glimmer 1.5 30B,INT4,xhigh,3,4,189351,47337.75
-dasel-html-document-format,Qwen4-35B-A3B,NVFP4,xhigh,4,5,382375,76475.00
-dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,MXFP4,high,1,1,425872,425872.00
+dasel-html-document-format,Qwen4-35B-A3B,NVFP4,high,3,3,118986,39662.00
+dasel-html-document-format,Qwen4-35B-A3B,NVFP4,xhigh,4,6,460901,76816.83
+dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,MXFP4,high,3,3,678509,226169.67
 dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,MXFP4,xhigh,1,2,,
 dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,UD-Q4_K_XL,xhigh,1,2,993920,496960.00
-dynamodb-toolbox-lazy-recursive-schemas,Muse Glimmer 1.5 30B,INT4,high,1,1,56449,56449.00
+dynamodb-toolbox-lazy-recursive-schemas,Muse Glimmer 1.5 30B,INT4,high,2,3,230281,76760.33
 dynamodb-toolbox-lazy-recursive-schemas,Muse Glimmer 1.5 30B,INT4,xhigh,3,4,324647,81161.75
-dynamodb-toolbox-lazy-recursive-schemas,Qwen4-35B-A3B,NVFP4,xhigh,4,5,771903,154380.60
-expr-try-catch-errors,Mistral 5 Nano,MXFP4,high,0,1,64849,64849.00
+dynamodb-toolbox-lazy-recursive-schemas,Qwen4-35B-A3B,NVFP4,high,2,3,313455,104485.00
+dynamodb-toolbox-lazy-recursive-schemas,Qwen4-35B-A3B,NVFP4,xhigh,5,6,932624,155437.33
+expr-try-catch-errors,Mistral 5 Nano,MXFP4,high,1,3,227532,75844.00
 expr-try-catch-errors,Mistral 5 Nano,MXFP4,xhigh,1,2,409222,204611.00
 expr-try-catch-errors,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,660489,330244.50
-expr-try-catch-errors,Muse Glimmer 1.5 30B,INT4,high,1,1,58923,58923.00
+expr-try-catch-errors,Muse Glimmer 1.5 30B,INT4,high,1,3,161809,53936.33
 expr-try-catch-errors,Muse Glimmer 1.5 30B,INT4,xhigh,1,4,259910,64977.50
-expr-try-catch-errors,Qwen4-35B-A3B,NVFP4,xhigh,5,5,642010,128402.00
-ipython-session-bundle-replay,Mistral 5 Nano,MXFP4,high,1,1,63416,63416.00
+expr-try-catch-errors,Qwen4-35B-A3B,NVFP4,high,0,3,262274,87424.67
+expr-try-catch-errors,Qwen4-35B-A3B,NVFP4,xhigh,5,6,777022,129503.67
+ipython-session-bundle-replay,Mistral 5 Nano,MXFP4,high,3,3,196978,65659.33
 ipython-session-bundle-replay,Mistral 5 Nano,MXFP4,xhigh,2,2,187026,93513.00
 ipython-session-bundle-replay,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,200755,100377.50
-ipython-session-bundle-replay,Muse Glimmer 1.5 30B,INT4,high,1,1,42287,42287.00
+ipython-session-bundle-replay,Muse Glimmer 1.5 30B,INT4,high,2,3,113302,37767.33
 ipython-session-bundle-replay,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,201812,50453.00
-ipython-session-bundle-replay,Qwen4-35B-A3B,NVFP4,xhigh,5,5,500187,100037.40
-koota-composite-trait-aspects,Mistral 5 Nano,MXFP4,high,0,1,127574,127574.00
+ipython-session-bundle-replay,Qwen4-35B-A3B,NVFP4,high,0,3,98647,32882.33
+ipython-session-bundle-replay,Qwen4-35B-A3B,NVFP4,xhigh,6,6,582430,97071.67
+koota-composite-trait-aspects,Mistral 5 Nano,MXFP4,high,2,3,469411,156470.33
 koota-composite-trait-aspects,Mistral 5 Nano,MXFP4,xhigh,2,2,452332,226166.00
 koota-composite-trait-aspects,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,581035,290517.50
-koota-composite-trait-aspects,Muse Glimmer 1.5 30B,INT4,high,1,1,76611,76611.00
+koota-composite-trait-aspects,Muse Glimmer 1.5 30B,INT4,high,3,3,253177,84392.33
 koota-composite-trait-aspects,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,344864,86216.00
-koota-composite-trait-aspects,Qwen4-35B-A3B,NVFP4,xhigh,1,5,912920,182584.00
-narwhals-rolling-window-suite,Mistral 5 Nano,MXFP4,high,1,1,57218,57218.00
+koota-composite-trait-aspects,Qwen4-35B-A3B,NVFP4,high,0,3,245775,81925.00
+koota-composite-trait-aspects,Qwen4-35B-A3B,NVFP4,xhigh,1,6,1070272,178378.67
+narwhals-rolling-window-suite,Mistral 5 Nano,MXFP4,high,3,3,174118,58039.33
 narwhals-rolling-window-suite,Mistral 5 Nano,MXFP4,xhigh,2,2,218979,109489.50
 narwhals-rolling-window-suite,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,176724,88362.00
-narwhals-rolling-window-suite,Muse Glimmer 1.5 30B,INT4,high,1,1,50914,50914.00
+narwhals-rolling-window-suite,Muse Glimmer 1.5 30B,INT4,high,3,3,136124,45374.67
 narwhals-rolling-window-suite,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,213931,53482.75
-narwhals-rolling-window-suite,Qwen4-35B-A3B,NVFP4,xhigh,5,5,596505,119301.00
-ofetch-per-origin-circuit-breaker,Mistral 5 Nano,MXFP4,high,1,1,70463,70463.00
+narwhals-rolling-window-suite,Qwen4-35B-A3B,NVFP4,high,3,3,242530,80843.33
+narwhals-rolling-window-suite,Qwen4-35B-A3B,NVFP4,xhigh,6,6,700064,116677.33
+ofetch-per-origin-circuit-breaker,Mistral 5 Nano,MXFP4,high,2,3,219101,73033.67
 ofetch-per-origin-circuit-breaker,Mistral 5 Nano,MXFP4,xhigh,1,2,194862,97431.00
 ofetch-per-origin-circuit-breaker,Mistral 5 Nano,UD-Q4_K_XL,xhigh,1,2,213838,106919.00
-ofetch-per-origin-circuit-breaker,Muse Glimmer 1.5 30B,INT4,high,1,1,37449,37449.00
+ofetch-per-origin-circuit-breaker,Muse Glimmer 1.5 30B,INT4,high,3,3,110141,36713.67
 ofetch-per-origin-circuit-breaker,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,186618,46654.50
-ofetch-per-origin-circuit-breaker,Qwen4-35B-A3B,NVFP4,xhigh,5,5,391390,78278.00
-prometheus-transactional-reload-status,Mistral 5 Nano,MXFP4,high,1,1,45607,45607.00
+ofetch-per-origin-circuit-breaker,Qwen4-35B-A3B,NVFP4,high,3,3,131016,43672.00
+ofetch-per-origin-circuit-breaker,Qwen4-35B-A3B,NVFP4,xhigh,6,6,477189,79531.50
+prometheus-transactional-reload-status,Mistral 5 Nano,MXFP4,high,3,3,143985,47995.00
 prometheus-transactional-reload-status,Mistral 5 Nano,MXFP4,xhigh,0,2,251298,125649.00
 prometheus-transactional-reload-status,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,145047,72523.50
-prometheus-transactional-reload-status,Muse Glimmer 1.5 30B,INT4,high,1,1,31699,31699.00
+prometheus-transactional-reload-status,Muse Glimmer 1.5 30B,INT4,high,2,3,93321,31107.00
 prometheus-transactional-reload-status,Muse Glimmer 1.5 30B,INT4,xhigh,2,4,155730,38932.50
-prometheus-transactional-reload-status,Qwen4-35B-A3B,NVFP4,xhigh,3,5,424547,84909.40
-prometheus-typed-label-sorting,Mistral 5 Nano,MXFP4,high,1,1,33195,33195.00
+prometheus-transactional-reload-status,Qwen4-35B-A3B,NVFP4,high,2,3,94290,31430.00
+prometheus-transactional-reload-status,Qwen4-35B-A3B,NVFP4,xhigh,4,6,502573,83762.17
+prometheus-typed-label-sorting,Mistral 5 Nano,MXFP4,high,3,3,138729,46243.00
 prometheus-typed-label-sorting,Mistral 5 Nano,MXFP4,xhigh,2,2,211629,105814.50
 prometheus-typed-label-sorting,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,196374,98187.00
-prometheus-typed-label-sorting,Muse Glimmer 1.5 30B,INT4,high,1,1,50053,50053.00
+prometheus-typed-label-sorting,Muse Glimmer 1.5 30B,INT4,high,3,3,151588,50529.33
 prometheus-typed-label-sorting,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,249261,62315.25
-prometheus-typed-label-sorting,Qwen4-35B-A3B,NVFP4,xhigh,3,5,571948,114389.60
-scc-bounded-memory-spilling,Mistral 5 Nano,MXFP4,high,1,1,102057,102057.00
+prometheus-typed-label-sorting,Qwen4-35B-A3B,NVFP4,high,1,3,116553,38851.00
+prometheus-typed-label-sorting,Qwen4-35B-A3B,NVFP4,xhigh,3,6,681356,113559.33
+scc-bounded-memory-spilling,Mistral 5 Nano,MXFP4,high,2,3,276089,92029.67
 scc-bounded-memory-spilling,Mistral 5 Nano,MXFP4,xhigh,2,2,210490,105245.00
 scc-bounded-memory-spilling,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,223587,111793.50
-scc-bounded-memory-spilling,Muse Glimmer 1.5 30B,INT4,high,0,1,37551,37551.00
+scc-bounded-memory-spilling,Muse Glimmer 1.5 30B,INT4,high,0,3,107127,35709.00
 scc-bounded-memory-spilling,Muse Glimmer 1.5 30B,INT4,xhigh,0,4,189974,47493.50
-scc-bounded-memory-spilling,Qwen4-35B-A3B,NVFP4,xhigh,5,5,534797,106959.40
-termenv-preserve-ansi-resets,Mistral 5 Nano,MXFP4,high,0,1,105082,105082.00
+scc-bounded-memory-spilling,Qwen4-35B-A3B,NVFP4,high,3,3,150844,50281.33
+scc-bounded-memory-spilling,Qwen4-35B-A3B,NVFP4,xhigh,6,6,641464,106910.67
+termenv-preserve-ansi-resets,Mistral 5 Nano,MXFP4,high,0,3,247560,82520.00
 termenv-preserve-ansi-resets,Mistral 5 Nano,MXFP4,xhigh,0,2,261719,130859.50
 termenv-preserve-ansi-resets,Mistral 5 Nano,UD-Q4_K_XL,xhigh,1,2,268099,134049.50
-termenv-preserve-ansi-resets,Muse Glimmer 1.5 30B,INT4,high,0,1,40318,40318.00
+termenv-preserve-ansi-resets,Muse Glimmer 1.5 30B,INT4,high,0,3,120676,40225.33
 termenv-preserve-ansi-resets,Muse Glimmer 1.5 30B,INT4,xhigh,0,4,193128,48282.00
-termenv-preserve-ansi-resets,Qwen4-35B-A3B,NVFP4,xhigh,0,5,418942,83788.40
-textual-kitty-key-phases,Mistral 5 Nano,MXFP4,high,1,1,45732,45732.00
+termenv-preserve-ansi-resets,Qwen4-35B-A3B,NVFP4,high,0,3,122810,40936.67
+termenv-preserve-ansi-resets,Qwen4-35B-A3B,NVFP4,xhigh,0,6,486840,81140.00
+textual-kitty-key-phases,Mistral 5 Nano,MXFP4,high,3,3,150001,50000.33
 textual-kitty-key-phases,Mistral 5 Nano,MXFP4,xhigh,2,2,159198,79599.00
 textual-kitty-key-phases,Mistral 5 Nano,UD-Q4_K_XL,xhigh,1,2,185010,92505.00
-textual-kitty-key-phases,Muse Glimmer 1.5 30B,INT4,high,0,1,42294,42294.00
+textual-kitty-key-phases,Muse Glimmer 1.5 30B,INT4,high,0,3,126504,42168.00
 textual-kitty-key-phases,Muse Glimmer 1.5 30B,INT4,xhigh,1,4,213745,53436.25
-textual-kitty-key-phases,Qwen4-35B-A3B,NVFP4,xhigh,1,5,528138,105627.60
-valibot-recursive-schema-composition,Mistral 5 Nano,MXFP4,high,1,1,135753,135753.00
+textual-kitty-key-phases,Qwen4-35B-A3B,NVFP4,high,0,3,159465,53155.00
+textual-kitty-key-phases,Qwen4-35B-A3B,NVFP4,xhigh,1,6,647200,107866.67
+valibot-recursive-schema-composition,Mistral 5 Nano,MXFP4,high,2,3,361775,120591.67
 valibot-recursive-schema-composition,Mistral 5 Nano,MXFP4,xhigh,1,2,369970,184985.00
 valibot-recursive-schema-composition,Mistral 5 Nano,UD-Q4_K_XL,xhigh,1,2,678164,339082.00
-valibot-recursive-schema-composition,Muse Glimmer 1.5 30B,INT4,high,0,1,140631,140631.00
+valibot-recursive-schema-composition,Muse Glimmer 1.5 30B,INT4,high,2,3,374404,124801.33
 valibot-recursive-schema-composition,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,438300,109575.00
-valibot-recursive-schema-composition,Qwen4-35B-A3B,NVFP4,xhigh,4,5,1238207,247641.40
-yaegi-go-embed-directives,Mistral 5 Nano,MXFP4,high,1,1,89398,89398.00
+valibot-recursive-schema-composition,Qwen4-35B-A3B,NVFP4,high,2,3,351651,117217.00
+valibot-recursive-schema-composition,Qwen4-35B-A3B,NVFP4,xhigh,5,6,1510419,251736.50
+yaegi-go-embed-directives,Mistral 5 Nano,MXFP4,high,3,3,229799,76599.67
 yaegi-go-embed-directives,Mistral 5 Nano,MXFP4,xhigh,2,2,299767,149883.50
 yaegi-go-embed-directives,Mistral 5 Nano,UD-Q4_K_XL,xhigh,2,2,229402,114701.00
-yaegi-go-embed-directives,Muse Glimmer 1.5 30B,INT4,high,1,1,53845,53845.00
+yaegi-go-embed-directives,Muse Glimmer 1.5 30B,INT4,high,3,3,188858,62952.67
 yaegi-go-embed-directives,Muse Glimmer 1.5 30B,INT4,xhigh,4,4,255259,63814.75
-yaegi-go-embed-directives,Qwen4-35B-A3B,NVFP4,xhigh,2,5,701124,140224.80
+yaegi-go-embed-directives,Qwen4-35B-A3B,NVFP4,high,2,3,206158,68719.33
+yaegi-go-embed-directives,Qwen4-35B-A3B,NVFP4,xhigh,2,6,831186,138531.00

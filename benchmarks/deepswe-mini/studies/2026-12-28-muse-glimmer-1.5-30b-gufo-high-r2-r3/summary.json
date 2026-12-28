@@ -1,0 +1,68 @@
+{
+  "cohorts": {
+    "2026-12-28-high-c4-r2": {
+      "decode_tokens_per_second": 24.930521,
+      "end_to_end_tokens_per_second": 49.958674,
+      "expected": 16,
+      "failed": 7,
+      "fresh_prefill_tokens_per_second": 431.114085,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.5625,
+      "passed": 9,
+      "prompt_cache_fraction": 0.988387,
+      "recovered": 0,
+      "requests": 1369,
+      "reviewed_agent_exits": 0,
+      "scored": 16,
+      "scored_tasks": 16,
+      "task_pass_rate": 0.5625,
+      "timed_trials": 16
+    },
+    "2026-12-28-high-c4-r3": {
+      "decode_tokens_per_second": 26.443382,
+      "end_to_end_tokens_per_second": 51.653175,
+      "expected": 16,
+      "failed": 6,
+      "fresh_prefill_tokens_per_second": 430.560258,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.625,
+      "passed": 10,
+      "prompt_cache_fraction": 0.986625,
+      "recovered": 0,
+      "requests": 1347,
+      "reviewed_agent_exits": 0,
+      "scored": 16,
+      "scored_tasks": 16,
+      "task_pass_rate": 0.625,
+      "timed_trials": 16
+    }
+  },
+  "groups": {
+    "high": {
+      "decode_tokens_per_second": 25.69771,
+      "end_to_end_tokens_per_second": null,
+      "expected": 32,
+      "failed": 13,
+      "fresh_prefill_tokens_per_second": 430.820397,
+      "infra_error": 0,
+      "missing": 0,
+      "pass_rate_scored": 0.59375,
+      "passed": 19,
+      "prompt_cache_fraction": 0.987515,
+      "recovered": 0,
+      "requests": 2716,
+      "reviewed_agent_exits": 0,
+      "scored": 32,
+      "scored_tasks": 16,
+      "task_cluster_ci95": [
+        0.375,
+        0.8125
+      ],
+      "task_pass_rate": 0.59375,
+      "timed_trials": 32
+    }
+  },
+  "paired_effort": null
+}
