@@ -109,9 +109,11 @@ Copy `configs/deepswe-mini.json` to `configs/local/deepswe-mini.json` on a
 new runner. Configure the [agent key and endpoint](runner-setup.md) and
 the bundle above. For local inference, set `agent_timeout_multiplier` to
 `2.0`. Concurrent workers share inference capacity, so the local budget
-allows six hours per task, twice the upstream budget. Across the first six
-published runs, agent execution finished within three hours for all 95
-trials that received verifier grades.
+allows six hours per task, twice the upstream budget. Agent execution
+finished within three hours on 186 of the 191 verifier-graded trials in
+the first 12 runs. The five longer trials came from the
+[Mistral runs on Gufo](../benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-gufo-xhigh/).
+Four passed and one failed. All five count toward the published score.
 The wave runner allows seven hours for the entire trial, including setup
 and verification. The verifier retains its 30-minute limit.
 
