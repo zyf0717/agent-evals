@@ -11,12 +11,12 @@ score, run count and passes / scored trials.
 <!-- cumulative:start -->
 | Model | Effort | Quantization | HARD-51 | DeepSWE-mini |
 | --- | --- | --- | ---: | ---: |
-| **Muse Glimmer 1.5 30B** | high | <details><summary>Q4</summary>INT4</details> | — | 68.75% (1 run · 11/16) |
+| **Muse Glimmer 1.5 30B** | high | <details><summary>Q4</summary>INT4</details> | — | 62.50% (3 runs · 30/48) |
 |  | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 65.62% (4 runs · 42/64) |
-| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · HARD-51 82.35% (3 runs · 126/153) · DeepSWE-mini 75.00% (1 run · 12/16)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)</details> | 81.05% (6 runs · 248/306) | 75.00% (1 run · 12/16) |
+| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · HARD-51 82.35% (3 runs · 126/153) · DeepSWE-mini 72.92% (3 runs · 35/48)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)</details> | 81.05% (6 runs · 248/306) | 72.92% (3 runs · 35/48) |
 |  | xhigh | <details><summary>Q4</summary>MXFP4 · HARD-51 86.93% (3 runs · 133/153) · DeepSWE-mini 65.62% (2 runs · 21/32)<br>UD-Q4_K_XL · DeepSWE-mini 75.00% (2 runs · 24/32)</details> | 86.93% (3 runs · 133/153) | 70.31% (4 runs · 45/64) |
-| **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 · HARD-51 73.86% (3 runs · 113/153)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)</details> | 69.41% (20 runs · 708/1020) | — |
-|  | xhigh | <details><summary>Q4</summary>NVFP4 · HARD-51 76.47% (1 run · 39/51) · DeepSWE-mini 66.25% (5 runs · 53/80)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)</details> | 82.35% (5 runs · 210/255) | 66.25% (5 runs · 53/80) |
+| **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 · HARD-51 73.86% (3 runs · 113/153) · DeepSWE-mini 52.08% (3 runs · 25/48)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)</details> | 69.41% (20 runs · 708/1020) | 52.08% (3 runs · 25/48) |
+|  | xhigh | <details><summary>Q4</summary>NVFP4 · HARD-51 76.47% (1 run · 39/51) · DeepSWE-mini 63.54% (6 runs · 61/96)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)</details> | 82.35% (5 runs · 210/255) | 63.54% (6 runs · 61/96) |
 | **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 83.14% (5 runs · 212/255) | — |
 <!-- cumulative:end -->
 
@@ -27,12 +27,16 @@ weight and requires a score on every task in each contributing run.
 
 [Studies](benchmarks/deepswe-mini/) · [Task CSV](benchmarks/deepswe-mini/charts/cumulative.csv) · [Run CSV](benchmarks/deepswe-mini/charts/cumulative-runs.csv)
 
-On Gufo, Glimmer scored [11/16 at high effort](benchmarks/deepswe-mini/studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high/).
+On Gufo, Glimmer passed 30/48 trials at high effort across
+[the first run](benchmarks/deepswe-mini/studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high/)
+and [two repeats](benchmarks/deepswe-mini/studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high-r2-r3/).
 At xhigh it passed [10, 10 and 11 tasks on 26 December](benchmarks/deepswe-mini/studies/2026-12-26-muse-glimmer-1.5-30b-gufo-xhigh/)
 and [11 on 27 December](benchmarks/deepswe-mini/studies/2026-12-27-muse-glimmer-1.5-30b-gufo-xhigh/).
 
-Mistral 5 Nano MXFP4 scored [12/16 at high effort on Basalt](benchmarks/deepswe-mini/studies/2026-12-28-mistral-5-nano-basalt-high/),
-including a DynamoDB pass after 4 hours 12 minutes of agent time.
+Mistral 5 Nano MXFP4 passed 35/48 trials at high effort on Basalt.
+It scored [12/16 in the first run](benchmarks/deepswe-mini/studies/2026-12-28-mistral-5-nano-basalt-high/),
+including a DynamoDB pass after 4 hours 12 minutes of agent time,
+and [11/16 and 12/16 in two repeats](benchmarks/deepswe-mini/studies/2026-12-28-mistral-5-nano-basalt-high-r2-r3/).
 At xhigh, the [26 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-26-mistral-5-nano-basalt-xhigh/)
 passed 10 of 15 scored trials with four workers on Basalt. A fresh
 single-worker retry passed the DynamoDB task after an agent timeout,
@@ -46,8 +50,11 @@ three hours of agent time under the local six-hour budget. Four passed.
 
 Qwen4-35B-A3B NVFP4 scored 11/16, 12/16 and 8/16 at xhigh on
 [Basalt](benchmarks/deepswe-mini/studies/2026-12-27-qwen4-basalt-xhigh/).
-On Basalt-Ada it scored [12/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh/)
-and [10/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/).
+On Basalt-Ada it scored [12/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh/),
+[10/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/)
+and [8/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/) at xhigh.
+It passed [25/48 trials at high effort](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-high/).
+Three [reproducible Koota hangs](docs/deepswe-mini.md#published-comparisons) count as model failures.
 
 ## SWE-bench Pro v2 HARD-51
 
