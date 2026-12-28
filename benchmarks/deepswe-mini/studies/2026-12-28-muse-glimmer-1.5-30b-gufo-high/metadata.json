@@ -1,0 +1,51 @@
+{
+  "article": "https://github.com/gufo-org/gufo/tree/3b440f2445c2901626220821dc0f0ebb7b6a52c1",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-28-muse-glimmer-1.5-30b-gufo-high",
+  "model": {
+    "artifact": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf",
+    "context_tokens": 262144,
+    "hardware": "AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",
+    "kv_cache": "Precision unconfirmed",
+    "name": "Muse Glimmer 1.5 30B",
+    "quantization": "INT4"
+  },
+  "notes": [
+    "Four workers shared four Gufo sessions with the Muse Glimmer 0.6.1 extension and a 262,144-token context. The endpoint reported INT4. The model link identifies the published checkpoint. The receipts do not confirm the exact local weights or KV precision.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. The agent budget was six hours per task and the verifier budget was 30 minutes. Dates are UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "The offline audit checked saved Harbor grades against verifier rewards and reconciled total and passed test counts with the CTRF reports. Each trial records the collected committed patch hash, actual workers and fail-to-pass and pass-to-pass counts. No independent replay was performed."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "8 GiB with four sessions",
+      "cohort": "2026-12-28-high-c4-r1",
+      "concurrency": 4,
+      "date": "2026-12-28",
+      "engine": "Gufo 0.45.0 (3b440f2)",
+      "group": "high",
+      "harness_sha": "e940aa88471b6689c6b494e7b4bdc3300d398142",
+      "id": "2026-12-28-high-c4-r1",
+      "notes": [
+        "The client requested high effort on every task. [Gufo gives the request precedence over the server default](https://github.com/gufo-org/gufo/blob/3b440f2445c2901626220821dc0f0ebb7b6a52c1/src/protocol/chat_request/src/reasoning.rs#L260-L265), which was xhigh.",
+        "The trial CSV counts 846,251 output tokens. Adding 13,710 tokens from 2 context summaries brings the total to 859,961, matching the engine counter."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "reasoning_effort": "high",
+        "temperature": 1.0,
+        "top_k": 64,
+        "top_p": 0.95
+      },
+      "speculation": "Draft decoding",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Muse Glimmer 1.5 30B at high effort on Gufo (28 December 2026)"
+}
