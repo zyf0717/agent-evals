@@ -1,0 +1,57 @@
+{
+  "article": "https://github.com/jesdga95/basalt/releases/tag/v0.11.0",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-27-mistral-5-nano-basalt-xhigh-v3",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/blob/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt",
+    "context_tokens": 262144,
+    "hardware": "24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",
+    "kv_cache": "INT8",
+    "name": "Mistral 5 Nano",
+    "quantization": "MXFP4"
+  },
+  "notes": [
+    "Revision 3 includes the DynamoDB failure in decode, prefill and cache statistics. All 16 trials contribute. The 957 completed assistant responses on DynamoDB account for 549,950 output tokens. The request in flight at cutoff and separate context compaction calls are excluded. The score remains 10/16.",
+    "Workers shared one Basalt inference slot (build `14a54d7236`) with a 262,144-token context. The endpoint reported MXFP4 and the published pack filename. Its local checksum was unavailable.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. The agent budget was six hours per task and the verifier budget was 30 minutes. Dates are UTC.",
+    "All 16 saved trajectories matched the requested client sampling settings. Server-side application was not independently verified.",
+    "The offline audit checked 15 Harbor grades against separate verifier rewards, committed patch hashes and CTRF test counts. DynamoDB received a manual timeout decision because the live trial ended before verification."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "32 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-27-xhigh-mixed-r1",
+      "concurrency": 2,
+      "date": "2026-12-27",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "79465ced109f25e1594175b0678861f54e9024b0",
+      "id": "2026-12-27-xhigh-mixed-r1",
+      "notes": [
+        "All 16 original seeds were preserved across worker changes. The first five tasks finished with one worker. Koota started with one worker and continued when three more tasks started at C4. The pool drained to two workers for the final seven starts. The trial CSV records configured workers at dispatch.",
+        "The six-hour agent budget allows for concurrent workers sharing inference capacity. All 15 verifier-graded trials finished agent execution within the upstream 180-minute budget.",
+        "DynamoDB started at 10:18 UTC with two workers. Yaegi received its last response at 10:27 UTC, leaving DynamoDB as the sole worker. We stopped it at 13:44 UTC after 197 minutes of exclusive access. No changes had been committed or submitted.",
+        "The raw scorecard records 10 passes, five failures and one unscored task. This study counts the manual stop as a sixth failure (10/16). The trial CSV marks it as `manual_timeout` and hashes both the cutoff record and the saved trajectory. Verifier results, patch hash and agent duration remain blank.",
+        "Two diagnostic replays used the pinned verifier in fresh offline containers. The empty committed diff passed 0/37 new tests. The saved uncommitted changes passed 21/37. Both passed 1,267/1,267 regression tests and earned zero. Neither replay contributes an additional trial or replaces the manual decision."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.005,
+        "reasoning_effort": "xhigh",
+        "temperature": 1.0,
+        "top_k": 0,
+        "top_p": 1.0
+      },
+      "speculation": "MTP (spec 4) and lookup (3)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "supersedes": "2026-12-27-mistral-5-nano-basalt-xhigh-v2",
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Mistral 5 Nano at xhigh effort on Basalt (27 December 2026)"
+}

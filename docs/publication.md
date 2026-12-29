@@ -59,9 +59,8 @@ uv run --locked agent-evals index-studies "$BENCHMARK" --check
 
 The check regenerates summaries, checksums, study pages and the index from
 public metadata and CSVs. `trials.csv` includes the expected slots. A missing
-or infrastructure-error row carries only identity and outcome. Trials without
-complete timing have blank telemetry fields except for the documented
-manual timeout below.
+or infrastructure-error row carries only identity and outcome. Request timing
+aggregates cover completed responses with recorded timings.
 The three hashes, where present, identify the selected Harbor result, its
 verdict source and the trajectory used for numeric timing. The published data
 supports reconstruction of the reported scores and rates.
@@ -101,13 +100,14 @@ of exclusive access. It records `outcome=fail`, `recovery=manual_timeout`
 and the cutoff record hash in `verdict_sha256`. This counts as a failure
 without a retry, patch, verifier grade or complete telemetry.
 
-To include recorded output, verify the saved trajectory's session and
+To include recorded output and timing, verify the saved trajectory's session and
 timestamps against the stopped trial. Set `manual_timeout_trajectory_sha256`
 on the primary source to the SHA-256 of `agent/mini-swe-agent.trajectory.json`
-beside the cutoff record. The exporter checks the hash and sums `predicted_n`
-from completed assistant responses. The interrupted request and separate
-context compaction calls are excluded. The trial contributes to token
-averages but stays out of throughput calculations.
+beside the cutoff record. The exporter checks the hash and aggregates completed
+assistant responses using the same token and timing fields as for graded trials.
+The failure contributes to token averages, decode and prefill rates, and cache
+statistics. The interrupted request and separate context compaction calls are
+excluded. Agent duration remains blank because Harbor never finalized it.
 
 For a reproduced hang caused by a submitted patch, record the decision in
 `model-failure.json` in the primary DeepSWE-mini run directory. Include

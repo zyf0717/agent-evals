@@ -172,15 +172,11 @@ def apply_manual_timeout(rows, run, cutoff, trajectory_hash):
                started_at=utc_timestamp(attempt["started_at"]), finished_at=utc_timestamp(record["manual_stop_utc"]),
                workers=aggregate_hard51.read_json(run / "run.json")["concurrency"])
     if trajectory_hash is not None:
-        trajectory = cutoff.parent / "agent" / "mini-swe-agent.trajectory.json"
-        if digest(trajectory) != trajectory_hash:
+        add_trajectory_timing(row, cutoff)
+        if not row["requests"]:
+            raise ValueError("manual timeout requires complete recorded response timings")
+        if row["trajectory_sha256"] != trajectory_hash:
             raise ValueError("manual timeout trajectory hash mismatch")
-        responses = aggregate_hard51.trajectory_responses(cutoff)
-        if not responses:
-            raise ValueError("manual timeout trajectory has no recorded responses")
-        # The final request may still be in flight. Keep this trial out of timing aggregates.
-        row.update(trajectory_sha256=trajectory_hash,
-                   predicted_n=sum(r["timings"]["predicted_n"] for r in responses))
 
 
 def mini_evidence(verdict):
@@ -242,14 +238,19 @@ def trial_row(key, verdict, retained_recovery):
                    finished_at=utc_timestamp(metadata["finished_at"]))
     if execution := aggregate_hard51.time_window(metadata.get("agent_execution")):
         row["agent_seconds"] = round(execution[1] - execution[0], 6)
-    responses = aggregate_hard51.trajectory_responses(result)
+    add_trajectory_timing(row, result)
+    return row
+
+
+def add_trajectory_timing(row, evidence):
+    """Aggregate completed responses saved alongside a trial result or cutoff."""
+    responses = aggregate_hard51.trajectory_responses(evidence)
     timings = [response.get("timings") for response in responses]
     if timings and all(t and all(field in t for field in TIMING_FIELDS) for t in timings):
         for field in TIMING_FIELDS:
             row[field] = round(sum(t[field] for t in timings), 6)
         row["requests"] = len(timings)
-        row["trajectory_sha256"] = digest(result.parent / "agent" / "mini-swe-agent.trajectory.json")
-    return row
+        row["trajectory_sha256"] = digest(evidence.parent / "agent" / "mini-swe-agent.trajectory.json")
 
 
 def main(argv=None):

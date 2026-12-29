@@ -155,8 +155,7 @@ def validate_rows(meta, rows):
             if (meta["task_set"] != MINI or outcome != "fail" or not HASH.fullmatch(row["verdict_sha256"])
                     or type(row["workers"]) is not int or row["workers"] < 1
                     or not row["started_at"] or not row["finished_at"]
-                    or any(row[f] != "" for f in ("result_sha256", "patch_sha256", "agent_seconds",
-                                                  "requests", *TEST_COUNTS))):
+                    or any(row[f] != "" for f in ("result_sha256", "patch_sha256", "agent_seconds", *TEST_COUNTS))):
                 raise ValueError("invalid DeepSWE-mini manual timeout")
         elif outcome in ("pass", "fail"):
             if not all(HASH.fullmatch(row[f]) for f in ("result_sha256", "verdict_sha256")):
@@ -170,14 +169,15 @@ def validate_rows(meta, rows):
                     raise ValueError("invalid DeepSWE-mini test counts")
         elif any(row[f] != "" for f in fields[4:]):
             raise ValueError("unscored trials may contain only trial identity and outcome")
-        if row["recovery"] == "manual_timeout" and row["predicted_n"] != "":
-            if (type(row["predicted_n"]) is not int or not HASH.fullmatch(row["trajectory_sha256"])
-                    or any(row[f] != "" for f in TIMING_FIELDS if f != "predicted_n")):
-                raise ValueError("invalid manual timeout output evidence")
-        elif row["requests"] != "":
+        if row["requests"] != "":
             if (row["requests"] <= 0 or not HASH.fullmatch(row["trajectory_sha256"])
                     or any(row[f] == "" for f in TIMING_FIELDS)):
                 raise ValueError("incomplete timing evidence")
+        elif row["recovery"] == "manual_timeout" and row["predicted_n"] != "":
+            # The second revision of the December 27 study published only the output count.
+            if (type(row["predicted_n"]) is not int or not HASH.fullmatch(row["trajectory_sha256"])
+                    or any(row[f] != "" for f in TIMING_FIELDS if f != "predicted_n")):
+                raise ValueError("invalid manual timeout output evidence")
         elif any(row[f] != "" for f in (*TIMING_FIELDS, "trajectory_sha256")):
             raise ValueError("incomplete timing evidence")
         start, finish = row["started_at"], row["finished_at"]

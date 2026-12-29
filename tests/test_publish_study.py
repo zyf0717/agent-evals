@@ -135,18 +135,23 @@ class PublicationRecoveryTest(unittest.TestCase):
         self.assertEqual((row["result_sha256"], row["patch_sha256"], row["f2p_total"]), ("", "", ""))
         self.assertEqual(row["predicted_n"], "")
 
-        trajectory = self.put("run/agent/mini-swe-agent.trajectory.json", {"messages": [
-            {"extra": {"response": {"timings": {"predicted_n": n}}}} for n in (7, 12)
-        ]})
+        def response(n):
+            timings = dict(prompt_n=10, prompt_ms=5, predicted_n=n, predicted_ms=100, cache_n=30)
+            return {"extra": {"response": {"timings": timings}}}
+
+        trajectory = self.put("run/agent/mini-swe-agent.trajectory.json", {"messages": [response(7), response(12)]})
         source["manual_timeout_trajectory_sha256"] = hashlib.sha256(trajectory.read_bytes()).hexdigest()
         row = select_trials(self.runs, self.keys, source, [], mini=True)[0]
-        self.assertEqual((row["predicted_n"], row["requests"], row["agent_seconds"]), (19, "", ""))
+        self.assertEqual((row["predicted_n"], row["requests"], row["agent_seconds"]), (19, 2, ""))
         meta = {"task_set": "DeepSWE-mini", "task_set_sha256": hashlib.sha256(b"first\n").hexdigest(),
-                "runs": [{"id": "example", "repeats": 1}]}
-        validate_rows(meta, [dict(row, run="example")])
-        with self.assertRaisesRegex(ValueError, "output evidence"):
-            validate_rows(meta, [dict(row, run="example", trajectory_sha256="")])
-        trajectory.write_text("{}")
+                "runs": [{"id": "example", "repeats": 1, "group": "high", "cohort": "high"}]}
+        row["run"] = "example"
+        validate_rows(meta, [row])
+        summary = build_summary(meta, [row])["cohorts"]["high"]
+        self.assertEqual((summary["failed"], summary["timed_trials"], summary["decode_tokens_per_second"]), (1, 1, 95))
+        with self.assertRaisesRegex(ValueError, "incomplete timing evidence"):
+            validate_rows(meta, [dict(row, trajectory_sha256="")])
+        source["manual_timeout_trajectory_sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "trajectory hash mismatch"):
             select_trials(self.runs, self.keys, source, [], mini=True)
 

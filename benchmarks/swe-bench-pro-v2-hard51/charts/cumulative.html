@@ -281,7 +281,8 @@
         In the 27 December run,
         we stopped DynamoDB after 197 minutes as the sole worker and counted it as a failure.
         The agent never submitted a patch. Both the empty diff and the saved edits failed separate diagnostic replays.
-        We counted 549,950 output tokens from 957 completed responses and excluded the request in flight at cutoff.</p>
+        Token and throughput figures include 957 completed responses (549,950 output tokens)
+        and exclude the request in flight at cutoff.</p>
       <p>Three Qwen4 patches on Basalt-Ada reproducibly hung Koota’s verifier on 28 December.
         We counted two high trials and one xhigh trial as model failures without verifier grades.</p>
       <p>Tables show newest models first. Expand Q4 to see exact checkpoints. Scores pool comparable runs

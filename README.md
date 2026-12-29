@@ -40,7 +40,7 @@ and [11/16 and 12/16 in two repeats](benchmarks/deepswe-mini/studies/2026-12-28-
 At xhigh, the [26 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-26-mistral-5-nano-basalt-xhigh/)
 passed 10 of 15 scored trials with four workers on Basalt. A fresh
 single-worker retry passed the DynamoDB task after an agent timeout,
-bringing the run to 11/16. The [27 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-basalt-xhigh-v2/)
+bringing the run to 11/16. The [27 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-basalt-xhigh-v3/)
 scored 10/16. We counted DynamoDB as a failure after stopping it manually
 following 197 minutes of exclusive access to the inference slot.
 
