@@ -142,11 +142,12 @@ def select_trials(runs, expected, primary, recoveries, *, mini=False):
         if not mini:
             raise ValueError("manual timeout requires DeepSWE-mini")
         run = input_path(runs, primary["path"])
-        apply_manual_timeout(rows, run, input_path(runs, primary["manual_timeout"], base=run))
+        cutoff = input_path(runs, primary["manual_timeout"], base=run)
+        apply_manual_timeout(rows, run, cutoff, primary.get("manual_timeout_trajectory_sha256"))
     return rows
 
 
-def apply_manual_timeout(rows, run, cutoff):
+def apply_manual_timeout(rows, run, cutoff, trajectory_hash):
     """Count a documented stop without attributing a grade to the verifier."""
     record = aggregate_hard51.read_json(cutoff)
 
@@ -170,6 +171,16 @@ def apply_manual_timeout(rows, run, cutoff):
     row.update(outcome="fail", recovery="manual_timeout", verdict_sha256=digest(cutoff),
                started_at=utc_timestamp(attempt["started_at"]), finished_at=utc_timestamp(record["manual_stop_utc"]),
                workers=aggregate_hard51.read_json(run / "run.json")["concurrency"])
+    if trajectory_hash is not None:
+        trajectory = cutoff.parent / "agent" / "mini-swe-agent.trajectory.json"
+        if digest(trajectory) != trajectory_hash:
+            raise ValueError("manual timeout trajectory hash mismatch")
+        responses = aggregate_hard51.trajectory_responses(cutoff)
+        if not responses:
+            raise ValueError("manual timeout trajectory has no recorded responses")
+        # The final request may still be in flight. Keep this trial out of timing aggregates.
+        row.update(trajectory_sha256=trajectory_hash,
+                   predicted_n=sum(r["timings"]["predicted_n"] for r in responses))
 
 
 def mini_evidence(verdict):

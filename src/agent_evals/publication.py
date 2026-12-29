@@ -170,9 +170,15 @@ def validate_rows(meta, rows):
                     raise ValueError("invalid DeepSWE-mini test counts")
         elif any(row[f] != "" for f in fields[4:]):
             raise ValueError("unscored trials may contain only trial identity and outcome")
-        has_timing = row["requests"] != ""
-        if (any((row[f] != "") != has_timing for f in (*TIMING_FIELDS, "trajectory_sha256"))
-                or (has_timing and (not HASH.fullmatch(row["trajectory_sha256"]) or row["requests"] <= 0))):
+        if row["recovery"] == "manual_timeout" and row["predicted_n"] != "":
+            if (type(row["predicted_n"]) is not int or not HASH.fullmatch(row["trajectory_sha256"])
+                    or any(row[f] != "" for f in TIMING_FIELDS if f != "predicted_n")):
+                raise ValueError("invalid manual timeout output evidence")
+        elif row["requests"] != "":
+            if (row["requests"] <= 0 or not HASH.fullmatch(row["trajectory_sha256"])
+                    or any(row[f] == "" for f in TIMING_FIELDS)):
+                raise ValueError("incomplete timing evidence")
+        elif any(row[f] != "" for f in (*TIMING_FIELDS, "trajectory_sha256")):
             raise ValueError("incomplete timing evidence")
         start, finish = row["started_at"], row["finished_at"]
         if bool(start) != bool(finish) or (start and (utc_timestamp(start) != start

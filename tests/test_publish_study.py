@@ -8,7 +8,7 @@ import _bootstrap  # noqa: F401
 from scripts import aggregate_hard51  # noqa: F401
 from scripts.hard51_charts.throughput import runner_window
 from agent_evals.index_studies import index_files
-from agent_evals.publication import build_summary, check_metadata, read_study, write_study
+from agent_evals.publication import build_summary, check_metadata, read_study, validate_rows, write_study
 from agent_evals.publish_study import select_trials
 
 
@@ -133,6 +133,22 @@ class PublicationRecoveryTest(unittest.TestCase):
         self.assertEqual((row["outcome"], row["recovery"], row["workers"]), ("fail", "manual_timeout", 2))
         self.assertEqual(row["verdict_sha256"], hashlib.sha256(cutoff.read_bytes()).hexdigest())
         self.assertEqual((row["result_sha256"], row["patch_sha256"], row["f2p_total"]), ("", "", ""))
+        self.assertEqual(row["predicted_n"], "")
+
+        trajectory = self.put("run/agent/mini-swe-agent.trajectory.json", {"messages": [
+            {"extra": {"response": {"timings": {"predicted_n": n}}}} for n in (7, 12)
+        ]})
+        source["manual_timeout_trajectory_sha256"] = hashlib.sha256(trajectory.read_bytes()).hexdigest()
+        row = select_trials(self.runs, self.keys, source, [], mini=True)[0]
+        self.assertEqual((row["predicted_n"], row["requests"], row["agent_seconds"]), (19, "", ""))
+        meta = {"task_set": "DeepSWE-mini", "task_set_sha256": hashlib.sha256(b"first\n").hexdigest(),
+                "runs": [{"id": "example", "repeats": 1}]}
+        validate_rows(meta, [dict(row, run="example")])
+        with self.assertRaisesRegex(ValueError, "output evidence"):
+            validate_rows(meta, [dict(row, run="example", trajectory_sha256="")])
+        trajectory.write_text("{}")
+        with self.assertRaisesRegex(ValueError, "trajectory hash mismatch"):
+            select_trials(self.runs, self.keys, source, [], mini=True)
 
     def test_mini_model_failure_is_bound_to_an_ungraded_timeout_and_committed_patch(self):
         primary = self.scorecard("primary", {"first": None})

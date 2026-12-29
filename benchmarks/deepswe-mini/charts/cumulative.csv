@@ -21,7 +21,7 @@ dasel-html-document-format,Muse Glimmer 1.5 30B,INT4,xhigh,3,4,189351,47337.75
 dasel-html-document-format,Qwen4-35B-A3B,NVFP4,high,3,3,118986,39662.00
 dasel-html-document-format,Qwen4-35B-A3B,NVFP4,xhigh,4,6,460901,76816.83
 dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,MXFP4,high,3,3,678509,226169.67
-dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,MXFP4,xhigh,1,2,,
+dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,MXFP4,xhigh,1,2,869751,434875.50
 dynamodb-toolbox-lazy-recursive-schemas,Mistral 5 Nano,UD-Q4_K_XL,xhigh,1,2,993920,496960.00
 dynamodb-toolbox-lazy-recursive-schemas,Muse Glimmer 1.5 30B,INT4,high,2,3,230281,76760.33
 dynamodb-toolbox-lazy-recursive-schemas,Muse Glimmer 1.5 30B,INT4,xhigh,3,4,324647,81161.75

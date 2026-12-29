@@ -31,11 +31,13 @@ in the [December snapshot’s trial source](https://deepswe.datacurve.ai/artifac
 22 agent timeouts failed and one passed. Provider and verifier timeouts were
 excluded. Our local collector leaves agent timeouts unscored by default.
 
-The [27 December Basalt study](../benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-basalt-xhigh/)
+The [27 December Basalt study](../benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-basalt-xhigh-v2/)
 includes one explicit scoring decision. We stopped DynamoDB after 197 minutes
 as the only worker on the endpoint. The agent had made no commit. The raw
 scorecard leaves this trial unscored and the study counts it as a failure
-without a verifier grade. Other infrastructure errors remain unscored.
+without a verifier grade. Its 957 completed assistant responses contribute
+549,950 output tokens to the average. The final request was still in flight
+at cutoff and is excluded. Other infrastructure errors remain unscored.
 
 On 28 December, we counted Koota as a model failure in the first two
 [Qwen4 high runs](../benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-high/)

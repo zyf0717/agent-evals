@@ -59,8 +59,9 @@ uv run --locked agent-evals index-studies "$BENCHMARK" --check
 
 The check regenerates summaries, checksums, study pages and the index from
 public metadata and CSVs. `trials.csv` includes the expected slots. A missing
-or infrastructure-error row carries only identity and outcome. Numeric
-telemetry fields are blank when the trial lacks complete request timing.
+or infrastructure-error row carries only identity and outcome. Trials without
+complete timing have blank telemetry fields except for the documented
+manual timeout below.
 The three hashes, where present, identify the selected Harbor result, its
 verdict source and the trajectory used for numeric timing. The published data
 supports reconstruction of the reported scores and rates.
@@ -99,6 +100,14 @@ missing result, an unchanged base commit and at least the upstream budget
 of exclusive access. It records `outcome=fail`, `recovery=manual_timeout`
 and the cutoff record hash in `verdict_sha256`. This counts as a failure
 without a retry, patch, verifier grade or complete telemetry.
+
+To include recorded output, verify the saved trajectory's session and
+timestamps against the stopped trial. Set `manual_timeout_trajectory_sha256`
+on the primary source to the SHA-256 of `agent/mini-swe-agent.trajectory.json`
+beside the cutoff record. The exporter checks the hash and sums `predicted_n`
+from completed assistant responses. The interrupted request and separate
+context compaction calls are excluded. The trial contributes to token
+averages but stays out of throughput calculations.
 
 For a reproduced hang caused by a submitted patch, record the decision in
 `model-failure.json` in the primary DeepSWE-mini run directory. Include
@@ -212,7 +221,7 @@ Qwen4 UD-IQ4_XS high pools include both direct and replay grades.
 Review server-side budgets separately because they may appear only in notes.
 
 The task CSV uses `quantization` in place of `engine`. Token means include
-all scored attempts, including failures. If any scored attempt lacks timing,
+all scored attempts, including failures. If any scored attempt lacks an output count,
 its task and the overall card omit the token average. The article charts and
 `hard51.csv` remain pinned to their studies.
 

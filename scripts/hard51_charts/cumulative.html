@@ -229,12 +229,14 @@
       <p>In the 26 December run, Mistral passed DynamoDB on a single-worker retry after a four-worker timeout.
         In the 27 December run,
         we stopped DynamoDB after 197 minutes as the sole worker and counted it as a failure.
-        The agent never submitted a patch. Both the empty diff and the saved edits failed separate diagnostic replays.</p>
+        The agent never submitted a patch. Both the empty diff and the saved edits failed separate diagnostic replays.
+        We counted 549,950 output tokens from 957 completed responses and excluded the request in flight at cutoff.</p>
       <p>Three Qwen4 patches on Basalt-Ada reproducibly hung Koota’s verifier on 28 December.
         We counted two high trials and one xhigh trial as model failures without verifier grades.</p>
       <p>Tables show newest models first. Expand Q4 to see exact checkpoints. Scores pool comparable runs
         by model, effort and approximate weight precision across engines within each benchmark.
-        Output tokens include all model turns, including failed trials. Missing timing suppresses the average.</p>
+        Output tokens cover completed assistant responses, including those in failed trials.
+        Separate context compaction calls are excluded. A missing token count suppresses the average.</p>
       <p>On HARD-51, Flash-Next (xhigh) and Qwen4 UD-IQ4_XS (high) include direct and replay grades.
         Mistral 5 Nano runs vary in token budgets and cache settings.</p>
     </details>
