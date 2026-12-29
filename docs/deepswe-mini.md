@@ -47,6 +47,12 @@ In Koota’s `Added` tests, that choice exposed a pre-existing loop at mask
 `2^30`. The signed shift reaches zero and never advances. We reproduced
 each hang in isolation. Diagnostic changes contributed no grade or test counts.
 
+In the [29 December Basalt run](../benchmarks/deepswe-mini/studies/2026-12-29-mistral-5-nano-basalt-xhigh-r3/),
+we stopped the DynamoDB agent after 180 minutes of exclusive access.
+The separate verifier graded the empty committed patch and returned zero.
+The raw scorecard left the agent exit unscored. The study records the
+verifier’s grade as a reviewed failure (`recovery=review`).
+
 `pooled_score_percent` weights each scored attempt equally, like
 `100 * summary.resolved_rate_scored`. These can differ when the number of
 scored attempts varies by task. The count arrays follow `task_ids` order.
@@ -120,11 +126,10 @@ new runner. Configure the [agent key and endpoint](runner-setup.md) and
 the bundle above. For local inference, set `agent_timeout_multiplier` to
 `2.0`. Concurrent workers share inference capacity, so the local budget
 allows six hours per task, twice the upstream budget. Agent execution
-finished within three hours on 358 of the 364 verifier-graded trials in
-the first 23 runs. Five longer trials came from the
-[Mistral runs on Gufo](../benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-gufo-xhigh/)
-and one from [Mistral high on Basalt](../benchmarks/deepswe-mini/studies/2026-12-28-mistral-5-nano-basalt-high/).
-Five passed and one failed. All six count toward the published score.
+finished within three hours on 388 of the 396 verifier-graded trials in
+the first 25 runs. All eight longer trials used Mistral 5 Nano, six on
+Gufo and two on Basalt. Six passed and two failed. All eight count toward
+the published score.
 The wave runner allows seven hours for the entire trial, including setup
 and verification. The verifier retains its 30-minute limit.
 

@@ -1,0 +1,54 @@
+{
+  "article": "https://github.com/jesdga95/basalt/releases/tag/v0.11.0",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-29-mistral-5-nano-basalt-xhigh-r3",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/blob/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt",
+    "context_tokens": 262144,
+    "hardware": "24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",
+    "kv_cache": "INT8",
+    "name": "Mistral 5 Nano",
+    "quantization": "MXFP4"
+  },
+  "notes": [
+    "Two workers shared one Basalt inference slot (build `14a54d7236`) with a 262,144-token context. The endpoint reported MXFP4. The model link identifies the published pack. The run records do not establish a local file checksum.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. The agent budget was six hours per task and the verifier budget was 30 minutes. Dates are UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "The offline audit checked saved Harbor grades against verifier rewards and reconciled total and passed test counts with the CTRF reports. Each trial records the collected committed patch hash, actual workers and fail-to-pass and pass-to-pass counts. Scores use the original verifier results.",
+    "The run requested xhigh effort, mapped to native max. DynamoDB started last and was the only task to exceed three hours of agent time."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "8 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-29-xhigh-c2-r3",
+      "concurrency": 2,
+      "date": "2026-12-29",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "3c985fff596119fce9045b9d3409d45c90523ab7",
+      "id": "2026-12-29-xhigh-c2-r3",
+      "notes": [
+        "We stopped the DynamoDB agent after 3 hours 48 minutes, including 180 minutes with exclusive access to the inference slot. HEAD was still the base commit. The separate verifier graded the empty committed patch and returned zero, with 0/37 new tests and 1,267/1,267 regression tests passing.",
+        "The raw scorecard left DynamoDB unscored because the agent exited with a nonzero status. The reviewed verdict uses the saved verifier grade and counts the trial as a failure. The CSV marks it as `review`. Uncommitted edits did not contribute to the grade.",
+        "The trial CSV counts 2,537,025 output tokens. Adding 133,476 tokens from 19 context summaries brings the total to 2,670,501 across 2,782 completed responses. Basalt recorded 2,789 requests and 2,671,838 output tokens. The trial records do not account for the remaining 1,337 tokens."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.005,
+        "reasoning_effort": "xhigh",
+        "temperature": 1.0,
+        "top_k": 0,
+        "top_p": 1.0
+      },
+      "speculation": "MTP (spec 4) and lookup (3)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Mistral 5 Nano at xhigh effort on Basalt (29 December 2026)"
+}

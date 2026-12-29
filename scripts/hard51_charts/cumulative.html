@@ -234,6 +234,8 @@
         and exclude the request in flight at cutoff.</p>
       <p>Three Qwen4 patches on Basalt-Ada reproducibly hung Koota’s verifier on 28 December.
         We counted two high trials and one xhigh trial as model failures without verifier grades.</p>
+      <p>On 29 December, we stopped Mistral’s DynamoDB agent on Basalt after 180 minutes of exclusive access.
+        The separate verifier graded the empty committed patch. We retained its zero after reviewing the agent exit.</p>
       <p>Tables show newest models first. Expand Q4 to see exact checkpoints. Scores pool comparable runs
         by model, effort and approximate weight precision across engines within each benchmark.
         Output tokens cover completed assistant responses, including those in failed trials.
