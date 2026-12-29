@@ -16,6 +16,8 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - UD-Q4_K_XL · [Mistral 5 Nano at xhigh effort on Gufo (27 December 2026)](studies/2026-12-27-mistral-5-nano-gufo-xhigh/)
 - MXFP4 · [Mistral 5 Nano at high effort on Basalt (28 December 2026)](studies/2026-12-28-mistral-5-nano-basalt-high/)
 - MXFP4 · [Mistral 5 Nano at high effort on Basalt (28 December 2026, runs 2–3)](studies/2026-12-28-mistral-5-nano-basalt-high-r2-r3/)
+- MXFP4 · [Mistral 5 Nano at xhigh effort on Basalt (29 December 2026)](studies/2026-12-29-mistral-5-nano-basalt-xhigh-r3/)
+- UD-Q4_K_XL · [Mistral 5 Nano at xhigh effort on Gufo (29 December 2026)](studies/2026-12-29-mistral-5-nano-gufo-xhigh-r3/)
 
 ### Muse Glimmer 1.5 30B
 
@@ -59,3 +61,5 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-28-qwen4-basalt-ada-xhigh](studies/2026-12-28-qwen4-basalt-ada-xhigh/) | 2026-12-28-xhigh-c2-r1 | 12/16 | 0 | 0 | 75.00% |
 | [2026-12-28-qwen4-basalt-ada-xhigh-r2](studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/) | 2026-12-28-xhigh-c2-r2 | 10/16 | 0 | 0 | 62.50% |
 | [2026-12-28-qwen4-basalt-ada-xhigh-r3](studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/) | 2026-12-28-xhigh-c2-r3 | 8/16 | 0 | 0 | 50.00% |
+| [2026-12-29-mistral-5-nano-basalt-xhigh-r3](studies/2026-12-29-mistral-5-nano-basalt-xhigh-r3/) | 2026-12-29-xhigh-c2-r3 | 12/16 | 0 | 0 | 75.00% |
+| [2026-12-29-mistral-5-nano-gufo-xhigh-r3](studies/2026-12-29-mistral-5-nano-gufo-xhigh-r3/) | 2026-12-29-xhigh-c4-r3 | 12/16 | 0 | 0 | 75.00% |

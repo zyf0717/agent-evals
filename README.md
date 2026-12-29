@@ -14,7 +14,7 @@ score, run count and passes / scored trials.
 | **Muse Glimmer 1.5 30B** | high | <details><summary>Q4</summary>INT4</details> | — | 62.50% (3 runs · 30/48) |
 |  | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 65.62% (4 runs · 42/64) |
 | **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 · HARD-51 82.35% (3 runs · 126/153) · DeepSWE-mini 72.92% (3 runs · 35/48)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)</details> | 81.05% (6 runs · 248/306) | 72.92% (3 runs · 35/48) |
-|  | xhigh | <details><summary>Q4</summary>MXFP4 · HARD-51 86.93% (3 runs · 133/153) · DeepSWE-mini 65.62% (2 runs · 21/32)<br>UD-Q4_K_XL · DeepSWE-mini 75.00% (2 runs · 24/32)</details> | 86.93% (3 runs · 133/153) | 70.31% (4 runs · 45/64) |
+|  | xhigh | <details><summary>Q4</summary>MXFP4 · HARD-51 86.93% (3 runs · 133/153) · DeepSWE-mini 68.75% (3 runs · 33/48)<br>UD-Q4_K_XL · DeepSWE-mini 75.00% (3 runs · 36/48)</details> | 86.93% (3 runs · 133/153) | 71.88% (6 runs · 69/96) |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 · HARD-51 73.86% (3 runs · 113/153) · DeepSWE-mini 52.08% (3 runs · 25/48)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)</details> | 69.41% (20 runs · 708/1020) | 52.08% (3 runs · 25/48) |
 |  | xhigh | <details><summary>Q4</summary>NVFP4 · HARD-51 76.47% (1 run · 39/51) · DeepSWE-mini 63.54% (6 runs · 61/96)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)</details> | 82.35% (5 runs · 210/255) | 63.54% (6 runs · 61/96) |
 | **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>Peonist Halogen v2 checkpoint</details> | 83.14% (5 runs · 212/255) | — |
@@ -43,10 +43,15 @@ single-worker retry passed the DynamoDB task after an agent timeout,
 bringing the run to 11/16. The [27 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-basalt-xhigh-v3/)
 scored 10/16. We counted DynamoDB as a failure after stopping it manually
 following 197 minutes of exclusive access to the inference slot.
+The [29 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-29-mistral-5-nano-basalt-xhigh-r3/)
+scored 12/16. After 180 minutes of exclusive access, we stopped DynamoDB
+and retained the verifier’s zero for the empty committed patch.
 
 On [Gufo](benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-gufo-xhigh/),
 Mistral 5 Nano UD-Q4_K_XL scored 13/16 and 11/16. Five trials exceeded
 three hours of agent time under the local six-hour budget. Four passed.
+The [29 December Gufo run](benchmarks/deepswe-mini/studies/2026-12-29-mistral-5-nano-gufo-xhigh-r3/)
+scored 12/16, including a DynamoDB pass after 3 hours 7 minutes.
 
 Qwen4-35B-A3B NVFP4 scored 11/16, 12/16 and 8/16 at xhigh on
 [Basalt](benchmarks/deepswe-mini/studies/2026-12-27-qwen4-basalt-xhigh/).
