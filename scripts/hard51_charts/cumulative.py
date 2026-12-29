@@ -45,6 +45,13 @@ QUANT_GROUPS = {
     "UD-Q4_K_XL": "Q4",
 }
 
+# Principal target weight formats for checkpoints with abbreviated labels.
+QUANT_LABELS = {
+    ("Mistral 5 Nano", "MXFP4"): "MXFP4 + MXFP8",
+    ("Qwen4-35B-A3B", "NVFP4"): "NVFP4 + INT8",
+    ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint"): "4-bit + 6-bit (v2)",
+}
+
 # These historical pools already combine direct and replay grades from the pinned verifier.
 MIXED_GRADING = {
     ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint", "xhigh"),
@@ -186,7 +193,11 @@ def rate(runs):
     return sum(r["passed"] for r in runs) / sum(r["scored"] for r in runs)
 
 
-def breakdown(runs):
+def quant_label(model, quant):
+    return QUANT_LABELS.get((model, quant), quant)
+
+
+def breakdown(model, runs):
     groups = defaultdict(list)
     for run in runs:
         workers = run.get("worker_mix", run["concurrency"])
@@ -195,7 +206,7 @@ def breakdown(runs):
     for (quant, engine, hardware, workers), group in sorted(groups.items()):
         passed = sum(r["passed"] for r in group)
         scored = sum(r["scored"] for r in group)
-        rows.append(f"<tr><td>{escape(quant)}</td><td>{escape(engine)}</td><td>{escape(hardware)}</td>"
+        rows.append(f"<tr><td>{escape(quant_label(model, quant))}</td><td>{escape(engine)}</td><td>{escape(hardware)}</td>"
                     f"<td>{workers}</td><td>{len(group)}</td><td>{passed}/{scored}</td><td>{rate(group):.2%}</td></tr>")
     return ('<div class="breakdown"><table><thead><tr><th>Quantization</th><th>Engine</th><th>Hardware</th>'
             '<th>Workers</th><th>Runs</th><th>Passed / scored</th><th>Pass rate</th></tr></thead><tbody>'
@@ -230,7 +241,7 @@ def leaderboard_rows(runs, groups, *, mini=False):
             detail += f" Run counts {scores}. Observed range {min(rates):.2f}–{max(rates):.2f}%."
         score = 100 * rate(pooled)
         row = chart_row(f"{model} · {label} ({effort})", score, detail, observed,
-                        breakdown_html=breakdown(pooled), effort=effort)
+                        breakdown_html=breakdown(model, pooled), effort=effort)
         entries.append((score, row))
     return "\n".join(html for _, html in sorted(entries, key=itemgetter(0), reverse=True))
 
@@ -306,13 +317,13 @@ def summary_tables(groups, benchmarks):
         details = []
         toggle = f'<details><summary>{escape(label)}</summary>'
         if len(keys) == 1:
-            quant = escape(keys[0][1])
+            quant = escape(quant_label(model, keys[0][1]))
             cell = quant if label == quant else toggle + quant + "</details>"
             markdown = cell
         else:
             lines = []
             for key in keys:
-                quant = escape(key[1])
+                quant = escape(quant_label(model, key[1]))
                 variant, values = summary_cells([key], benchmarks)
                 lines.append(quant + " · " + " · ".join(
                     f"{name} {value}" for name, value in zip(benchmarks, values) if value != "—"))

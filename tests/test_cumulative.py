@@ -66,7 +66,7 @@ class CumulativeTests(unittest.TestCase):
         self.assertEqual(sum(r["passed"] for r in runs[key]), 114)
         self.assertEqual(sum(r["scored"] for r in runs[key]), 154)
         self.assertEqual(len(scores[key][self.task]), 4)
-        detail = cumulative.breakdown(runs[key])
+        detail = cumulative.breakdown(key[0], runs[key])
         self.assertIn("Basalt-Ada", detail)
         self.assertIn("Basalt v0.10.0", detail)
         self.assertIn("Blackwell</td><td>2", detail)
@@ -91,9 +91,9 @@ class CumulativeTests(unittest.TestCase):
         self.assertEqual(list(cumulative.display_groups(reversed(expected))), expected)
 
     def test_summary_pools_by_attempt_and_preserves_checkpoint_details(self):
-        ht4 = ("Model", "HT4", "high")
-        nvfp4 = ("Model", "NVFP4", "high")
-        xhigh = ("Model", "NVFP4", "xhigh")
+        ht4 = ("Qwen4-35B-A3B", "HT4", "high")
+        nvfp4 = ("Qwen4-35B-A3B", "NVFP4", "high")
+        xhigh = ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint", "xhigh")
         scores = {
             ht4: {"task": [(True, 100)]},
             nvfp4: {"task": [(False, 200), (False, 300)]},
@@ -109,7 +109,8 @@ class CumulativeTests(unittest.TestCase):
         for table in (html, readme):
             self.assertEqual(table.count("<summary>Q4</summary>"), 2)
             self.assertIn("HT4", table)
-            self.assertIn("NVFP4", table)
+            self.assertIn("NVFP4 + INT8", table)
+            self.assertIn("4-bit + 6-bit (v2)", table)
             self.assertIn("0/2", table)
         self.assertIn("| 33.33% (3 runs · 1/3) | — |", readme)
         self.assertIn("1/3 · 3 runs · 200 tokens", html)
@@ -161,7 +162,7 @@ class CumulativeTests(unittest.TestCase):
         row, = [line for line in ranking.splitlines() if 'class="local"' in line]
         self.assertIn("Mistral 5 Nano · Q4 (xhigh)", row)
         self.assertIn("<strong>68.75%</strong>", row)
-        self.assertIn("<td>MXFP4</td><td>Basalt</td>", row)
+        self.assertIn("<td>MXFP4 + MXFP8</td><td>Basalt</td>", row)
         self.assertIn("<td>UD-Q4_K_XL</td><td>Gufo</td>", row)
 
     def test_ranking_and_repository_pool_trials_but_keep_exact_formats(self):
@@ -175,7 +176,7 @@ class CumulativeTests(unittest.TestCase):
         self.assertIn("114/154 trials passed", ranking)
         self.assertIn("68.63–100.00%", ranking)
         self.assertIn("<td>HT4</td>", ranking)
-        self.assertIn("<td>NVFP4</td>", ranking)
+        self.assertIn("<td>NVFP4 + INT8</td>", ranking)
 
         with patch.object(cumulative, "OUT", self.root):
             repositories = cumulative.repository_rows(scores, groups)
