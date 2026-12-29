@@ -10,6 +10,11 @@
   <style>
     body { margin: 0; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; }
     figure { margin: 0; }
+    #spread { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; font-weight: 600; }
+    #spread label { display: flex; gap: .35rem; align-items: center; cursor: pointer; min-height: 44px; }
+    #spread input { margin: 0; accent-color: #0f766e; }
+    #spread:has(#sd:checked) ~ #fallback .whisker.range,
+    #spread:has(#min-max:checked) ~ #fallback .whisker.sd { display: none; }
     summary { display: grid; grid-template-columns: minmax(8em, 30%) 1fr 4.3em; gap: .45em; align-items: center; padding: .16rem 0; cursor: pointer; }
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible { text-decoration: underline; }
@@ -17,9 +22,10 @@
     .track { position: relative; height: 1.15rem; }
     .bar { display: block; height: 100%; background: #596579; border-radius: 2px; }
     .local .bar { background: #0f766e; }
-    .range { position: absolute; top: 50%; height: 2px; background: CanvasText; }
-    .range::before, .range::after { position: absolute; content: ""; height: .65rem; width: 2px; top: 50%; transform: translateY(-50%); background: CanvasText; }
-    .range::after { right: 0; }
+    .whisker { position: absolute; top: 50%; height: 2px; background: CanvasText; }
+    .whisker::before, .whisker::after { position: absolute; content: ""; height: .65rem; width: 2px; top: 50%; transform: translateY(-50%); background: CanvasText; }
+    .whisker::before { left: -1px; }
+    .whisker::after { right: -1px; }
     details p { margin: .15rem 0 .6rem; }
     figcaption { margin-top: .75rem; font-size: .875rem; font-style: italic; text-align: center; }
   </style>
@@ -27,9 +33,14 @@
 <body>
   <main>
     <figure>
+      <div id="spread" role="radiogroup" aria-label="Run whiskers">
+        <label><input type="radio" id="sd" name="spread" checked> ±1 SD</label>
+        <label><input type="radio" id="min-max" name="spread"> Min–max</label>
+      </div>
       <div id="leaderboard" role="img" aria-label="HARD-51 resolve rates"></div>
       <div id="fallback">$rows</div>
-      <figcaption>Local bars show pooled scores. Whiskers span the lowest and highest run scores.<br>
+      <figcaption>Local bars show pooled scores. Whiskers show one sample standard deviation on either side
+        of the score or the observed run range.<br>
         <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard" target="_blank" rel="noopener">Scale leaderboard</a> snapshot from <time datetime="2026-12-07">7 December 2026</time>.
       </figcaption>
     </figure>
@@ -43,10 +54,9 @@
     const entries = JSON.parse(document.getElementById('entries').textContent);
     const published = [];
     const local = [];
-    for (const [model, score, setup, observed] of entries) {
-      if (observed) {
-        const [min, max] = observed;
-        local.push({model, score, setup, min, max});
+    for (const [model, score, setup, bounds] of entries) {
+      if (bounds) {
+        local.push({model, score, setup, bounds});
       } else {
         published.push({model, score, setup});
       }
@@ -55,7 +65,7 @@
 
     chart.setAttribute('aria-label', [
       'HARD-51 resolve rates.',
-      ...local.map(({model, score, min, max}) => `$${model} pooled $${score.toFixed(2)}%, with runs spanning $${min.toFixed(2)}–$${max.toFixed(2)}%.`),
+      ...local.map(({model, score, setup}) => `$${model} pooled $${score.toFixed(2)}%. $${setup}`),
     ].join(' '));
 
     const bars = (results, color) => ({
@@ -74,14 +84,16 @@
     });
 
     const chartColor = () => getComputedStyle(chart).color;
-    const localTrace = {
-      ...bars(local, '#0f766e'),
-      error_x: {
+    const spread = document.getElementById('spread');
+    function whiskers() {
+      const mode = document.getElementById('sd').checked ? 'sd' : 'range';
+      return {
         symmetric: false, color: chartColor(), thickness: 2, width: 6,
-        array: local.map(({score, max}) => max - score),
-        arrayminus: local.map(({score, min}) => score - min),
-      },
-    };
+        array: local.map(({score, bounds}) => bounds[mode] ? bounds[mode][1] - score : null),
+        arrayminus: local.map(({score, bounds}) => bounds[mode] ? score - bounds[mode][0] : null),
+      };
+    }
+    const localTrace = {...bars(local, '#0f766e'), error_x: whiskers()};
 
     const layout = {
       height: 24 * order.length,
@@ -114,6 +126,9 @@
       {responsive: true, displayModeBar: false}).then(() => {
         document.getElementById('fallback').hidden = true;
       });
+    spread.addEventListener('change', () => {
+      plotReady.then(() => Plotly.restyle(chart, {error_x: whiskers()}, [1]));
+    });
     document.addEventListener('chart-theme-change', () => {
       plotReady.then(() => {
         const color = chartColor();

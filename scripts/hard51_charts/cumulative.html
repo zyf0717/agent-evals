@@ -62,8 +62,6 @@
     .headline { justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 6px 0 8px; }
     .legend { gap: 9px 19px; font-weight: bold; font-size: 14px; flex-wrap: wrap; }
     .legend span::before { content: ""; width: 27px; height: 5px; margin-right: 7px; background: var(--mark); }
-    .legend .interval::before { height: 12px; box-sizing: border-box; color: var(--range);
-      border-inline: 2px solid; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
     p { margin: .5rem 0 1rem; color: var(--muted); }
     header > p { max-width: 85ch; }
     header > p, section > p { margin: 4px 0; font-size: 15px; }
@@ -89,7 +87,10 @@
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible, .ranking details[open] > summary { background: color-mix(in srgb, var(--ink) 5%, transparent); }
     header summary { display: flex; gap: .4rem; font-weight: 600; }
-    .selector { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; margin: .9rem 0; }
+    .selectors, .selector { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
+    .selectors { column-gap: 1.5rem; margin: .9rem 0; }
+    #spread::before { content: ""; width: 23px; height: 12px; color: var(--range); margin-right: .3rem;
+      border-inline: 2px solid; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
     .selector label { display: flex; align-items: center; gap: .4rem; padding: .4rem .75rem; border-radius: 5px;
       color: var(--muted); font-size: .9rem; font-weight: 600; cursor: pointer; }
     input { accent-color: var(--blue); margin: 0; }
@@ -115,11 +116,12 @@
     .track { grid-area: 1 / 2; position: relative; background: var(--track); border-radius: 2px; }
     .bar { display: block; height: 1.5rem; border-radius: 2px; background: #69717b; }
     .local .bar { background: var(--mark); }
-    .range { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--range); }
-    .range::before, .range::after { position: absolute; content: ""; width: 2px; height: 1rem;
+    .whisker { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--range); }
+    .whisker::before, .whisker::after { position: absolute; content: ""; width: 2px; height: 1rem;
       top: 50%; transform: translateY(-50%); background: inherit; }
-    .range::before { left: -1px; }
-    .range::after { right: -1px; }
+    .whisker::before { left: -1px; }
+    .whisker::after { right: -1px; }
+    section:has(#sd:checked) .whisker.range, section:has(#min-max:checked) .whisker.sd { display: none; }
     .repos { --label: 13rem; --column: 8.5rem; margin-top: 16px; max-height: 78vh; overflow: auto; }
     section:target .repos { max-height: none; }
     @media (min-width: 70rem) {
@@ -212,7 +214,7 @@
     <p class="kicker">Agent evaluations &nbsp; / &nbsp; mini-swe-agent &nbsp; / &nbsp; <time>$latest</time></p>
     <div class="headline">
       <h1>Cumulative results</h1>
-      <div class="legend"><span data-effort="xhigh">xhigh</span><span data-effort="high">high</span><span class="interval">Run range</span></div>
+      <div class="legend"><span data-effort="xhigh">xhigh</span><span data-effort="high">high</span></div>
     </div>
     <p>$counts</p>
     <table class="scores" aria-label="Results by model and reasoning effort">
@@ -249,11 +251,18 @@
     <script type="application/json" id="metadata-leaderboard">$leaderboard_metadata</script>
     <p class="kicker">Agent evaluations &nbsp; / &nbsp; mini-swe-agent &nbsp; / &nbsp; <time>$latest</time></p>
     <h2 id="leaderboard">Leaderboard</h2>
-    <div class="selector" role="radiogroup" aria-label="Benchmark">
-      <label><input type="radio" id="hard" name="benchmark" checked> HARD-51</label>
-      <label><input type="radio" id="mini" name="benchmark"> DeepSWE-mini</label>
+    <div class="selectors">
+      <div class="selector" id="benchmark" role="radiogroup" aria-label="Benchmark">
+        <label><input type="radio" id="hard" name="benchmark" checked> HARD-51</label>
+        <label><input type="radio" id="mini" name="benchmark"> DeepSWE-mini</label>
+      </div>
+      <div class="selector" id="spread" role="radiogroup" aria-label="Run whiskers">
+        <label><input type="radio" id="sd" name="spread" checked> ±1 SD</label>
+        <label><input type="radio" id="min-max" name="spread"> Min–max</label>
+      </div>
     </div>
-    <p>Thin lines span the lowest and highest run scores. Expand a local row for the checkpoint, engine, hardware and workers.</p>
+    <p>Whiskers show one sample standard deviation on either side of the score or the observed run range.
+      Expand a local row for run counts, checkpoint, engine, hardware and workers.</p>
     <div class="hard">
       <p>SWE-bench Pro v2 · 51 tasks · pooled pass rate</p>
       <label class="filters"><input type="checkbox" id="show-all"> Show all models</label>
@@ -315,7 +324,7 @@
     }
     document.querySelector('.repos').scrollTop = 0;
   }
-  document.querySelector('.selector').addEventListener('change', syncOutcomes);
+  document.getElementById('benchmark').addEventListener('change', syncOutcomes);
   window.addEventListener('hashchange', event => {
     if (location.hash === taskEmbed || new URL(event.oldURL).hash === taskEmbed) syncOutcomes();
   });

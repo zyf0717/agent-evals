@@ -10,6 +10,11 @@
   <style>
     body { margin: 0; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; }
     figure { margin: 0; }
+    #spread { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; font-weight: 600; }
+    #spread label { display: flex; gap: .35rem; align-items: center; cursor: pointer; min-height: 44px; }
+    #spread input { margin: 0; accent-color: #0f766e; }
+    #spread:has(#sd:checked) ~ #fallback .whisker.range,
+    #spread:has(#min-max:checked) ~ #fallback .whisker.sd { display: none; }
     summary { display: grid; grid-template-columns: minmax(8em, 30%) 1fr 4.3em; gap: .45em; align-items: center; padding: .16rem 0; cursor: pointer; }
     summary::-webkit-details-marker { display: none; }
     summary:hover, summary:focus-visible { text-decoration: underline; }
@@ -17,9 +22,10 @@
     .track { position: relative; height: 1.15rem; }
     .bar { display: block; height: 100%; background: #596579; border-radius: 2px; }
     .local .bar { background: #0f766e; }
-    .range { position: absolute; top: 50%; height: 2px; background: CanvasText; }
-    .range::before, .range::after { position: absolute; content: ""; height: .65rem; width: 2px; top: 50%; transform: translateY(-50%); background: CanvasText; }
-    .range::after { right: 0; }
+    .whisker { position: absolute; top: 50%; height: 2px; background: CanvasText; }
+    .whisker::before, .whisker::after { position: absolute; content: ""; height: .65rem; width: 2px; top: 50%; transform: translateY(-50%); background: CanvasText; }
+    .whisker::before { left: -1px; }
+    .whisker::after { right: -1px; }
     details p { margin: .15rem 0 .6rem; }
     figcaption { margin-top: .75rem; font-size: .875rem; font-style: italic; text-align: center; }
   </style>
@@ -27,6 +33,10 @@
 <body>
   <main>
     <figure>
+      <div id="spread" role="radiogroup" aria-label="Run whiskers">
+        <label><input type="radio" id="sd" name="spread" checked> ±1 SD</label>
+        <label><input type="radio" id="min-max" name="spread"> Min–max</label>
+      </div>
       <div id="leaderboard" role="img" aria-label="HARD-51 resolve rates"></div>
       <div id="fallback"><details class="published"><summary title="Claude Code · xhigh"><span>Claude Opus 5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 98.00000%"></span></span><strong>98.00%</strong></summary><p>Claude Code · xhigh</p></details>
 <details class="published"><summary title="Claude Code · high"><span>Claude Fable 5.1</span><span class="track" aria-hidden="true"><span class="bar" style="width: 92.20000%"></span></span><strong>92.20%</strong></summary><p>Claude Code · high</p></details>
@@ -37,17 +47,18 @@
 <details class="published"><summary title="mini-swe-agent · max"><span>Kimi K3</span><span class="track" aria-hidden="true"><span class="bar" style="width: 88.20000%"></span></span><strong>88.20%</strong></summary><p>mini-swe-agent · max</p></details>
 <details class="published"><summary title="Codex · xhigh"><span>GPT-5.6 Terra</span><span class="track" aria-hidden="true"><span class="bar" style="width: 86.30000%"></span></span><strong>86.30%</strong></summary><p>Codex · xhigh</p></details>
 <details class="published"><summary title="mini-swe-agent · xhigh"><span>Inkling 2 Small</span><span class="track" aria-hidden="true"><span class="bar" style="width: 86.27000%"></span></span><strong>86.27%</strong></summary><p>mini-swe-agent · xhigh</p></details>
-<details class="local"><summary title="mini-swe-agent · xhigh · 130/153 trials passed. Run scores 44/51, 42/51, 44/51. Observed range 82.35–86.27%."><span>Halogen Flash Next (xhigh)</span><span class="track" aria-hidden="true"><span class="bar" style="width: 84.96732%"></span><span class="range" style="left: 82.35294%; width: 3.92157%"></span></span><strong>84.97%</strong></summary><p>mini-swe-agent · xhigh · 130/153 trials passed. Run scores 44/51, 42/51, 44/51. Observed range 82.35–86.27%.</p></details>
+<details class="local"><summary title="mini-swe-agent · xhigh · 130/153 trials passed. Run counts 44/51, 42/51, 44/51. Run SD 2.26 pp. Observed range 82.35–86.27%."><span>Halogen Flash Next (xhigh)</span><span class="track" aria-hidden="true"><span class="bar" style="width: 84.96732%"></span><span class="whisker sd" style="left: 82.70320%; width: 4.52824%"></span><span class="whisker range" style="left: 82.35294%; width: 3.92157%"></span></span><strong>84.97%</strong></summary><p>mini-swe-agent · xhigh · 130/153 trials passed. Run counts 44/51, 42/51, 44/51. Run SD 2.26 pp. Observed range 82.35–86.27%.</p></details>
 <details class="published"><summary title="mini-swe-agent · xhigh"><span>MiniMax M3.1 Flash</span><span class="track" aria-hidden="true"><span class="bar" style="width: 84.31000%"></span></span><strong>84.31%</strong></summary><p>mini-swe-agent · xhigh</p></details>
 <details class="published"><summary title="mini-swe-agent · max"><span>GLM 5.3</span><span class="track" aria-hidden="true"><span class="bar" style="width: 84.30000%"></span></span><strong>84.30%</strong></summary><p>mini-swe-agent · max</p></details>
-<details class="local"><summary title="mini-swe-agent · xhigh · 171/204 trials passed. Run scores 42/51, 45/51, 42/51, 42/51. Observed range 82.35–88.24%."><span>Qwen4-35B-A3B (xhigh)</span><span class="track" aria-hidden="true"><span class="bar" style="width: 83.82353%"></span><span class="range" style="left: 82.35294%; width: 5.88235%"></span></span><strong>83.82%</strong></summary><p>mini-swe-agent · xhigh · 171/204 trials passed. Run scores 42/51, 45/51, 42/51, 42/51. Observed range 82.35–88.24%.</p></details>
+<details class="local"><summary title="mini-swe-agent · xhigh · 171/204 trials passed. Run counts 42/51, 45/51, 42/51, 42/51. Run SD 2.94 pp. Observed range 82.35–88.24%."><span>Qwen4-35B-A3B (xhigh)</span><span class="track" aria-hidden="true"><span class="bar" style="width: 83.82353%"></span><span class="whisker sd" style="left: 80.88235%; width: 5.88235%"></span><span class="whisker range" style="left: 82.35294%; width: 5.88235%"></span></span><strong>83.82%</strong></summary><p>mini-swe-agent · xhigh · 171/204 trials passed. Run counts 42/51, 45/51, 42/51, 42/51. Run SD 2.94 pp. Observed range 82.35–88.24%.</p></details>
 <details class="published"><summary title="Codex · xhigh"><span>GPT-5.6 Sol</span><span class="track" aria-hidden="true"><span class="bar" style="width: 82.40000%"></span></span><strong>82.40%</strong></summary><p>Codex · xhigh</p></details>
 <details class="published"><summary title="mini-swe-agent · xhigh"><span>Muse Spark Open</span><span class="track" aria-hidden="true"><span class="bar" style="width: 82.35000%"></span></span><strong>82.35%</strong></summary><p>mini-swe-agent · xhigh</p></details>
 <details class="published"><summary title="mini-swe-agent · xhigh"><span>Claude Sonnet 5.5</span><span class="track" aria-hidden="true"><span class="bar" style="width: 70.59000%"></span></span><strong>70.59%</strong></summary><p>mini-swe-agent · xhigh</p></details>
-<details class="local"><summary title="mini-swe-agent · high · 175/255 trials passed. Run scores 41/51, 32/51, 33/51, 33/51, 36/51. Observed range 62.75–80.39%."><span>Qwen4-35B-A3B (high)</span><span class="track" aria-hidden="true"><span class="bar" style="width: 68.62745%"></span><span class="range" style="left: 62.74510%; width: 17.64706%"></span></span><strong>68.63%</strong></summary><p>mini-swe-agent · high · 175/255 trials passed. Run scores 41/51, 32/51, 33/51, 33/51, 36/51. Observed range 62.75–80.39%.</p></details>
+<details class="local"><summary title="mini-swe-agent · high · 175/255 trials passed. Run counts 41/51, 32/51, 33/51, 33/51, 36/51. Run SD 7.20 pp. Observed range 62.75–80.39%."><span>Qwen4-35B-A3B (high)</span><span class="track" aria-hidden="true"><span class="bar" style="width: 68.62745%"></span><span class="whisker sd" style="left: 61.42307%; width: 14.40876%"></span><span class="whisker range" style="left: 62.74510%; width: 17.64706%"></span></span><strong>68.63%</strong></summary><p>mini-swe-agent · high · 175/255 trials passed. Run counts 41/51, 32/51, 33/51, 33/51, 36/51. Run SD 7.20 pp. Observed range 62.75–80.39%.</p></details>
 <details class="published"><summary title="mini-swe-agent · high"><span>Gemini 3.8 Flash</span><span class="track" aria-hidden="true"><span class="bar" style="width: 58.80000%"></span></span><strong>58.80%</strong></summary><p>mini-swe-agent · high</p></details>
 <details class="published"><summary title="mini-swe-agent · xhigh"><span>Inkling</span><span class="track" aria-hidden="true"><span class="bar" style="width: 56.90000%"></span></span><strong>56.90%</strong></summary><p>mini-swe-agent · xhigh</p></details></div>
-      <figcaption>Local bars show pooled scores. Whiskers span the lowest and highest run scores.<br>
+      <figcaption>Local bars show pooled scores. Whiskers show one sample standard deviation on either side
+        of the score or the observed run range.<br>
         <a href="https://labs.scale.com/leaderboard/swe_bench_pro_public_v2?tab=hard" target="_blank" rel="noopener">Scale leaderboard</a> snapshot from <time datetime="2026-12-07">7 December 2026</time>.
       </figcaption>
     </figure>
@@ -152,29 +163,47 @@
   [
     "Halogen Flash Next (xhigh)",
     84.9673202614379,
-    "mini-swe-agent \u00b7 xhigh \u00b7 130/153 trials passed. Run scores 44/51, 42/51, 44/51. Observed range 82.35\u201386.27%.",
-    [
-      82.3529411764706,
-      86.27450980392157
-    ]
+    "mini-swe-agent \u00b7 xhigh \u00b7 130/153 trials passed. Run counts 44/51, 42/51, 44/51. Run SD 2.26 pp. Observed range 82.35\u201386.27%.",
+    {
+      "sd": [
+        82.7032015587335,
+        87.23143896414231
+      ],
+      "range": [
+        82.3529411764706,
+        86.27450980392157
+      ]
+    }
   ],
   [
     "Qwen4-35B-A3B (high)",
     68.62745098039215,
-    "mini-swe-agent \u00b7 high \u00b7 175/255 trials passed. Run scores 41/51, 32/51, 33/51, 33/51, 36/51. Observed range 62.75\u201380.39%.",
-    [
-      62.745098039215684,
-      80.3921568627451
-    ]
+    "mini-swe-agent \u00b7 high \u00b7 175/255 trials passed. Run counts 41/51, 32/51, 33/51, 33/51, 36/51. Run SD 7.20 pp. Observed range 62.75\u201380.39%.",
+    {
+      "sd": [
+        61.42306938397104,
+        75.83183257681327
+      ],
+      "range": [
+        62.745098039215684,
+        80.3921568627451
+      ]
+    }
   ],
   [
     "Qwen4-35B-A3B (xhigh)",
     83.82352941176471,
-    "mini-swe-agent \u00b7 xhigh \u00b7 171/204 trials passed. Run scores 42/51, 45/51, 42/51, 42/51. Observed range 82.35\u201388.24%.",
-    [
-      82.3529411764706,
-      88.23529411764706
-    ]
+    "mini-swe-agent \u00b7 xhigh \u00b7 171/204 trials passed. Run counts 42/51, 45/51, 42/51, 42/51. Run SD 2.94 pp. Observed range 82.35\u201388.24%.",
+    {
+      "sd": [
+        80.88235294117648,
+        86.76470588235294
+      ],
+      "range": [
+        82.3529411764706,
+        88.23529411764706
+      ]
+    }
   ]
 ]</script>
 <script>
@@ -185,10 +214,9 @@
     const entries = JSON.parse(document.getElementById('entries').textContent);
     const published = [];
     const local = [];
-    for (const [model, score, setup, observed] of entries) {
-      if (observed) {
-        const [min, max] = observed;
-        local.push({model, score, setup, min, max});
+    for (const [model, score, setup, bounds] of entries) {
+      if (bounds) {
+        local.push({model, score, setup, bounds});
       } else {
         published.push({model, score, setup});
       }
@@ -197,7 +225,7 @@
 
     chart.setAttribute('aria-label', [
       'HARD-51 resolve rates.',
-      ...local.map(({model, score, min, max}) => `${model} pooled ${score.toFixed(2)}%, with runs spanning ${min.toFixed(2)}–${max.toFixed(2)}%.`),
+      ...local.map(({model, score, setup}) => `${model} pooled ${score.toFixed(2)}%. ${setup}`),
     ].join(' '));
 
     const bars = (results, color) => ({
@@ -216,14 +244,16 @@
     });
 
     const chartColor = () => getComputedStyle(chart).color;
-    const localTrace = {
-      ...bars(local, '#0f766e'),
-      error_x: {
+    const spread = document.getElementById('spread');
+    function whiskers() {
+      const mode = document.getElementById('sd').checked ? 'sd' : 'range';
+      return {
         symmetric: false, color: chartColor(), thickness: 2, width: 6,
-        array: local.map(({score, max}) => max - score),
-        arrayminus: local.map(({score, min}) => score - min),
-      },
-    };
+        array: local.map(({score, bounds}) => bounds[mode] ? bounds[mode][1] - score : null),
+        arrayminus: local.map(({score, bounds}) => bounds[mode] ? score - bounds[mode][0] : null),
+      };
+    }
+    const localTrace = {...bars(local, '#0f766e'), error_x: whiskers()};
 
     const layout = {
       height: 24 * order.length,
@@ -256,6 +286,9 @@
       {responsive: true, displayModeBar: false}).then(() => {
         document.getElementById('fallback').hidden = true;
       });
+    spread.addEventListener('change', () => {
+      plotReady.then(() => Plotly.restyle(chart, {error_x: whiskers()}, [1]));
+    });
     document.addEventListener('chart-theme-change', () => {
       plotReady.then(() => {
         const color = chartColor();

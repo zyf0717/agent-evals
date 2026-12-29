@@ -164,8 +164,15 @@ pass for that task and effort. Repository charts follow the pinned task list
 in manifest order. The CSV retains the original `qwen4` column for the
 6 December xhigh run alongside the pooled columns.
 
-Leaderboard whiskers span observed run rates. The comparison models come
-from the articles' [7 December 2026 Scale snapshot](../scripts/hard51_charts/scale-hard-2026-12-07.csv).
+The article and cumulative leaderboards default to **±1 SD**. Whiskers
+extend one sample standard deviation of the individual run scores on
+either side of the aggregate score, limited to 0–100%. Each run contributes
+equally to the SD. **Min–max** shows the lowest and highest run scores.
+Both modes require at least two local runs and describe run variability.
+Neither is a confidence interval.
+
+The articles use the [7 December 2026 Scale snapshot](../scripts/hard51_charts/scale-hard-2026-12-07.csv)
+for comparison models.
 The publication workflow regenerates the files and checks them against the committed snapshots.
 
 ### Cumulative results
@@ -183,8 +190,9 @@ studies for each benchmark. HARD-51 pools scored trials. DeepSWE-mini
 averages task rates across the complete runs. The leaderboard selector
 opens the matching section in Task outcomes and collapses the other.
 You can still toggle either section to compare both benchmarks.
-Thin lines span individual run scores. The task matrix shares column headings
-across both sections.
+The whisker selection applies to both benchmarks. Run variability can
+include differences across checkpoints, engines and settings in a group.
+The task matrix shares column headings across both sections.
 Q4 includes mixed-precision checkpoints such as
 [Halogen v2](https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next#precision)
 at 4.16 bits per weight on average. Add new precision labels to `QUANT_GROUPS`

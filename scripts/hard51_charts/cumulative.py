@@ -11,7 +11,7 @@ from itertools import groupby
 from operator import itemgetter
 
 from common import BENCHMARK, OUT, ROOT, scored_rows, write_chart
-from leaderboard import SCALE_SNAPSHOT, chart_row, scale_entries
+from leaderboard import SCALE_SNAPSHOT, chart_row, local_entry, scale_entries
 from repositories import manifest
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -231,17 +231,10 @@ def leaderboard_rows(runs, groups, *, mini=False):
         pooled = sorted((r for key in keys for r in runs.get(key, [])), key=itemgetter("date"))
         if not pooled:
             continue
-        passed, scored = sum(r["passed"] for r in pooled), sum(r["scored"] for r in pooled)
-        detail = f"mini-swe-agent · {effort} · {passed}/{scored} trials passed."
-        observed = None
-        if len(pooled) > 1:
-            rates = [100 * rate([r]) for r in pooled]
-            observed = min(rates), max(rates)
-            scores = ", ".join(f"{r['passed']}/{r['scored']}" for r in pooled)
-            detail += f" Run counts {scores}. Observed range {min(rates):.2f}–{max(rates):.2f}%."
         score = 100 * rate(pooled)
-        row = chart_row(f"{model} · {label} ({effort})", score, detail, observed,
-                        breakdown_html=breakdown(model, pooled), effort=effort)
+        counts = [(r["passed"], r["scored"]) for r in pooled]
+        entry = local_entry(f"{model} · {label}", effort, counts, [100 * rate([r]) for r in pooled], score=score)
+        row = chart_row(*entry, breakdown_html=breakdown(model, pooled), effort=effort)
         entries.append((score, row))
     return "\n".join(html for _, html in sorted(entries, key=itemgetter(0), reverse=True))
 
@@ -422,7 +415,8 @@ def main():
                       "Counts depend on the model tokenizer.")
     leaderboard_metadata = embed_metadata(
         "leaderboard", metadata, order="score_percent_descending", default_scope="local",
-        run_range={"bounds": "observed_minimum_and_maximum_local_run_scores", "confidence_interval": False},
+        whiskers={"default": "sd", "sd": "Aggregate score ± one sample SD of run scores, clipped to 0–100%.",
+                  "range": "Minimum and maximum run scores.", "minimum_runs": 2, "confidence_interval": False},
         external_comparisons="Separate observations. Agents, budgets and task revisions can differ.",
         external_sources={"HARD-51": f"{RAW}/{SCALE_SNAPSHOT.relative_to(ROOT)}",
                           MINI: f"{RAW}/{MINI_SNAPSHOT.relative_to(ROOT)}"})

@@ -46,6 +46,9 @@ class CumulativeTests(unittest.TestCase):
                 data = json.loads(block.partition(script)[2])
                 self.assertEqual(data["section"], section)
                 self.assertFalse(data["cross_benchmark_aggregation"])
+                if section == "leaderboard":
+                    self.assertEqual(data["whiskers"]["default"], "sd")
+                    self.assertFalse(data["whiskers"]["confidence_interval"])
                 self.assertEqual(set(data["benchmarks"]), {"HARD-51", "DeepSWE-mini"})
                 for name, benchmark in data["benchmarks"].items():
                     mini = name == "DeepSWE-mini"
@@ -145,6 +148,7 @@ class CumulativeTests(unittest.TestCase):
         self.assertIn("16 × C4, 1 × C1", ranking)
         self.assertNotIn("Absent", ranking)
         self.assertEqual(ranking.count('class="local"'), 1)
+        self.assertNotIn('class="whisker ', ranking)
         self.assertEqual(ranking.count('class="published"'), 92)
         self.assertEqual(ranking.count('data-agent="mini-swe-agent"'), 78)
         example, = [row for row in ranking.splitlines() if 'claude-opus-5 (low)' in row]
@@ -162,6 +166,9 @@ class CumulativeTests(unittest.TestCase):
         row, = [line for line in ranking.splitlines() if 'class="local"' in line]
         self.assertIn("Mistral 5 Nano · Q4 (xhigh)", row)
         self.assertIn("<strong>68.75%</strong>", row)
+        self.assertIn("Run SD 8.84 pp", row)
+        self.assertIn('class="whisker sd" style="left: 59.91117%; width: 17.67767%"', row)
+        self.assertIn('class="whisker range" style="left: 62.50000%; width: 12.50000%"', row)
         self.assertIn("<td>MXFP4 + MXFP8</td><td>Basalt</td>", row)
         self.assertIn("<td>UD-Q4_K_XL</td><td>Gufo</td>", row)
 
@@ -186,6 +193,15 @@ class CumulativeTests(unittest.TestCase):
             results = [(r["quantization"], r["passed"], r["scored"])
                        for r in csv.DictReader(stream) if r["task_id"] == self.task]
         self.assertEqual(results, [("HT4", "1", "1"), ("NVFP4", "2", "3")])
+
+    def test_whiskers_clip_to_score_scale_without_changing_sample_sd(self):
+        for passes, expected in ((1, (0, 75)), (3, (25, 100))):
+            counts = [(int(i < passes), 1) for i in range(4)]
+            rates = [100 * p for p, _ in counts]
+            _, score, detail, bounds = cumulative.local_entry("Model", "high", counts, rates)
+            self.assertEqual(score, 25 * passes)
+            self.assertEqual(bounds, {"sd": expected, "range": (0, 100)})
+            self.assertIn("Run SD 50.00 pp", detail)
 
     def test_score_row_formats_rates_and_distinguishes_missing_trials(self):
         counts = {"a": (0, 3), "b": (1, 8), "c": (2, 3), "d": (3, 3), "e": (0, 0)}
