@@ -272,8 +272,8 @@
 <tbody data-effort="xhigh"><tr><th scope="rowgroup" rowspan="0"></th><th class="effort" rowspan="0" data-model="Qwen4-35B-A3B"><span>xhigh</span></th><th scope="row"><details><summary>Q4</summary></details></th><td data-benchmark="HARD-51" class="rate" style="--rate:82.35%"><strong>82.35%</strong><small>210/255 · 5 runs · 63,886 tokens</small></td><td data-benchmark="DeepSWE-mini" class="rate" style="--rate:63.54%"><strong>63.54%</strong><small>61/96 · 6 runs · 119,274 tokens</small></td></tr><tr><th scope="row">NVFP4 + INT8</th><td data-benchmark="HARD-51" class="rate" style="--rate:76.47%"><strong>76.47%</strong><small>39/51 · 1 run · 67,276 tokens</small></td><td data-benchmark="DeepSWE-mini" class="rate" style="--rate:63.54%"><strong>63.54%</strong><small>61/96 · 6 runs · 119,274 tokens</small></td></tr><tr><th scope="row">UD-IQ4_XS</th><td data-benchmark="HARD-51" class="rate" style="--rate:83.82%"><strong>83.82%</strong><small>171/204 · 4 runs · 63,038 tokens</small></td><td data-benchmark="DeepSWE-mini">—</td></tr></tbody>
 <tbody data-effort="xhigh"><tr><th scope="rowgroup" rowspan="0">Qwen3.8-Flash-Next</th><th class="effort" rowspan="0" data-model="Qwen3.8-Flash-Next"><span>xhigh</span></th><th scope="row"><details><summary>Q4</summary>4-bit + 6-bit (v2)</details></th><td data-benchmark="HARD-51" class="rate" style="--rate:83.14%"><strong>83.14%</strong><small>212/255 · 5 runs · 63,332 tokens</small></td><td data-benchmark="DeepSWE-mini">—</td></tr></tbody>
     </table>
-    <p>Q4 groups checkpoints that use 4-bit precision for most weights. Expand Q4 to see the formats used.</p>
-    <p>Each cell shows the score, passes / scored trials, run count and average output tokens per scored trial.</p>
+    <p><em>Q4 groups checkpoints that use 4-bit precision for most weights. Expand Q4 to see the formats used.</em></p>
+    <p><em>Each cell shows the score, passes / scored trials, run count and average output tokens per scored trial.</em></p>
     <details>
       <summary>Methodology and model settings</summary>
       <p>SWE-bench Pro v2 HARD-51 weights each scored trial equally. DeepSWE-mini averages the 16 per-task
