@@ -107,8 +107,7 @@
     .ranking strong { text-align: right; font-size: .875rem; }
     .local { font-weight: 650; }
     details p { margin: .25rem 0 .75rem; font-size: .9rem; font-weight: normal; }
-    .breakdown, .repos { overflow-x: auto; }
-    .breakdown { margin: 0 0 1rem; }
+    .breakdown { overflow-x: auto; margin: 0 0 1rem; }
     table { width: 100%; border-collapse: collapse; font-size: .875rem; font-weight: 400; }
     th, td { padding: .45rem .65rem; text-align: right; border-bottom: 1px solid var(--line); }
     .breakdown th { color: var(--muted); white-space: nowrap; }
@@ -122,10 +121,11 @@
     .whisker::before { left: -1px; }
     .whisker::after { right: -1px; }
     section:has(#sd:checked) .whisker.range, section:has(#min-max:checked) .whisker.sd { display: none; }
-    .repos { --label: 13rem; --column: 8.5rem; margin-top: 16px; max-height: 78vh; overflow: auto; }
-    section:target .repos { max-height: none; }
-    @media (min-width: 70rem) {
-      .repos { overflow: visible; max-height: none; }
+    .repos { --label: 13rem; margin-top: 16px; }
+    @media (width < 70rem) {
+      .repos { --column: 8.5rem; max-height: 78vh; overflow: auto; }
+      section:target .repos { max-height: none; }
+      .repos > * { min-width: calc(var(--label) + $count * var(--column)); }
     }
     .axis { display: block; position: sticky; top: 0; z-index: 2; background: var(--paper);
       border-bottom: 1px solid var(--line); font-size: .9rem; font-weight: 600; }
@@ -134,7 +134,6 @@
     .repos .suite > summary:hover { color: var(--blue); }
     .repos summary, .repos div:where(:not(.axis)) { display: grid; grid-template-columns: var(--label) repeat($count, 1fr);
       align-items: center; gap: .35rem; padding: .4rem 0; text-align: center; }
-    .repos > * { min-width: calc(var(--label) + $count * var(--column)); }
     .repos span:first-child {
       align-self: stretch; align-content: center; text-align: left; overflow-wrap: anywhere;
       position: sticky; left: 0; z-index: 1;
@@ -148,8 +147,9 @@
       border-radius: 4px; padding-block: .15rem; }
     .repos .models { font-size: .95rem; align-items: stretch; }
     .repos b { display: inline-block; position: sticky; left: var(--label); right: 0; }
-    .models span { align-content: center; }
-    .models span + span { border-bottom: 2px solid var(--line); padding-bottom: .3rem; }
+    .models span { align-content: center; border-bottom: 2px solid var(--line); padding-bottom: .3rem; }
+    .models span:first-child { border-color: transparent; }
+    .models b { text-wrap: balance; }
     .repos .levels { padding: .1rem 0; }
     .repos summary { font-weight: 600; }
     .repos details div { font-size: .9em; }
