@@ -119,6 +119,26 @@ class CumulativeTests(unittest.TestCase):
         self.assertIn("1/3 · 3 runs · 200 tokens", html)
         self.assertIn("1/1 · 1 run · — tokens", html)
 
+    def test_qwen4_summary_pools_ud_packs_and_keeps_engine_breakdown(self):
+        model = "Qwen4-35B-A3B"
+        runs, scores = {}, {}
+        for quant, engine, results in (("UD-Q4_K_XL", "Gufo", [(True, 100), (True, 200)]),
+                                       ("UD-Q4_K_XL (Basalt)", "Basalt", [(False, 300)]),
+                                       ("NVFP4", "Basalt", [(False, 400)])):
+            key = model, quant, "high"
+            scores[key] = {"task": results}
+            runs[key] = [dict(quantization=quant, engine=engine, hardware="test", concurrency=2,
+                              passed=int(passed), scored=1) for passed, _ in results]
+        html, readme = cumulative.summary_tables(cumulative.display_groups(scores), {"HARD-51": (runs, scores)})
+        for table in (html, readme):
+            self.assertEqual(table.count("UD-Q4_K_XL"), 1)
+            self.assertIn("NVFP4 + INT8", table)
+        self.assertIn("2/3 · 3 runs · 200 tokens", html)
+        self.assertIn("UD-Q4_K_XL · HARD-51 66.67% (3 runs · 2/3)", readme)
+        detail = cumulative.breakdown(model, [run for group in runs.values() for run in group])
+        self.assertIn("UD-Q4_K_XL (GGUF)</td><td>Gufo", detail)
+        self.assertIn("UD-Q4_K_XL (Basalt)</td><td>Basalt", detail)
+
     def test_mini_excludes_incomplete_runs_before_pooling(self):
         self.meta["task_set"] = "DeepSWE-mini"
         self.meta["runs"] = [dict(self.run, id=name) for name in ("a", "b", "c")]

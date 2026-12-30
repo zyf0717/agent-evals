@@ -54,6 +54,13 @@ QUANT_LABELS = {
     ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint"): "4-bit + 6-bit (v2)",
 }
 
+# The Basalt pack comes from the same Qwen4 GGUF shards. Keep the artifact
+# labels separate in the engine breakdown and CSV exports.
+SUMMARY_QUANT_LABELS = {
+    ("Qwen4-35B-A3B", "UD-Q4_K_XL"): "UD-Q4_K_XL",
+    ("Qwen4-35B-A3B", "UD-Q4_K_XL (Basalt)"): "UD-Q4_K_XL",
+}
+
 # These historical pools already combine direct and replay grades from the pinned verifier.
 MIXED_GRADING = {
     ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint", "xhigh"),
@@ -309,17 +316,21 @@ def summary_tables(groups, benchmarks):
     previous_model = None
     for (model, label, effort), keys in groups.items():
         cells, rates = summary_cells(keys, benchmarks)
+        variants = defaultdict(list)
+        for key in keys:
+            quant = key[1]
+            name = SUMMARY_QUANT_LABELS.get((model, quant), quant_label(model, quant))
+            variants[escape(name)].append(key)
         details = []
         toggle = f'<details><summary>{escape(label)}</summary>'
-        if len(keys) == 1:
-            quant = escape(quant_label(model, keys[0][1]))
+        if len(variants) == 1:
+            quant, = variants
             cell = quant if label == quant else toggle + quant + "</details>"
             markdown = cell
         else:
             lines = []
-            for key in keys:
-                quant = escape(quant_label(model, key[1]))
-                variant, values = summary_cells([key], benchmarks)
+            for quant, variant_keys in variants.items():
+                variant, values = summary_cells(variant_keys, benchmarks)
                 lines.append(quant + " · " + " · ".join(
                     f"{name} {value}" for name, value in zip(benchmarks, values) if value != "—"))
                 details.append(f'<tr><th scope="row">{quant}</th>{variant}</tr>')
