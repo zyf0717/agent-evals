@@ -1,0 +1,54 @@
+{
+  "article": "https://github.com/KurrynDev13/Basalt-Ada/tree/d432326f471c7096f05cc8f2974f124593088c3c",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-30-qwen4-basalt-ada-high-r3",
+  "model": {
+    "artifact": "https://huggingface.co/Biomanticus/Qwen4-35B-A3B-UD-Q4_K_XL-UD3.5-Basalt/blob/79f200e43e302d156c67ce2402ae97c59be20491/Qwen4-35B-A3B-UD-Q4_K_XL-UD3.5.basalt",
+    "context_tokens": 262144,
+    "hardware": "Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "UD-Q4_K_XL (Basalt)"
+  },
+  "notes": [
+    "Two workers on GTi13 shared one Basalt-Ada slot (build `d432326f47`) with 20,480 resident INT8 KV tokens and a 12-worker CPU expert pool. The Unsloth Dynamic 3.5 UD-Q4_K_XL pack matched SHA-256 `e697ee1f07b8cf004a8dd3c3099bc4509eab9ff1358fed449534351a8c5a880e`.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. All agents finished within three hours of the six-hour budget. The verifier budget was 30 minutes. Run dates use the first dispatch in UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "We checked 16 saved verifier rewards against Harbor and reconciled test counts with the CTRF reports."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "12 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-30-high-c2-r3",
+      "concurrency": 2,
+      "date": "2026-12-30",
+      "engine": "Basalt-Ada 0.11.0-ada.1",
+      "group": "high",
+      "harness_sha": "a9fb599d6b6668313a6afbc40042b8551a3c9d64",
+      "id": "2026-12-30-high-c2-r3",
+      "notes": [
+        "The trial CSV and engine counter both report 1,055,583 output tokens."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Qwen4-35B-A3B at high effort on Basalt-Ada (30 December 2026, run 3)"
+}

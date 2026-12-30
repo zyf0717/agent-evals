@@ -35,7 +35,9 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt-Ada (28 December 2026, run 3)](studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/)
 - UD-Q4_K_XL · [Qwen4-35B-A3B at xhigh effort on Gufo (29–30 December 2026)](studies/2026-12-29-qwen4-gufo-xhigh/)
 - UD-Q4_K_XL (Basalt) · [Qwen4-35B-A3B at high effort on Basalt-Ada (30 December 2026)](studies/2026-12-30-qwen4-basalt-ada-high/)
+- UD-Q4_K_XL (Basalt) · [Qwen4-35B-A3B at high effort on Basalt-Ada (30 December 2026, run 3)](studies/2026-12-30-qwen4-basalt-ada-high-r3/)
 - UD-Q4_K_XL (Basalt) · [Qwen4-35B-A3B at xhigh effort on Basalt (30 December 2026)](studies/2026-12-30-qwen4-basalt-xhigh/)
+- UD-Q4_K_XL (Basalt) · [Qwen4-35B-A3B at xhigh effort on Basalt (30 December 2026, run 2)](studies/2026-12-30-qwen4-basalt-xhigh-r2/)
 - UD-Q4_K_XL · [Qwen4-35B-A3B at high effort on Gufo (30 December 2026)](studies/2026-12-30-qwen4-gufo-high/)
 
 ## Cohort results
@@ -72,7 +74,9 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-29-qwen4-gufo-xhigh](studies/2026-12-29-qwen4-gufo-xhigh/) | 2026-12-29-xhigh-c4-r3 | 11/16 | 0 | 0 | 68.75% |
 | [2026-12-30-qwen4-basalt-ada-high](studies/2026-12-30-qwen4-basalt-ada-high/) | 2026-12-30-high-c2-r1 | 11/16 | 0 | 0 | 68.75% |
 | [2026-12-30-qwen4-basalt-ada-high](studies/2026-12-30-qwen4-basalt-ada-high/) | 2026-12-30-high-c2-r2 | 11/16 | 0 | 0 | 68.75% |
+| [2026-12-30-qwen4-basalt-ada-high-r3](studies/2026-12-30-qwen4-basalt-ada-high-r3/) | 2026-12-30-high-c2-r3 | 9/16 | 0 | 0 | 56.25% |
 | [2026-12-30-qwen4-basalt-xhigh](studies/2026-12-30-qwen4-basalt-xhigh/) | 2026-12-30-xhigh-c2-r1 | 9/16 | 0 | 0 | 56.25% |
+| [2026-12-30-qwen4-basalt-xhigh-r2](studies/2026-12-30-qwen4-basalt-xhigh-r2/) | 2026-12-30-xhigh-c2-r2 | 12/16 | 0 | 0 | 75.00% |
 | [2026-12-30-qwen4-gufo-high](studies/2026-12-30-qwen4-gufo-high/) | 2026-12-30-high-c4-r1 | 9/16 | 0 | 0 | 56.25% |
 | [2026-12-30-qwen4-gufo-high](studies/2026-12-30-qwen4-gufo-high/) | 2026-12-30-high-c4-r2 | 6/16 | 0 | 0 | 37.50% |
 | [2026-12-30-qwen4-gufo-high](studies/2026-12-30-qwen4-gufo-high/) | 2026-12-30-high-c4-r3 | 12/16 | 0 | 0 | 75.00% |
