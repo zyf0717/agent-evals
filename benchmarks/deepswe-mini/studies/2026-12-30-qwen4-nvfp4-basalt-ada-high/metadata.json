@@ -1,0 +1,83 @@
+{
+  "article": "https://github.com/KurrynDev13/Basalt-Ada/tree/d432326f471c7096f05cc8f2974f124593088c3c",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-30-qwen4-nvfp4-basalt-ada-high",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/blob/e986e975935d96b01f491dd9f9bf4ca9dce112d5/Qwen4-35B-A3B-NVFP4.basalt",
+    "context_tokens": 262144,
+    "hardware": "Intel Core i9-13900HK, GeForce RTX 4070 Ti (12 GB), 64 GB DDR5",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "NVFP4"
+  },
+  "notes": [
+    "Two workers shared one Basalt-Ada slot on GTi13 (build `d432326f47`) with a 262,144-token context and 20,480 resident INT8 KV tokens. The run records SHA-256 `09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0` for the NVFP4 pack.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. All agents finished within three hours of the six-hour budget. The verifier budget was 30 minutes. Run dates use the first dispatch in UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "We checked 32 saved verifier rewards against Harbor and reconciled test counts with the CTRF reports."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "12 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-30-high-c2-r1",
+      "concurrency": 2,
+      "date": "2026-12-30",
+      "engine": "Basalt-Ada 0.11.0-ada.1",
+      "group": "high",
+      "harness_sha": "7d81943f031c83125509066c84bd190279aff04b",
+      "id": "2026-12-30-high-c2-r1",
+      "notes": [
+        "The trial CSV counts 892,480 output tokens. Adding 2,928 tokens from one context summary brings the total to 895,408, matching the engine counter."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "12 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-30-high-c2-r2",
+      "concurrency": 2,
+      "date": "2026-12-30",
+      "engine": "Basalt-Ada 0.11.0-ada.1",
+      "group": "high",
+      "harness_sha": "7d81943f031c83125509066c84bd190279aff04b",
+      "id": "2026-12-30-high-c2-r2",
+      "notes": [
+        "On Prometheus transactional reload, the agent tried to stop test processes with a filter that also matched its own command line. It exited with status 137 before committing. The verifier graded the empty committed patch zero, with 0/15 new tests and 82/82 regression tests passing. We retained that grade after review and left the raw scorecard unchanged.",
+        "The trial CSV counts 998,979 output tokens. The engine recorded 1,002,134, including 3,083 tokens from one context summary and a 72-token response just before the Prometheus agent exited. The saved trajectory ends before that response. We matched the other 1,358 responses to the engine log by prompt, cache and output counts."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Qwen4-35B-A3B NVFP4 at high effort on Basalt-Ada (30 December 2026)"
+}
