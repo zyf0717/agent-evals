@@ -17,7 +17,7 @@ benchmark score, run count and passes / scored trials.
 | **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 82.35% (3 runs · 126/153) · DeepSWE-mini 72.92% (3 runs · 35/48)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)</details> | 81.05% (6 runs · 248/306) | 72.92% (3 runs · 35/48) |
 |  | xhigh | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 86.93% (3 runs · 133/153) · DeepSWE-mini 68.75% (3 runs · 33/48)<br>UD-Q4_K_XL · DeepSWE-mini 75.00% (3 runs · 36/48)</details> | 86.93% (3 runs · 133/153) | 71.88% (6 runs · 69/96) |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 + INT8 · HARD-51 73.86% (3 runs · 113/153) · DeepSWE-mini 52.08% (3 runs · 25/48)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)</details> | 69.41% (20 runs · 708/1020) | 52.08% (3 runs · 25/48) |
-|  | xhigh | <details><summary>Q4</summary>NVFP4 + INT8 · HARD-51 76.47% (1 run · 39/51) · DeepSWE-mini 63.54% (6 runs · 61/96)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)</details> | 82.35% (5 runs · 210/255) | 63.54% (6 runs · 61/96) |
+|  | xhigh | <details><summary>Q4</summary>NVFP4 + INT8 · HARD-51 76.47% (1 run · 39/51) · DeepSWE-mini 63.54% (6 runs · 61/96)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)<br>UD-Q4_K_XL · DeepSWE-mini 64.58% (3 runs · 31/48)</details> | 82.35% (5 runs · 210/255) | 63.89% (9 runs · 92/144) |
 | **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>4-bit + 6-bit (v2)</details> | 83.14% (5 runs · 212/255) | — |
 <!-- cumulative:end -->
 
@@ -60,7 +60,10 @@ On Basalt-Ada it scored [12/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4
 [10/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/)
 and [8/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/) at xhigh.
 It passed [25/48 trials at high effort](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-high/).
-Three [reproducible Koota hangs](docs/deepswe-mini.md#published-comparisons) count as model failures.
+With [Gufo on EVO-X2](benchmarks/deepswe-mini/studies/2026-12-29-qwen4-gufo-xhigh/),
+Qwen4 UD-Q4_K_XL scored 10/16, 10/16 and 11/16 at xhigh.
+Six [reproducible Koota hangs](docs/deepswe-mini.md#published-comparisons)
+count as model failures, three each on Basalt-Ada and Gufo.
 
 ## SWE-bench Pro v2 HARD-51
 
