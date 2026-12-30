@@ -1,0 +1,55 @@
+{
+  "article": "https://github.com/jesdga95/basalt/releases/tag/v0.11.0",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-30-qwen4-basalt-xhigh-r3",
+  "model": {
+    "artifact": "https://huggingface.co/Biomanticus/Qwen4-35B-A3B-UD-Q4_K_XL-UD3.5-Basalt/blob/79f200e43e302d156c67ce2402ae97c59be20491/Qwen4-35B-A3B-UD-Q4_K_XL-UD3.5.basalt",
+    "context_tokens": 262144,
+    "hardware": "24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",
+    "kv_cache": "INT8",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "UD-Q4_K_XL (Basalt)"
+  },
+  "notes": [
+    "Two workers shared one Basalt slot (build `14a54d7236`) on HRPC HPC 3 with an 11-worker CPU expert pool. The endpoint reported Q4_K and the server configuration named the Unsloth Dynamic 3.5 UD-Q4_K_XL pack. The link identifies the corresponding artifact. We could not verify the file checksum on this host.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. All agents finished within three hours of the six-hour budget. The verifier budget was 30 minutes. Run dates use the first dispatch in UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "We checked 15 saved verifier rewards against Harbor and reconciled test counts with the CTRF reports."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-30-xhigh-c2-r3",
+      "concurrency": 2,
+      "date": "2026-12-30",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "68d8830c12301e032f767cd14fa78f6180d8aa23",
+      "id": "2026-12-30-xhigh-c2-r3",
+      "notes": [
+        "Koota counts as a model failure without a verifier grade. The submitted patch creates a marker trait for each aspect. In an isolated replay, the `Added` test for an entity that already had all constituents reached mask 2^30. The signed shift in the query loop reached zero and stayed there. A diagnostic guard let the suite finish. We excluded diagnostic results from the score and test counts.",
+        "The trial CSV counts 1,878,336 output tokens. Adding 15,846 tokens from 6 context summaries brings the total to 1,894,182, matching the engine counter."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "DFlash2 (8 tokens) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Qwen4-35B-A3B at xhigh effort on Basalt (30 December 2026, run 3)"
+}

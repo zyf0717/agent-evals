@@ -44,8 +44,10 @@ On 28 December, we counted Koota as a model failure in the first two
 and the [third xhigh run](../benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/)
 on Basalt-Ada. We counted the same failure in all three
 [Gufo xhigh runs](../benchmarks/deepswe-mini/studies/2026-12-29-qwen4-gufo-xhigh/)
-on 29–30 December and the first [Gufo high run](../benchmarks/deepswe-mini/studies/2026-12-30-qwen4-gufo-high/)
-on 30 December. Each committed patch assigned a separate trait ID to each aspect.
+on 29–30 December. On 30 December it also affected the first
+[Gufo high run](../benchmarks/deepswe-mini/studies/2026-12-30-qwen4-gufo-high/)
+and the [third Basalt xhigh run](../benchmarks/deepswe-mini/studies/2026-12-30-qwen4-basalt-xhigh-r3/).
+Each committed patch assigned a separate trait ID to each aspect.
 In Koota’s `Added` tests, that choice exposed a pre-existing loop at mask
 `2^30`. The signed shift reaches zero and never advances. We reproduced
 each hang in isolation. Diagnostic changes contributed no grade or test counts.
@@ -55,6 +57,12 @@ we stopped the DynamoDB agent after 180 minutes of exclusive access.
 The separate verifier graded the empty committed patch and returned zero.
 The raw scorecard left the agent exit unscored. The study records the
 verifier’s grade as a reviewed failure (`recovery=review`).
+
+In the [second Qwen4 NVFP4 high run on 30 December](../benchmarks/deepswe-mini/studies/2026-12-30-qwen4-nvfp4-basalt-ada-high/),
+the Prometheus agent issued a kill command whose process filter matched
+its own command line. It exited with status 137 before committing. The
+verifier graded the empty committed patch zero. We retained that grade
+after checking all 97 test outcomes and marked the trial `recovery=review`.
 
 `pooled_score_percent` weights each scored attempt equally, like
 `100 * summary.resolved_rate_scored`. These can differ when the number of
