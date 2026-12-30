@@ -319,6 +319,16 @@ class NotifyTelegramTests(unittest.TestCase):
         label, _, _ = notify_telegram.identity(self.run, None)
         self.assertEqual(label, "DeepSWE-mini · glimmer xhigh")
 
+    def test_saved_telegram_label_is_free_text_and_cli_override_is_temporary(self):
+        (self.run / "manifest.jsonl").touch()
+        write_rows(self.run / "attempts.jsonl", [self.row])
+        saved = "🧪 My model (A/B) · lab box #2 · final rerun"
+        (self.run / "run.json").write_text(json.dumps({"telegram_label": saved, "model_slug": "fixture"}))
+        for args, expected in [(["--label", "One-off preview"], "One-off preview"), ([], saved)]:
+            with patch("sys.stdout", new_callable=StringIO) as output:
+                self.assertEqual(notify_telegram.main([str(self.run), "--preview", *args]), 0)
+                self.assertEqual(output.getvalue().splitlines()[1], expected)
+
     def test_headline_uses_wave_workers_and_details_include_serving_slots(self):
         (self.run / "manifest.jsonl").touch()
         (self.run / "run.json").write_text('{"concurrency": 1, "engine": "Crucible 0.57.0", "serving_slots": 4}')

@@ -153,8 +153,10 @@ class TestOfflineRunFlow(unittest.TestCase):
 
     def test_deepswe_mini_manifest_and_render(self):
         bench = ROOT / "configs/deepswe-mini.json"
+        label = "DeepSWE-mini · Qwen4 UD3.5 high · GTi13 · 1/3"
         built = run_script("build_manifest.py", "--model-config", self.model_cfg,
                            "--bench-config", bench, "--run-id", self.run_id,
+                           "--telegram-label", label,
                            "--out", self.run_dir / "manifest.jsonl", cwd=ROOT)
         self.assertEqual(built.returncode, 0, built.stderr)
         path = self.run_dir / "manifest.jsonl"
@@ -163,6 +165,7 @@ class TestOfflineRunFlow(unittest.TestCase):
         self.assertEqual(len(ids), 16)
         self.assertEqual(entries, manifest.build_manifest(ids, 3, self.run_id))
         meta = config.load(self.run_dir / "run.json")
+        self.assertEqual(meta["telegram_label"], label)
         self.assertEqual(meta["dataset"], "LocalLLaMA/deepswe-mini")
         self.assertEqual(meta["harbor_version"], "0.31.0")
         self.assertEqual(meta["dataset_revision"], config.load(bench)["dataset_revision"])

@@ -472,6 +472,22 @@ timeouts, rate limits and server errors with backoff from 5 to 60 seconds.
 Other HTTP 4xx responses, including credential or permission failures,
 stop the observer. The benchmark continues in either case.
 
+To set line 2 for automatic alerts, pass `TELEGRAM_LABEL` when creating the
+manifest. The suggested format is `benchmark · model and effort · inference machine · round`.
+Use any wording or omit fields. The throughput line already shows the worker
+count. This example labels the first of three separate runs on GTi13.
+
+```bash
+make manifest RUN="$RUN" BENCH_CONFIG="$BENCH" MODEL_CONFIG="$MODEL" TRIALS=1 \
+  TELEGRAM_LABEL='DeepSWE-mini · Qwen4 UD3.5 high · GTi13 · 1/3'
+```
+
+The equivalent `build-manifest --telegram-label` option saves the same free text
+as `telegram_label` in `run.json`. The round is display text only. It does not
+schedule runs or change the trial count. Without a saved label, the observer
+generates one from the run metadata. `notify-telegram --label` overrides either
+label for that invocation.
+
 A local preview shows the latest trial alert or completed replay summary
 and needs no credentials.
 

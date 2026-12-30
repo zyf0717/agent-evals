@@ -158,7 +158,9 @@ make receipt RUN="$RUN" MODEL_CONFIG="$MODEL" &&
 
 Manifest generation is offline. Omit `TRIALS=1` for the default three
 attempts per task (48 trials). For a pilot, pass `T_TASKS` with a file
-listing the selected IDs and label the run as a pilot.
+listing the selected IDs and label the run as a pilot. To customize
+[Telegram alerts](running.md#telegram-trial-alerts), add
+`TELEGRAM_LABEL='DeepSWE-mini · Qwen4 UD3.5 high · GTi13 · 1/3'` to `make manifest`.
 
 After review, launch with the relay. The endpoint must remain reachable.
 [Telegram alerts](running.md#telegram-trial-alerts) start automatically

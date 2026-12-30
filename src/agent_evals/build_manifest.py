@@ -16,6 +16,8 @@ def main(argv=None):
     ap.add_argument("--bench-config", required=True)
     ap.add_argument("--tasks", help="JSON or text task list (defaults to the benchmark's sole subset)")
     ap.add_argument("--run-id", help="default: utc-stamp")
+    ap.add_argument("--telegram-label",
+                    help="free text for alert line 2, e.g. DeepSWE-mini · Qwen4 UD3.5 high · GTi13 · 1/3")
     ap.add_argument("--trials", type=int, help="override bench config protocol.trials")
     ap.add_argument("--out", help="default: runs/<run-id>/manifest.jsonl")
     args = ap.parse_args(argv)
@@ -53,6 +55,8 @@ def main(argv=None):
         "seeds": "deterministic: <run_id>:<task_id>:t<n>",
         "jobs_root": str(out.parent / "jobs"),
     }
+    if args.telegram_label is not None:
+        meta["telegram_label"] = args.telegram_label
     (out.parent / "run.json").write_text(json.dumps(meta, indent=2) + "\n",
                                          encoding="utf-8")
     meta.pop("created_utc", None)

@@ -496,6 +496,8 @@ def identity(run, label):
     metadata = optional_snapshot(run, "run.json")
     total = len(read_manifest(run / "manifest.jsonl"))
     if label is None:
+        label = metadata.get("telegram_label")
+    if label is None:
         if metadata.get("dataset") == "LocalLLaMA/deepswe-mini":
             name = "DeepSWE-mini"
         else:
@@ -727,7 +729,7 @@ def main(argv=None):
     parser.add_argument("--state", type=Path, help="checkpoint file (default RUN_DIR/telegram-progress.json)")
     parser.add_argument("--unit", help="watch the runner's user systemd unit (default from run.json)")
     parser.add_argument("--parent-pid", type=int, help=argparse.SUPPRESS)
-    parser.add_argument("--label", help="override the run label in alerts")
+    parser.add_argument("--label", help="override the saved telegram_label or generated label in alerts and previews")
     parser.add_argument("--preview", action="store_true", help="print the latest trial alert or replay summary locally")
     args = parser.parse_args(argv)
     if not args.preview and not args.settings:
