@@ -43,12 +43,14 @@ QUANT_GROUPS = {
     "Peonist Halogen v2 checkpoint": "Q4",
     "UD-IQ4_XS": "Q4",
     "UD-Q4_K_XL": "Q4",
+    "UD-Q4_K_XL (Basalt)": "Q4",
 }
 
 # Principal target weight formats for checkpoints with abbreviated labels.
 QUANT_LABELS = {
     ("Mistral 5 Nano", "MXFP4"): "MXFP4 + MXFP8",
     ("Qwen4-35B-A3B", "NVFP4"): "NVFP4 + INT8",
+    ("Qwen4-35B-A3B", "UD-Q4_K_XL"): "UD-Q4_K_XL (GGUF)",
     ("Qwen3.8-Flash-Next", "Peonist Halogen v2 checkpoint"): "4-bit + 6-bit (v2)",
 }
 
