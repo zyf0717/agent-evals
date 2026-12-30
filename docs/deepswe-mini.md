@@ -44,7 +44,8 @@ On 28 December, we counted Koota as a model failure in the first two
 and the [third xhigh run](../benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/)
 on Basalt-Ada. We counted the same failure in all three
 [Gufo xhigh runs](../benchmarks/deepswe-mini/studies/2026-12-29-qwen4-gufo-xhigh/)
-on 29–30 December. Each committed patch allocated a hidden trait per aspect.
+on 29–30 December and the first [Gufo high run](../benchmarks/deepswe-mini/studies/2026-12-30-qwen4-gufo-high/)
+on 30 December. Each committed patch assigned a separate trait ID to each aspect.
 In Koota’s `Added` tests, that choice exposed a pre-existing loop at mask
 `2^30`. The signed shift reaches zero and never advances. We reproduced
 each hang in isolation. Diagnostic changes contributed no grade or test counts.

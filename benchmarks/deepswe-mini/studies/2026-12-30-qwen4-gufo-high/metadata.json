@@ -1,0 +1,111 @@
+{
+  "article": "https://github.com/gufo-org/gufo/tree/3b440f2445c2901626220821dc0f0ebb7b6a52c1",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-30-qwen4-gufo-high",
+  "model": {
+    "artifact": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/b068eeccbecff93347583944ec4d42bca763b8ce/UD-Q4_K_XL",
+    "context_tokens": 262144,
+    "hardware": "AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",
+    "kv_cache": "Precision unconfirmed",
+    "name": "Qwen4-35B-A3B",
+    "quantization": "UD-Q4_K_XL"
+  },
+  "notes": [
+    "Four workers used four Gufo sessions on EVO-X2. Both Unsloth Dynamic 3.5 UD-Q4_K_XL shards matched the SHA-256 hashes in the run manifests. The receipts do not establish KV precision.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. All agents finished within three hours of the six-hour budget. The verifier budget was 30 minutes. Run dates use the first dispatch in UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "We checked 47 saved verifier rewards against Harbor and reconciled test counts with the CTRF reports. The first run\u2019s Koota patch represented each aspect as a tag with its own trait ID. We reproduced the hang in an isolated copy of the pinned verifier. In the Added query, a mask of `2^30` made the signed shift wrap to zero and loop forever. This trial counts as a model failure without a verifier grade. The trial CSV records the patch and decision hashes and leaves test counts blank."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB with four sessions",
+      "cohort": "2026-12-30-high-c4-r1",
+      "concurrency": 4,
+      "date": "2026-12-30",
+      "engine": "Gufo 0.45.0 (3b440f2)",
+      "group": "high",
+      "harness_sha": "68d8830c12301e032f767cd14fa78f6180d8aa23",
+      "id": "2026-12-30-high-c4-r1",
+      "notes": [
+        "Koota hung in the Added test for an entity that just gained all constituents.",
+        "The trial CSV and engine counter both report 926,719 output tokens."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "Built-in MTP (draft limit 7)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB with four sessions",
+      "cohort": "2026-12-30-high-c4-r2",
+      "concurrency": 4,
+      "date": "2026-12-30",
+      "engine": "Gufo 0.45.0 (3b440f2)",
+      "group": "high",
+      "harness_sha": "68d8830c12301e032f767cd14fa78f6180d8aa23",
+      "id": "2026-12-30-high-c4-r2",
+      "notes": [
+        "The trial CSV counts 966,607 output tokens. Adding 3,704 tokens from one context summary brings the total to 970,311, matching the engine counter."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "Built-in MTP (draft limit 7)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB with four sessions",
+      "cohort": "2026-12-30-high-c4-r3",
+      "concurrency": 4,
+      "date": "2026-12-30",
+      "engine": "Gufo 0.45.0 (3b440f2)",
+      "group": "high",
+      "harness_sha": "68d8830c12301e032f767cd14fa78f6180d8aa23",
+      "id": "2026-12-30-high-c4-r3",
+      "notes": [
+        "The trial CSV counts 1,018,007 output tokens. Adding 3,314 tokens from one context summary brings the total to 1,021,321, matching the engine counter."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "high",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "Built-in MTP (draft limit 7)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Qwen4-35B-A3B at high effort on Gufo (30 December 2026)"
+}
