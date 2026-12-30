@@ -33,6 +33,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt-Ada (28 December 2026)](studies/2026-12-28-qwen4-basalt-ada-xhigh/)
 - NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt-Ada (28 December 2026, run 2)](studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/)
 - NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt-Ada (28 December 2026, run 3)](studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/)
+- UD-Q4_K_XL · [Qwen4-35B-A3B at xhigh effort on Gufo (29–30 December 2026)](studies/2026-12-29-qwen4-gufo-xhigh/)
 
 ## Cohort results
 
@@ -63,3 +64,6 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-28-qwen4-basalt-ada-xhigh-r3](studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/) | 2026-12-28-xhigh-c2-r3 | 8/16 | 0 | 0 | 50.00% |
 | [2026-12-29-mistral-5-nano-basalt-xhigh-r3](studies/2026-12-29-mistral-5-nano-basalt-xhigh-r3/) | 2026-12-29-xhigh-c2-r3 | 12/16 | 0 | 0 | 75.00% |
 | [2026-12-29-mistral-5-nano-gufo-xhigh-r3](studies/2026-12-29-mistral-5-nano-gufo-xhigh-r3/) | 2026-12-29-xhigh-c4-r3 | 12/16 | 0 | 0 | 75.00% |
+| [2026-12-29-qwen4-gufo-xhigh](studies/2026-12-29-qwen4-gufo-xhigh/) | 2026-12-29-xhigh-c4-r1 | 10/16 | 0 | 0 | 62.50% |
+| [2026-12-29-qwen4-gufo-xhigh](studies/2026-12-29-qwen4-gufo-xhigh/) | 2026-12-29-xhigh-c4-r2 | 10/16 | 0 | 0 | 62.50% |
+| [2026-12-29-qwen4-gufo-xhigh](studies/2026-12-29-qwen4-gufo-xhigh/) | 2026-12-29-xhigh-c4-r3 | 11/16 | 0 | 0 | 68.75% |

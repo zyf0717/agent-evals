@@ -42,7 +42,9 @@ at cutoff and is excluded. Other infrastructure errors remain unscored.
 On 28 December, we counted Koota as a model failure in the first two
 [Qwen4 high runs](../benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-high/)
 and the [third xhigh run](../benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/)
-on Basalt-Ada. Each committed patch allocated a hidden trait per aspect.
+on Basalt-Ada. We counted the same failure in all three
+[Gufo xhigh runs](../benchmarks/deepswe-mini/studies/2026-12-29-qwen4-gufo-xhigh/)
+on 29–30 December. Each committed patch allocated a hidden trait per aspect.
 In Koota’s `Added` tests, that choice exposed a pre-existing loop at mask
 `2^30`. The signed shift reaches zero and never advances. We reproduced
 each hang in isolation. Diagnostic changes contributed no grade or test counts.
@@ -126,8 +128,8 @@ new runner. Configure the [agent key and endpoint](runner-setup.md) and
 the bundle above. For local inference, set `agent_timeout_multiplier` to
 `2.0`. Concurrent workers share inference capacity, so the local budget
 allows six hours per task, twice the upstream budget. Agent execution
-finished within three hours on 388 of the 396 verifier-graded trials in
-the first 25 runs. All eight longer trials used Mistral 5 Nano, six on
+finished within three hours on 433 of the 441 verifier-graded trials in
+the first 28 runs. All eight longer trials used Mistral 5 Nano, six on
 Gufo and two on Basalt. Six passed and two failed. All eight count toward
 the published score.
 The wave runner allows seven hours for the entire trial, including setup

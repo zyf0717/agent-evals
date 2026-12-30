@@ -235,8 +235,8 @@
         The agent never submitted a patch. Both the empty diff and the saved edits failed separate diagnostic replays.
         Token and throughput figures include 957 completed responses (549,950 output tokens)
         and exclude the request in flight at cutoff.</p>
-      <p>Three Qwen4 patches on Basalt-Ada reproducibly hung Koota’s verifier on 28 December.
-        We counted two high trials and one xhigh trial as model failures without verifier grades.</p>
+      <p>Six Qwen4 patches reproducibly hung Koota’s verifier. We counted two high trials and one xhigh trial
+        on Basalt-Ada and three xhigh trials on Gufo as model failures without verifier grades.</p>
       <p>On 29 December, we stopped Mistral’s DynamoDB agent on Basalt after 180 minutes of exclusive access.
         The separate verifier graded the empty committed patch. We retained its zero after reviewing the agent exit.</p>
       <p>Tables show newest models first. Scores pool comparable runs
