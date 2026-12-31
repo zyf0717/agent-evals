@@ -213,6 +213,7 @@ def breakdown(model, runs):
         groups[run["quantization"], run["engine"], run["hardware"], workers].append(run)
     rows = []
     for (quant, engine, hardware, workers), group in sorted(groups.items()):
+        engine = re.sub(r"^(Gufo \d+\.\d+\.\d+) \([0-9a-f]{7,40}\)$", r"\1", engine)
         passed = sum(r["passed"] for r in group)
         scored = sum(r["scored"] for r in group)
         rows.append(f"<tr><td>{escape(quant_label(model, quant))}</td><td>{escape(engine)}</td><td>{escape(hardware)}</td>"

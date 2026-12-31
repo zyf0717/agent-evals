@@ -177,7 +177,7 @@ class CumulativeTests(unittest.TestCase):
 
     def test_mini_pools_mistral_q4_with_separate_engine_rows(self):
         runs = {}
-        for quant, engine, passed in (("MXFP4", "Basalt", 10), ("UD-Q4_K_XL", "Gufo", 12)):
+        for quant, engine, passed in (("MXFP4", "Basalt", 10), ("UD-Q4_K_XL", "Gufo 0.45.0 (3b440f2)", 12)):
             runs["Mistral 5 Nano", quant, "xhigh"] = [dict(
                 quantization=quant, engine=engine, hardware="test", concurrency=4, date="2026-12-27",
                 passed=passed, scored=16, by_task={t: [i < passed] for i, t in enumerate(cumulative.MINI_TASKS)},
@@ -190,7 +190,7 @@ class CumulativeTests(unittest.TestCase):
         self.assertIn('class="whisker sd" style="left: 59.91117%; width: 17.67767%"', row)
         self.assertIn('class="whisker range" style="left: 62.50000%; width: 12.50000%"', row)
         self.assertIn("<td>MXFP4 + MXFP8</td><td>Basalt</td>", row)
-        self.assertIn("<td>UD-Q4_K_XL</td><td>Gufo</td>", row)
+        self.assertIn("<td>UD-Q4_K_XL</td><td>Gufo 0.45.0</td>", row)
 
     def test_ranking_and_repository_pool_trials_but_keep_exact_formats(self):
         self.meta["model"]["quantization"] = "HT4"
