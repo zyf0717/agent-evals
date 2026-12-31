@@ -1,0 +1,77 @@
+{
+  "article": "https://github.com/gufo-org/gufo/tree/3b440f2445c2901626220821dc0f0ebb7b6a52c1",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-30-mistral-5-nano-gufo-high-r2-r3",
+  "model": {
+    "artifact": "https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/tree/230bd63684ec5070de38c6feecec8ce2767de429/UD-Q4_K_XL",
+    "context_tokens": 262144,
+    "hardware": "AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X",
+    "kv_cache": "FP16",
+    "name": "Mistral 5 Nano",
+    "quantization": "UD-Q4_K_XL"
+  },
+  "notes": [
+    "Four workers used four Gufo sessions on EVO-X2 with the NemoChonk 0.1.0 extension and native high effort. The recorded hashes for both UD-Q4_K_XL shards and the Q8_0 MTP draft match the 29 December xhigh run.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. The agent budget was six hours per task. Two trials exceeded three hours, both in run 2. The verifier budget was 30 minutes. Run dates use the first dispatch in UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "We checked 32 saved verifier rewards against Harbor and reconciled test counts with the CTRF reports."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB with four sessions and FP16 KV",
+      "cohort": "2026-12-30-high-c4-r2",
+      "concurrency": 4,
+      "date": "2026-12-30",
+      "engine": "Gufo 0.45.0 (3b440f2)",
+      "group": "high",
+      "harness_sha": "7d81943f031c83125509066c84bd190279aff04b",
+      "id": "2026-12-30-high-c4-r2",
+      "notes": [
+        "DynamoDB passed after 3 hours 10 minutes of agent time and Koota passed after 3 hours 24 minutes.",
+        "The trial CSV counts 1,673,659 output tokens. Adding 55,891 tokens from 8 context summaries brings the total to 1,729,550, matching the engine counter."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.005,
+        "reasoning_effort": "high",
+        "temperature": 1.0,
+        "top_k": 0,
+        "top_p": 1.0
+      },
+      "speculation": "Q8_0 MTP",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB with four sessions and FP16 KV",
+      "cohort": "2026-12-30-high-c4-r3",
+      "concurrency": 4,
+      "date": "2026-12-30",
+      "engine": "Gufo 0.45.0 (3b440f2)",
+      "group": "high",
+      "harness_sha": "7d81943f031c83125509066c84bd190279aff04b",
+      "id": "2026-12-30-high-c4-r3",
+      "notes": [
+        "The trial CSV counts 1,292,329 output tokens. Adding 18,886 tokens from 4 context summaries brings the total to 1,311,215, matching the engine counter."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.005,
+        "reasoning_effort": "high",
+        "temperature": 1.0,
+        "top_k": 0,
+        "top_p": 1.0
+      },
+      "speculation": "Q8_0 MTP",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Mistral 5 Nano at high effort on Gufo (30 December 2026, runs 2\u20133)"
+}
