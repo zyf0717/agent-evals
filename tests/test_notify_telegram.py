@@ -160,7 +160,12 @@ class NotifyTelegramTests(unittest.TestCase):
             lines = list(notify_telegram.run_progress(run, receipt, 1, 2, row, 4, 6, live=True))
             write_rows(run / "manifest.jsonl", [*manifest, dict(manifest[-1], task_id="new", output_dir="new/t1")])
             partial = list(notify_telegram.run_progress(run, receipt, 1, 2, row, 4, 7, live=True))
-            self.assertEqual(partial, ["Run · 16m 40s elapsed · 1 active · 3 remaining", "Endpoint · 28.0 tok/s"])
+            self.assertEqual(partial, [
+                "Run · 16m 40s elapsed · 1 active · 3 remaining",
+                datetime.fromtimestamp(1137.5).astimezone().strftime("ETA (est.) · %H:%M %Z")
+                + " · 11.0k left at 80.0 tok/s",
+                "Endpoint · 28.0 tok/s",
+            ])
             write_rows(run / "manifest.jsonl", manifest)
         # 2 × 4000 expected less 1000 in flight, at 2 workers × median(50, 40, 9).
         self.assertEqual(lines[1], datetime.fromtimestamp(1087.5).astimezone().strftime("ETA (est.) · %H:%M %Z")
@@ -171,6 +176,73 @@ class NotifyTelegramTests(unittest.TestCase):
         self.assertEqual(notify_telegram.estimate_remaining(run, done, {"active/t1"}, 28000, 2), (3000, 40))
         (run / "run.json").write_text(json.dumps(dict(meta, dataset_revision="v2")))
         self.assertIsNone(notify_telegram.estimate_remaining(run, done, {"active/t1"}, 28000, 2))
+
+    def eta_runs(self, pending, history):
+        current, prior = self.run / "current", self.run / "prior"
+        for run in (current, prior):
+            run.mkdir()
+            (run / "run.json").write_text('{"model_slug":"flash-next","reasoning_effort":"xhigh"}')
+        write_rows(current / "manifest.jsonl", [
+            dict(task_id=task, trial=1, seed="seed", output_dir=f"{task}/t1") for task in pending
+        ])
+        rows = []
+        for i, (task, tokens, fields) in enumerate(history, 1):
+            path = prior / f"{i}.json"
+            path.write_text(json.dumps({"agent_result": {"n_output_tokens": tokens}}))
+            rows.append(dict(self.row, task_id=task, trial=i, result_path=path.name, **fields))
+        write_rows(prior / "attempts.jsonl", rows)
+        (current / "result.json").write_text('{"agent_result":{"n_output_tokens":2000}}')
+        return current
+
+    def test_eta_uses_completed_agent_output_after_verifier_timeouts(self):
+        task = "koota-composite-trait-aspects"
+        timeout = dict(status="infra_error", failure_kind="verifier", exception="VerifierTimeoutError", reward=None)
+        run = self.eta_runs([task], [
+            (task, 155210, timeout), (task, 147773, timeout), (task, 143220, timeout),
+            (task, 500, dict(status="infra_error", failure_kind="agent", exception="AgentTimeoutError")),
+            (task, 500, dict(reused=True)), (task, 500, dict(replayed=True)), ("other", 1000, {}),
+        ])
+        done = {"done/t1": dict(self.row, **timeout)}
+        self.assertEqual(notify_telegram.estimate_remaining(run, done, {f"{task}/t1"}, 3000, 4), (146773, 20))
+
+    def test_eta_falls_back_to_median_task_demand_without_weighting_repeats(self):
+        run = self.eta_runs(["unknown"], [
+            ("small", 2000, {}), ("small", 4000, {}), ("large", 9000, {}),
+            ("unknown", 500, dict(status="infra_error", failure_kind="endpoint")),
+        ])
+        done = {"done/t1": self.row}
+        self.assertEqual(notify_telegram.estimate_remaining(run, done, set(), 2000, 2), (6000, 20))
+
+    def test_eta_ignores_bad_samples_and_credits_only_known_in_flight_output(self):
+        invalid = [None, True, "1000", 0, -1, float("nan"), float("inf")]
+        run = self.eta_runs(["active"], [("active", value, {}) for value in [*invalid, 5000]])
+        estimate = notify_telegram.estimate_remaining
+        active = {"active/t1"}
+        done = {"done/t1": self.row}
+        for value in invalid:
+            with self.subTest(value=value):
+                (run / "bad.json").write_text(json.dumps({"agent_result": {"n_output_tokens": value}}))
+                bad = {"bad/t1": dict(self.row, result_path="bad.json")}
+                self.assertEqual(estimate(run, done | bad, active, 5000, 2), (5000, 20))
+                self.assertIsNone(estimate(run, bad, active, 5000, 2))
+                untimed = {"untimed/t1": dict(self.row, elapsed_s=value)}
+                self.assertEqual(estimate(run, done | untimed, active, 5000, 2), (4000, 20))
+                self.assertIsNone(estimate(run, untimed, active, 5000, 2))
+                self.assertIsNone(estimate(run, done, active, value, 2))
+
+    def test_live_alert_keeps_eta_when_latest_trial_lacks_usable_timing(self):
+        run = self.eta_runs(["active"], [("active", 5000, {})])
+        (run / "receipt.json").write_text('{"base_url":"http://localhost/v1"}')
+        (run / "metrics-before.txt").write_text("llamacpp:tokens_predicted_total 0")
+        write_rows(run / "trial-starts.jsonl", [{"trial": "active/t1", "started_at": stamp(0)}])
+        for wall in (None, float("nan")):
+            latest = dict(self.row, task_id="latest", elapsed_s=wall)
+            write_rows(run / "attempts.jsonl", [self.row, latest])
+            with patch.object(notify_telegram.receipts, "http_get_text",
+                              return_value="llamacpp:tokens_predicted_total 5000"):
+                alert = notify_telegram.message(run, "wave", 3, latest, Counter(passed=2), live=True)
+            self.assertIn("ETA (est.)", alert)
+            self.assertIn("4.0k left at 20.0 tok/s", alert)
 
     def test_live_counters_only_for_latest_attempt_and_fail_open(self):
         (self.run / "receipt.json").write_text('{"base_url":"http://localhost/v1"}')

@@ -511,15 +511,19 @@ following details. Fields without supporting telemetry are omitted.
 - New and regression tests passed when the verifier reports counts.
 - Elapsed time since the first dispatch, active and remaining attempts, and
   estimated finish time in local time. Live alerts estimate each remaining
-  task's output from the median of scored trials in sibling runs with matching
-  dataset revision, model, effort and agent. Engines and slot counts can differ.
+  task's output from the median measured output of completed agents in sibling
+  runs with matching dataset revision, model, effort and agent. Engines and
+  slot counts can differ. Tasks without history use the median of those task
+  medians. Verifier failures count toward the estimate when the agent finished.
+  Interrupted agents, reused trials and replays are excluded.
   The observer estimates each worker's speed from the median of completed
   trials' output tokens per wall second in this run, including queue, tool
   and verification time. It multiplies that rate by the smaller of the worker
   count and the number of remaining trials. Live endpoint counters estimate
   output already generated for active trials, assuming a dedicated endpoint.
-  Reused trials are excluded. The ETA requires matching history for every
-  remaining task, a measured trial speed and usable endpoint counters.
+  If any finished trial has unknown output, the observer credits no output
+  to active trials. The ETA requires some matching history, a measured trial
+  speed and usable endpoint counters.
 - Endpoint output tokens per second across all clients since the baseline
   capture, averaged over run time. Single-slot engines with cumulative
   prompt and decode clocks also show estimated busy time. This measures

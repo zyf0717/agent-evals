@@ -7,6 +7,7 @@ import fcntl
 from http.client import HTTPException
 from itertools import islice, pairwise
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import re
@@ -69,7 +70,7 @@ def task_name(task_id):
 
 
 def is_replay(run):
-    return optional_snapshot(run, "run.json").get("agent") == "recovery_agents:ExactReplayAgent"
+    return optional_snapshot(run, "run.json").get("agent") == harbor.EXACT_REPLAY_AGENT
 
 
 def worker_count(run, metadata):
@@ -150,6 +151,10 @@ def replay_message(run, label, total):
     return "\n".join(lines)
 
 
+def nonnegative(value):
+    return type(value) in (int, float) and isfinite(value) and value >= 0
+
+
 def endpoint_summary(run, receipt, slots, elapsed, live):
     baseline = next((path for path in (
         run / "metrics-before.json", run / "metrics-before.txt", run / "metrics-before.prom",
@@ -158,7 +163,7 @@ def endpoint_summary(run, receipt, slots, elapsed, live):
     if not baseline:
         return None
     before, start_busy, epoch = endpoint_counters(baseline.read_text())
-    if before is None:
+    if not nonnegative(before):
         return None
     if live:
         url = receipt.get("base_url") or ""
@@ -171,7 +176,7 @@ def endpoint_summary(run, receipt, slots, elapsed, live):
             return None
         snapshot = final.read_text()
     after, end_busy, end_epoch = endpoint_counters(snapshot)
-    if after is None or epoch != end_epoch or after < before:
+    if not nonnegative(after) or epoch != end_epoch or after < before:
         return None
     line = f"Endpoint · {(after - before) / elapsed:.1f} tok/s"
     # Per-request clocks can overlap on engines with multiple slots.
@@ -186,25 +191,29 @@ def demand_key(run):
     meta = optional_snapshot(run, "run.json")
     model = meta.get("model_slug")
     effort = meta.get("reasoning_effort") or meta.get("effort")
-    if model and effort:
+    if model and effort and meta.get("agent") != harbor.EXACT_REPLAY_AGENT:
         return (meta.get("dataset"), meta.get("dataset_revision"), model.removesuffix("-nvfp4"),
                 effort, meta.get("agent"), meta.get("agent_version"))
 
 
 def trial_output(run, row):
+    """Return measured output, zero for reuse, or None for unknown demand."""
+    if row.get("reused") or row.get("replayed"):
+        return 0
+    # Verifier failures follow agent completion. Interrupted agents give only a lower bound.
+    failure = row.get("failure_kind") or row.get("exception")
+    if row.get("pre_agent") or failure not in (None, "verifier", "compiler_crash"):
+        return None
     try:
-        return read_json(run / row["result_path"])["agent_result"]["n_output_tokens"]
+        tokens = read_json(run / row["result_path"])["agent_result"]["n_output_tokens"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
+    if nonnegative(tokens) and tokens > 0:
+        return tokens
 
 
-def estimate_remaining(run, done, active, generated, workers):
-    """Return remaining output tokens and aggregate wall-clock tokens per second."""
-    key = demand_key(run)
-    if not key:
-        return None
-    pending = {e["output_dir"]: e["task_id"] for e in read_manifest(run / "manifest.jsonl")
-               if e["output_dir"] not in done}
+def task_demand(run, key):
+    """Median output per task across matching sibling runs."""
     history = defaultdict(list)
     for journal in run.parent.glob("*/attempts.jsonl"):
         other = journal.parent
@@ -212,33 +221,39 @@ def estimate_remaining(run, done, active, generated, workers):
             if other == run or demand_key(other) != key:
                 continue
             for row in read_jsonl(journal):
-                if row.get("status") == "scored" and not row.get("reused"):
-                    tokens = trial_output(other, row)
-                    if tokens and tokens > 0:
-                        history[row["task_id"]].append(tokens)
+                if tokens := trial_output(other, row):
+                    history[row["task_id"]].append(tokens)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
+    return {task: median(values) for task, values in history.items()}
 
-    demand = {task: median(values) for task, values in history.items()}
-    if any(task not in demand for task in pending.values()):
+
+def estimate_remaining(run, done, active, generated, workers):
+    """Return remaining output tokens and aggregate wall-clock tokens per second."""
+    key = demand_key(run)
+    if not key or not nonnegative(generated) or generated == 0:
         return None
-    finished = 0
+    finished = []
     rates = []
     for row in done.values():
-        if row.get("reused"):
-            continue
         tokens = trial_output(run, row)
-        if tokens is None:
-            return None
-        finished += tokens
-        wall = row.get("elapsed_s") or 0
-        if tokens > 0 and wall > 0:
+        finished.append(tokens)
+        wall = row.get("elapsed_s")
+        if tokens and nonnegative(wall) and wall > 0:
             rates.append(tokens / wall)
     if not rates:
         return None
-    in_flight = max(0, generated - finished)
-    running = sum(demand[pending[key]] for key in pending.keys() & active)
-    queued = sum(demand[pending[key]] for key in pending.keys() - active)
+
+    demand = task_demand(run, key)
+    if not demand:
+        return None
+    fallback = median(demand.values())
+    pending = {e["output_dir"]: demand.get(e["task_id"], fallback)
+               for e in read_manifest(run / "manifest.jsonl") if e["output_dir"] not in done}
+    # Unknown finished output cannot safely be credited to active trials.
+    in_flight = 0 if None in finished else max(0, generated - sum(finished))
+    running = sum(pending[k] for k in pending.keys() & active)
+    queued = sum(pending[k] for k in pending.keys() - active)
     left = round(queued + max(0, running - in_flight))
     if left:
         return left, median(rates) * min(workers, len(pending))
@@ -246,9 +261,14 @@ def estimate_remaining(run, done, active, generated, workers):
 
 def run_progress(run, receipt, slots, workers, row, completed, total, live):
     starts = read_starts(run)
-    if not starts or not row.get("started_at") or row.get("elapsed_s") is None:
+    if not starts:
         return
-    end = time.time() if live else timestamp(row["started_at"]) + row["elapsed_s"]
+    if live:
+        end = time.time()
+    elif row.get("started_at") and nonnegative(row.get("elapsed_s")):
+        end = timestamp(row["started_at"]) + row["elapsed_s"]
+    else:
+        return
     elapsed = end - min(starts.values())
     if elapsed <= 0:
         return
@@ -389,6 +409,8 @@ def message(run, label, total, row, counts, *, live=False):
     icon = {"passed": "✅", "failed": "❌", "infra": "⚠️"}[status]
     task = task_name(row["task_id"])
     wall = row.get("elapsed_s")
+    if not nonnegative(wall):
+        wall = None
     completed = counts.total()
     receipt = optional_snapshot(run, "receipt.json")
     engine, slots, workers = run_config(run, receipt)
