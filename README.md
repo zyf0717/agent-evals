@@ -14,9 +14,9 @@ benchmark score, run count and passes / scored trials.
 | --- | --- | --- | ---: | ---: |
 | **Muse Glimmer 1.5 30B** | high | <details><summary>Q4</summary>INT4</details> | — | 62.50% (3 runs · 30/48) |
 |  | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 65.62% (4 runs · 42/64) |
-| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 82.35% (3 runs · 126/153) · DeepSWE-mini 72.92% (3 runs · 35/48)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)<br>UD-Q4_K_XL · DeepSWE-mini 62.50% (1 run · 10/16)</details> | 81.05% (6 runs · 248/306) | 70.31% (4 runs · 45/64) |
+| **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 82.35% (3 runs · 126/153) · DeepSWE-mini 72.92% (3 runs · 35/48)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)<br>UD-Q4_K_XL · DeepSWE-mini 66.67% (3 runs · 32/48)</details> | 81.05% (6 runs · 248/306) | 69.79% (6 runs · 67/96) |
 |  | xhigh | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 86.93% (3 runs · 133/153) · DeepSWE-mini 68.75% (3 runs · 33/48)<br>UD-Q4_K_XL · DeepSWE-mini 75.00% (3 runs · 36/48)</details> | 86.93% (3 runs · 133/153) | 71.88% (6 runs · 69/96) |
-| **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 + INT8 · HARD-51 73.86% (3 runs · 113/153) · DeepSWE-mini 52.50% (5 runs · 42/80)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)<br>UD-Q4_K_XL · DeepSWE-mini 60.42% (6 runs · 58/96)</details> | 69.41% (20 runs · 708/1020) | 56.82% (11 runs · 100/176) |
+| **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 + INT8 · HARD-51 73.86% (3 runs · 113/153) · DeepSWE-mini 51.04% (6 runs · 49/96)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)<br>UD-Q4_K_XL · DeepSWE-mini 60.42% (6 runs · 58/96)</details> | 69.41% (20 runs · 708/1020) | 55.73% (12 runs · 107/192) |
 |  | xhigh | <details><summary>Q4</summary>NVFP4 + INT8 · HARD-51 76.47% (1 run · 39/51) · DeepSWE-mini 63.54% (6 runs · 61/96)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)<br>UD-Q4_K_XL · DeepSWE-mini 64.58% (6 runs · 62/96)</details> | 82.35% (5 runs · 210/255) | 64.06% (12 runs · 123/192) |
 | **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>4-bit + 6-bit (v2)</details> | 83.14% (5 runs · 212/255) | — |
 <!-- cumulative:end -->
@@ -48,8 +48,11 @@ The [29 December Basalt run](benchmarks/deepswe-mini/studies/2026-12-29-mistral-
 scored 12/16. After 180 minutes of exclusive access, we stopped DynamoDB
 and retained the verifier’s zero for the empty committed patch.
 
-On Gufo, Mistral 5 Nano UD-Q4_K_XL scored
-[10/16 at high effort](benchmarks/deepswe-mini/studies/2026-12-30-mistral-5-nano-gufo-high/).
+On Gufo, Mistral 5 Nano UD-Q4_K_XL passed 32/48 trials at high effort.
+It scored [10/16 in the first run](benchmarks/deepswe-mini/studies/2026-12-30-mistral-5-nano-gufo-high/)
+and [12/16 and 10/16 in two repeats](benchmarks/deepswe-mini/studies/2026-12-30-mistral-5-nano-gufo-high-r2-r3/).
+In run 2, DynamoDB and Koota both passed after more than three hours of agent time.
+
 At xhigh, it scored [13/16 and 11/16](benchmarks/deepswe-mini/studies/2026-12-27-mistral-5-nano-gufo-xhigh/).
 Five trials exceeded three hours of agent time under the local six-hour
 budget. Four passed.
@@ -61,9 +64,12 @@ Qwen4-35B-A3B NVFP4 scored 11/16, 12/16 and 8/16 at xhigh on
 On Basalt-Ada it scored [12/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh/),
 [10/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r2/)
 and [8/16](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-xhigh-r3/) at xhigh.
-At high effort on Basalt-Ada, it passed
+At high effort on Basalt-Ada, it passed 49/96 trials across six runs,
+including
 [25/48 trials on 28 December](benchmarks/deepswe-mini/studies/2026-12-28-qwen4-basalt-ada-high/)
-and [10/16 and 7/16 on 30 December](benchmarks/deepswe-mini/studies/2026-12-30-qwen4-nvfp4-basalt-ada-high/).
+and 24/48 on 30 December. On 30 December it scored
+[10/16 and 7/16 in runs 1 and 2](benchmarks/deepswe-mini/studies/2026-12-30-qwen4-nvfp4-basalt-ada-high/)
+and [7/16 in run 3](benchmarks/deepswe-mini/studies/2026-12-30-qwen4-nvfp4-basalt-ada-high-r3/).
 The second run on 30 December includes a
 [reviewed Prometheus failure](docs/deepswe-mini.md#published-comparisons).
 
