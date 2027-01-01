@@ -18,7 +18,7 @@ benchmark score, run count and passes / scored trials.
 |  | xhigh | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 86.93% (3 runs · 133/153) · DeepSWE-mini 68.75% (3 runs · 33/48)<br>UD-Q4_K_XL · DeepSWE-mini 75.00% (3 runs · 36/48)</details> | 86.93% (3 runs · 133/153) | 71.88% (6 runs · 69/96) |
 | **Qwen4-35B-A3B** | high | <details><summary>Q4</summary>HT4 · HARD-51 60.78% (1 run · 31/51)<br>NVFP4 + INT8 · HARD-51 73.86% (3 runs · 113/153) · DeepSWE-mini 51.04% (6 runs · 49/96)<br>UD-IQ4_XS · HARD-51 69.12% (16 runs · 564/816)<br>UD-Q4_K_XL · DeepSWE-mini 60.42% (6 runs · 58/96)</details> | 69.41% (20 runs · 708/1020) | 55.73% (12 runs · 107/192) |
 |  | xhigh | <details><summary>Q4</summary>NVFP4 + INT8 · HARD-51 76.47% (1 run · 39/51) · DeepSWE-mini 63.54% (6 runs · 61/96)<br>UD-IQ4_XS · HARD-51 83.82% (4 runs · 171/204)<br>UD-Q4_K_XL · DeepSWE-mini 64.58% (6 runs · 62/96)</details> | 82.35% (5 runs · 210/255) | 64.06% (12 runs · 123/192) |
-| **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>4-bit + 6-bit (v2)</details> | 83.14% (5 runs · 212/255) | — |
+| **Qwen3.8-Flash-Next** | xhigh | <details><summary>Q4</summary>EXL3 4.05 bpw · DeepSWE-mini 60.42% (3 runs · 29/48)<br>NVFP4 · DeepSWE-mini 66.67% (3 runs · 32/48)<br>4-bit + 6-bit (v2) · HARD-51 83.14% (5 runs · 212/255)</details> | 83.14% (5 runs · 212/255) | 63.54% (6 runs · 61/96) |
 <!-- cumulative:end -->
 
 HARD-51 pools scored trials. DeepSWE-mini gives each of its 16 tasks equal
@@ -84,6 +84,12 @@ and [10/16](benchmarks/deepswe-mini/studies/2026-12-30-qwen4-basalt-xhigh-r3/).
 Gufo scored [10/16, 10/16 and 11/16](benchmarks/deepswe-mini/studies/2026-12-29-qwen4-gufo-xhigh/).
 Eight [reproducible Koota hangs](docs/deepswe-mini.md#published-comparisons)
 count as model failures, three on Basalt-Ada, four on Gufo and one on Basalt.
+
+At xhigh effort, Qwen3.8-Flash-Next passed 61/96 trials across six runs.
+On Basalt, NVFP4 scored [9/16, 11/16 and 12/16](benchmarks/deepswe-mini/studies/2026-12-30-qwen3.8-flash-next-basalt-xhigh/).
+On Crucible, EXL3 4.05 bpw scored [9/16, 8/16 and 12/16](benchmarks/deepswe-mini/studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/).
+These scores include [three Koota failures and one reviewed Textual exit](docs/deepswe-mini.md#published-comparisons).
+The runs differed in weights, hardware and concurrency.
 
 ## SWE-bench Pro v2 HARD-51
 

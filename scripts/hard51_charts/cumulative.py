@@ -35,6 +35,7 @@ MODEL_RELEASES = {
 
 # Display groups only. Keep the exact checkpoint in comparison keys and exports.
 QUANT_GROUPS = {
+    "EXL3 4.05 bpw": "Q4",
     "HT4": "Q4",
     "INT4": "Q4",
     "MXFP4": "Q4",

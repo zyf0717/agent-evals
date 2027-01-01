@@ -28,6 +28,11 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - INT4 · [Muse Glimmer 1.5 30B at high effort on Gufo (28 December 2026)](studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high/)
 - INT4 · [Muse Glimmer 1.5 30B at high effort on Gufo (28 December 2026, runs 2–3)](studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high-r2-r3/)
 
+### Qwen3.8-Flash-Next
+
+- NVFP4 · [Qwen3.8-Flash-Next at xhigh effort on Basalt (30–31 December 2026)](studies/2026-12-30-qwen3.8-flash-next-basalt-xhigh/)
+- EXL3 4.05 bpw · [Qwen3.8-Flash-Next at xhigh effort on Crucible (31 December 2026)](studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/)
+
 ### Qwen4-35B-A3B
 
 - NVFP4 · [Qwen4-35B-A3B at xhigh effort on Basalt (27–28 December 2026)](studies/2026-12-27-qwen4-basalt-xhigh/)
@@ -80,6 +85,9 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-30-mistral-5-nano-gufo-high](studies/2026-12-30-mistral-5-nano-gufo-high/) | 2026-12-30-high-c4-r1 | 10/16 | 0 | 0 | 62.50% |
 | [2026-12-30-mistral-5-nano-gufo-high-r2-r3](studies/2026-12-30-mistral-5-nano-gufo-high-r2-r3/) | 2026-12-30-high-c4-r2 | 12/16 | 0 | 0 | 75.00% |
 | [2026-12-30-mistral-5-nano-gufo-high-r2-r3](studies/2026-12-30-mistral-5-nano-gufo-high-r2-r3/) | 2026-12-30-high-c4-r3 | 10/16 | 0 | 0 | 62.50% |
+| [2026-12-30-qwen3.8-flash-next-basalt-xhigh](studies/2026-12-30-qwen3.8-flash-next-basalt-xhigh/) | 2026-12-30-xhigh-c2-r1 | 9/16 | 0 | 0 | 56.25% |
+| [2026-12-30-qwen3.8-flash-next-basalt-xhigh](studies/2026-12-30-qwen3.8-flash-next-basalt-xhigh/) | 2026-12-31-xhigh-c2-r2 | 11/16 | 0 | 0 | 68.75% |
+| [2026-12-30-qwen3.8-flash-next-basalt-xhigh](studies/2026-12-30-qwen3.8-flash-next-basalt-xhigh/) | 2026-12-31-xhigh-c2-r3 | 12/16 | 0 | 0 | 75.00% |
 | [2026-12-30-qwen4-basalt-ada-high](studies/2026-12-30-qwen4-basalt-ada-high/) | 2026-12-30-high-c2-r1 | 11/16 | 0 | 0 | 68.75% |
 | [2026-12-30-qwen4-basalt-ada-high](studies/2026-12-30-qwen4-basalt-ada-high/) | 2026-12-30-high-c2-r2 | 11/16 | 0 | 0 | 68.75% |
 | [2026-12-30-qwen4-basalt-ada-high-r3](studies/2026-12-30-qwen4-basalt-ada-high-r3/) | 2026-12-30-high-c2-r3 | 9/16 | 0 | 0 | 56.25% |
@@ -92,3 +100,6 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-30-qwen4-nvfp4-basalt-ada-high](studies/2026-12-30-qwen4-nvfp4-basalt-ada-high/) | 2026-12-30-high-c2-r1 | 10/16 | 0 | 0 | 62.50% |
 | [2026-12-30-qwen4-nvfp4-basalt-ada-high](studies/2026-12-30-qwen4-nvfp4-basalt-ada-high/) | 2026-12-30-high-c2-r2 | 7/16 | 0 | 0 | 43.75% |
 | [2026-12-30-qwen4-nvfp4-basalt-ada-high-r3](studies/2026-12-30-qwen4-nvfp4-basalt-ada-high-r3/) | 2026-12-30-high-c2-r3 | 7/16 | 0 | 0 | 43.75% |
+| [2026-12-31-qwen3.8-flash-next-crucible-xhigh](studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/) | 2026-12-31-xhigh-c4-r1 | 9/16 | 0 | 0 | 56.25% |
+| [2026-12-31-qwen3.8-flash-next-crucible-xhigh](studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/) | 2026-12-31-xhigh-c4-r2 | 8/16 | 0 | 0 | 50.00% |
+| [2026-12-31-qwen3.8-flash-next-crucible-xhigh](studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/) | 2026-12-31-xhigh-c4-r3 | 12/16 | 0 | 0 | 75.00% |
