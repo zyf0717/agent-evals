@@ -68,6 +68,21 @@ after checking all 97 test outcomes and marked the trial `recovery=review`.
 `100 * summary.resolved_rate_scored`. These can differ when the number of
 scored attempts varies by task. The count arrays follow `task_ids` order.
 
+On 30–31 December, three Flash-Next patches also triggered the Koota loop.
+In [Basalt runs 1 and 2](../benchmarks/deepswe-mini/studies/2026-12-30-qwen3.8-flash-next-basalt-xhigh/)
+the verifier hung in the `Added` test for an entity that already had all
+constituents. In [Crucible run 1](../benchmarks/deepswe-mini/studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/)
+it hung in the `Changed` test for a change to any constituent. We reproduced
+each hang with the committed patch and counted it as a model failure without
+a verifier grade. A diagnostic guard confirmed the same zero bit at mask
+`2^30`. We excluded the diagnostic test results.
+
+In Crucible run 1, the Textual agent exited with status 143 after issuing
+`pkill -f` for the example it had launched. The agent left uncommitted edits.
+The separate verifier graded the empty committed patch zero. All 23 new tests
+failed and all 57 baseline tests passed. We retained this grade as
+`recovery=review` and preserved the original unscored result.
+
 ## Prepare without inference
 
 Run from the repo root. The [benchmark config](../configs/deepswe-mini.json)

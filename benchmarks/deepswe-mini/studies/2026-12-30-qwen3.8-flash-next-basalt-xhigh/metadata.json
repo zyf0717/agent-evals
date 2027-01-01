@@ -1,0 +1,113 @@
+{
+  "article": "https://github.com/jesdga95/basalt/releases/tag/v0.11.0",
+  "benchmark_sha": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "dataset_revision": "6d8b53d0f6fb988e77a8aaebfd91e3f388232845",
+  "id": "2026-12-30-qwen3.8-flash-next-basalt-xhigh",
+  "model": {
+    "artifact": "https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt",
+    "context_tokens": 262144,
+    "hardware": "24-core Intel CPU, GeForce RTX 5060 Ti (16 GB), 192 GB RAM",
+    "kv_cache": "INT8",
+    "name": "Qwen3.8-Flash-Next",
+    "quantization": "NVFP4"
+  },
+  "notes": [
+    "Two workers on GTi13 shared one Basalt slot on HRPC HPC 3 (build `14a54d7236`, 23 CPU expert workers). The endpoint reported NVFP4. The link identifies the pack family. The saved endpoint data does not establish the dense projection format or file checksum.",
+    "Docker used the offline mini-swe-agent bundle with LiteLLM 1.115.1 and dependency lock SHA-256 `a1d098ef4e7a6b5618c5f65bc89b9b0189d4d075d024f885d3ba67a5af3bfa56`. Task files matched the pinned tree. The agent budget was six hours per task. The verifier budget was 30 minutes. Run dates use the first dispatch in UTC.",
+    "Every selected trajectory matched the requested client sampling settings. Server-side application was not independently verified.",
+    "We checked 46 saved verifier grades against Harbor and the CTRF reports. Two Koota timeouts count as model failures without verifier grades."
+  ],
+  "runs": [
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-30-xhigh-c2-r1",
+      "concurrency": 2,
+      "date": "2026-12-30",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "42e89e6c1879ba003b12bc9fda4cc25836d52f0f",
+      "id": "2026-12-30-xhigh-c2-r1",
+      "notes": [
+        "Koota counts as a model failure. The patch creates a trait per aspect. An isolated replay hung in the `Added` test at mask 2^30. A diagnostic guard confirmed that the signed shift reached zero and stopped advancing. We excluded diagnostic grades and test counts.",
+        "The trial CSV counts 1,765,435 output tokens. The 5 context summaries add 34,224 tokens, matching the engine total of 1,799,659."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "MTP (limit 8) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-31-xhigh-c2-r2",
+      "concurrency": 2,
+      "date": "2026-12-31",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "42e89e6c1879ba003b12bc9fda4cc25836d52f0f",
+      "id": "2026-12-31-xhigh-c2-r2",
+      "notes": [
+        "Koota counts as a model failure. The patch creates a trait per aspect. An isolated replay hung in the `Added` test at mask 2^30. A diagnostic guard confirmed that the signed shift reached zero and stopped advancing. We excluded diagnostic grades and test counts.",
+        "The trial CSV counts 1,779,619 output tokens. The 3 context summaries add 16,968 tokens, matching the engine total of 1,796,587."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "MTP (limit 8) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    },
+    {
+      "agent": "mini-swe-agent 3.1.0",
+      "cache": "16 GiB conversation cache with four slots and INT8 KV",
+      "cohort": "2026-12-31-xhigh-c2-r3",
+      "concurrency": 2,
+      "date": "2026-12-31",
+      "engine": "Basalt 0.11.0",
+      "group": "xhigh",
+      "harness_sha": "42e89e6c1879ba003b12bc9fda4cc25836d52f0f",
+      "id": "2026-12-31-xhigh-c2-r3",
+      "notes": [
+        "DynamoDB passed after 188 minutes of agent time.",
+        "The trial CSV counts 1,890,669 output tokens. The 5 context summaries add 23,915 tokens, leaving 2,688 of the engine counter\u2019s 1,917,272 output tokens outside the saved responses. The endpoint counted three more requests than the saved responses and summaries."
+      ],
+      "repeats": 1,
+      "runner": "Harbor 0.31.0",
+      "sampling": {
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "preserve_thinking": true,
+        "reasoning_effort": "xhigh",
+        "repetition_penalty": 1.0,
+        "temperature": 1.0,
+        "top_k": 20,
+        "top_p": 0.95
+      },
+      "speculation": "MTP (limit 8) and suffix lookup (3 tokens)",
+      "verifier": "Pinned DeepSWE v1.1 separate verifier on the committed patch"
+    }
+  ],
+  "schema_version": 1,
+  "task_set": "DeepSWE-mini",
+  "task_set_sha256": "696fdf47f41753646e7af2b33507ba78a0cd18946765dbc411d5b55cc2d62b76",
+  "title": "Qwen3.8-Flash-Next at xhigh effort on Basalt (30\u201331 December 2026)"
+}

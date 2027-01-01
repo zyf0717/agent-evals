@@ -93,6 +93,11 @@ class CumulativeTests(unittest.TestCase):
         ]
         self.assertEqual(list(cumulative.display_groups(reversed(expected))), expected)
 
+    def test_flash_next_groups_exl3_and_nvfp4_under_q4(self):
+        model = "Qwen3.8-Flash-Next"
+        keys = [(model, quant, "xhigh") for quant in ("EXL3 4.05 bpw", "NVFP4")]
+        self.assertEqual(cumulative.display_groups(keys), {(model, "Q4", "xhigh"): keys})
+
     def test_summary_pools_by_attempt_and_preserves_checkpoint_details(self):
         ht4 = ("Qwen4-35B-A3B", "HT4", "high")
         nvfp4 = ("Qwen4-35B-A3B", "NVFP4", "high")
