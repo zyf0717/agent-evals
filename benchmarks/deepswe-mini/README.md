@@ -27,6 +27,7 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 - INT4 · [Muse Glimmer 1.5 30B at xhigh effort on Gufo (27 December 2026)](studies/2026-12-27-muse-glimmer-1.5-30b-gufo-xhigh/)
 - INT4 · [Muse Glimmer 1.5 30B at high effort on Gufo (28 December 2026)](studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high/)
 - INT4 · [Muse Glimmer 1.5 30B at high effort on Gufo (28 December 2026, runs 2–3)](studies/2026-12-28-muse-glimmer-1.5-30b-gufo-high-r2-r3/)
+- INT4 · [Muse Glimmer 1.5 30B at high effort on Gufo (1 January 2027, run 4)](studies/2027-01-01-muse-glimmer-1.5-30b-gufo-high-r4/)
 
 ### Qwen3.8-Flash-Next
 
@@ -103,3 +104,4 @@ Use cohort metadata to check comparability across engine builds, decoding settin
 | [2026-12-31-qwen3.8-flash-next-crucible-xhigh](studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/) | 2026-12-31-xhigh-c4-r1 | 9/16 | 0 | 0 | 56.25% |
 | [2026-12-31-qwen3.8-flash-next-crucible-xhigh](studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/) | 2026-12-31-xhigh-c4-r2 | 8/16 | 0 | 0 | 50.00% |
 | [2026-12-31-qwen3.8-flash-next-crucible-xhigh](studies/2026-12-31-qwen3.8-flash-next-crucible-xhigh/) | 2026-12-31-xhigh-c4-r3 | 12/16 | 0 | 0 | 75.00% |
+| [2027-01-01-muse-glimmer-1.5-30b-gufo-high-r4](studies/2027-01-01-muse-glimmer-1.5-30b-gufo-high-r4/) | 2027-01-01-high-c4-r4 | 8/16 | 0 | 0 | 50.00% |
