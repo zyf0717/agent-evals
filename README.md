@@ -12,7 +12,7 @@ benchmark score, run count and passes / scored trials.
 <!-- cumulative:start -->
 | Model | Effort | Quantization | HARD-51 | DeepSWE-mini |
 | --- | --- | --- | ---: | ---: |
-| **Muse Glimmer 1.5 30B** | high | <details><summary>Q4</summary>INT4</details> | — | 62.50% (3 runs · 30/48) |
+| **Muse Glimmer 1.5 30B** | high | <details><summary>Q4</summary>INT4</details> | — | 59.38% (4 runs · 38/64) |
 |  | xhigh | <details><summary>Q4</summary>INT4</details> | 86.93% (3 runs · 133/153) | 65.62% (4 runs · 42/64) |
 | **Mistral 5 Nano** | high | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 82.35% (3 runs · 126/153) · DeepSWE-mini 72.92% (3 runs · 35/48)<br>MXFP4 + Q4/Q5/Q6 · HARD-51 79.74% (3 runs · 122/153)<br>UD-Q4_K_XL · DeepSWE-mini 66.67% (3 runs · 32/48)</details> | 81.05% (6 runs · 248/306) | 69.79% (6 runs · 67/96) |
 |  | xhigh | <details><summary>Q4</summary>MXFP4 + MXFP8 · HARD-51 86.93% (3 runs · 133/153) · DeepSWE-mini 68.75% (3 runs · 33/48)<br>UD-Q4_K_XL · DeepSWE-mini 75.00% (3 runs · 36/48)</details> | 86.93% (3 runs · 133/153) | 71.88% (6 runs · 69/96) |
